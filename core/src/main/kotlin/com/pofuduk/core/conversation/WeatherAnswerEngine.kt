@@ -168,7 +168,8 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 "en yüksek ${TurkishFormatting.temperature(d.maxTemperature)}."
         }
         c.daily?.let { d ->
-            return "${c.label} ${c.place} hava ${TurkishFormatting.conditionName(d.condition)}; " +
+            val sky = if (unconfirmedPrecipitation(c) == null) d.condition else dominantSky(hours)
+            return "${c.label} ${c.place} hava ${TurkishFormatting.conditionName(sky)}; " +
                 "sıcaklık ${TurkishFormatting.temperature(d.minTemperature).replace(" derece", "")} ile " +
                 "${TurkishFormatting.temperature(d.maxTemperature)} arasında olacak."
         }
@@ -176,6 +177,39 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             return range("${c.label} ${c.place} sıcaklık", hours.minOf { it.temperature }, hours.maxOf { it.temperature })
         }
         return null
+    }
+
+    /**
+     * The day's summary says precipitation but neither the hours nor the probability back it up
+     * (a short, weak shower). Said as such, never "çisentili" followed by "yağış beklenmiyor".
+     */
+    private fun unconfirmedPrecipitation(c: DayContext): WeatherCondition? {
+        val d = c.daily ?: return null
+        if (!d.condition.isPrecipitation || c.precipitatingNow) return null
+        val hours = c.hours
+        if (hours.isEmpty()) {
+            val prob = d.precipitationProbability ?: return null
+            if (prob >= thresholds.possiblePrecipitationProbability) return null
+        } else if (summary.precipitationOutlook(hours) != null) {
+            return null
+        }
+        return d.condition
+    }
+
+    /** The most frequent dry condition of the hours; cloudy when there is none (ties as on iOS: by name). */
+    private fun dominantSky(hours: List<HourlyForecast>): WeatherCondition =
+        hours.map { it.condition }.filter { !it.isPrecipitation }
+            .groupingBy { it }.eachCount()
+            .maxWithOrNull(compareBy<Map.Entry<WeatherCondition, Int>>({ it.value }, { it.key.name }))?.key
+            ?: WeatherCondition.CLOUDY
+
+    private fun noPrecipitation(c: DayContext, repeatLabel: Boolean): String {
+        val text = when (unconfirmedPrecipitation(c)) {
+            null -> "yağış beklenmiyor."
+            WeatherCondition.DRIZZLE -> "yer yer hafif çisenti olabilir ama belirgin bir yağış beklenmiyor."
+            else -> "yağış ihtimali düşük; belirgin bir yağış beklenmiyor."
+        }
+        return if (repeatLabel) "${c.label} $text" else text.replaceFirstChar { it.uppercaseChar() }
     }
 
     private fun range(prefix: String, lo: Double, hi: Double): String {
@@ -189,11 +223,8 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         val zone = c.zone
         if (hours.isNotEmpty()) {
             val p = summary.precipitationOutlook(hours) ?: return listOf(
-                when {
-                    c.precipitatingNow -> "Şu an yağış var ama sonraki saatlerde başka yağış beklenmiyor."
-                    repeatLabel -> "${c.label} yağış beklenmiyor."
-                    else -> "Yağış beklenmiyor."
-                },
+                if (c.precipitatingNow) "Şu an yağış var ama sonraki saatlerde başka yağış beklenmiyor."
+                else noPrecipitation(c, repeatLabel),
             )
             val noun = when (p.kind) {
                 PrecipitationKind.SNOW -> "kar"
@@ -269,7 +300,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         val d = c.daily
         val prob = d?.precipitationProbability
         if (prob != null) {
-            if (prob < thresholds.possiblePrecipitationProbability) return listOf("${c.label} yağış beklenmiyor.")
+            if (prob < thresholds.possiblePrecipitationProbability) return listOf(noPrecipitation(c, repeatLabel))
             return listOf("${c.label} yağış ihtimali yüzde $prob. Saatlik ayrıntı henüz yok.")
         }
         return listOf(noData(c))

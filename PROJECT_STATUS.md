@@ -93,7 +93,9 @@ Updated: 2026-11-20
       rain; briefing and today's rain answer say the remaining amount (≥ 1 mm, not snow); privacy page + docs updated
 - [x] Rain answer while it is already raining (iOS f370cc5): "Şu an yağmur var ve yaklaşık N saat daha sürebilir." /
       "…; sürüp sürmeyeceği kesin değil, yağış ihtimali yüzde N civarında." instead of a start time
-- [x] core tests: 206 passing (+1 opt-in live skipped)
+- [x] Day answer (iOS f408725): daily drizzle/rain that no hour or probability backs up → sky from the hours and
+      "yer yer hafif çisenti olabilir ama belirgin bir yağış beklenmiyor." (no "çisentili" + "yağış beklenmiyor")
+- [x] core tests: 207 passing (+1 opt-in live skipped)
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)

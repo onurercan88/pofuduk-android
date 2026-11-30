@@ -150,6 +150,16 @@ class ConversationFlowTest {
         assertEquals(1, tomorrow.sentences.count { it.startsWith("Yarın") }, tomorrow.fullText)
     }
 
+    /** The daily summary says drizzle but no hour backs it up: no "çisentili" + "yağış beklenmiyor". */
+    @Test fun unconfirmedDailyDrizzleDoesNotContradictItself() {
+        val sunny = snapshot(Scenario.SUNNY)
+        val s = sunny.copy(daily = sunny.daily.mapIndexed { i, d -> if (i == 1) d.copy(condition = WeatherCondition.DRIZZLE) else d })
+        val text = answers.answer(ConversationManager().interpret("Yarın hava nasıl?", now), s, now).fullText
+        assertTrue(text.contains("hava güneşli"), text)
+        assertTrue(text.contains("er yer hafif çisenti olabilir ama belirgin bir yağış beklenmiyor."), text)
+        assertFalse(text.contains("çisentili"), text)
+    }
+
     /** The wet period includes the current hour and it is raining: no "start time" is announced. */
     @Test fun rainingNowAnswersWithNowNotAStartTime() {
         val sunny = snapshot(Scenario.SUNNY)
