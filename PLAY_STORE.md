@@ -34,6 +34,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0).
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.3**
+Daha tutarlı gün cevapları: günlük tahmin hafif yağış gösterse de saatlik tahmin bunu desteklemiyorsa Pofuduk artık önce "çisentili" deyip ardından "yağış beklenmiyor" demiyor. Gökyüzünü saatlik tahmine göre anlatıyor ve "yer yer hafif çisenti olabilir ama belirgin bir yağış beklenmiyor" diyor.
+
 **1.0.2**
 Kaçan yağmurlar azaldı: Apple Weather tahmini yağışı gözden kaçırdığında Open-Meteo ile ikinci kez kontrol ediliyor. Rüzgârlı saatlerde beklenen yağmur artık gösteriliyor ve gün sonuna kadar beklenen toplam yağış miktarı söyleniyor. Yağmur zaten yağıyorsa başlama saati yerine ne kadar süreceği söyleniyor.
 
