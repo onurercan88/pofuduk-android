@@ -103,6 +103,8 @@ Updated: 2026-11-20
 - [x] Closed test track (Türkiye, same list, 12 testers) approved and active (2026-11-23)
 - [x] ≥ 12 testers opted in (list 15) — 14-day closed test started 2026-11-24
 - [x] 1.0.1 (code 2; iOS parity + home layout) approved and live on the closed track (2026-11-24)
+- [ ] 1.0.2 (code 3; Open-Meteo rain check, rain answer while raining) signed AAB built 2026-11-30, notes in
+      `PLAY_STORE.md`; not uploaded yet (needs the user's go-ahead)
 - [ ] (you) Keep ≥ 12 opted in until 2026-12-08, then apply for production access
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now

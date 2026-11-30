@@ -33,7 +33,14 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0).
 
-## Release notes (tr-TR) — 1.0.0
+## Release notes (tr-TR, max 500 characters)
+**1.0.2**
+Kaçan yağmurlar azaldı: Apple Weather tahmini yağışı gözden kaçırdığında Open-Meteo ile ikinci kez kontrol ediliyor. Rüzgârlı saatlerde beklenen yağmur artık gösteriliyor ve gün sonuna kadar beklenen toplam yağış miktarı söyleniyor. Yağmur zaten yağıyorsa başlama saati yerine ne kadar süreceği söyleniyor.
+
+**1.0.1**
+Yeni ana ekran: anlık hava Pofuduk'un hemen altında, soru alanı ekranın altında sabit. Saatlik tahminde hava simgeleri. Yağmur yağarken daha doğru anlatım, saatlik tahmine göre şemsiye önerisi, konum bulunamazsa son bilinen konum, saatlerin daha doğal okunması ve yeni Ses tonu ayarı.
+
+**1.0.0**
 Pofuduk Android'de! Konuşan hava durumu, yağmur bildirimleri, kıyafet önerileri ve seyahat havası.
 
 ## Screenshots (phone, 1080×1920, demo data with the "Örnek veri" label, fixed clock 14 Kasım)
