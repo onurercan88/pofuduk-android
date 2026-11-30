@@ -21,10 +21,12 @@ import com.pofuduk.core.util.hour
 import com.pofuduk.core.util.isSameDay
 import com.pofuduk.core.util.localDate
 import com.pofuduk.core.util.roundedInt
+import com.pofuduk.core.util.secondsSince
 import com.pofuduk.core.util.startOfHour
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.math.max
 
 /**
  * Answers a resolved question from a snapshot. Every number comes from the snapshot; if the requested
@@ -228,20 +230,29 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                     },
                 )
             }
+            // The wet period includes the current hour and it is falling: say so, no "start" time.
+            val fallingNow = if (c.precipitatingNow && !p.start.isAfter(hours.first().time)) nowNoun else null
             if (!p.isLikely) {
+                if (fallingNow != null) {
+                    val prob = p.maxProbability?.let { ", yağış ihtimali yüzde $it civarında" } ?: ""
+                    return listOf("Şu an $fallingNow var; sürüp sürmeyeceği kesin değil$prob.")
+                }
                 val prob = p.maxProbability?.let { "yüzde $it civarında" } ?: "düşük"
                 return listOf("${c.label} yağış ihtimali $prob; kesin değil. En olası zaman saat $start civarı.")
             }
-            val isHour = c.dayPart is DayPart.Hour
-            val showStart = (timing || c.dayPart == null) && !isHour
-            var s = when {
-                repeatLabel && showStart -> "${c.label} saat $start civarında $noun bekleniyor."
-                repeatLabel -> "${c.label} $noun bekleniyor."
-                showStart -> "Saat $start civarında $noun bekleniyor."
-                else -> "O saatlerde $noun bekleniyor."
-            }
-            if (p.durationHours >= 2 && !p.lastsUntilEndOfDay) {
-                s = s.dropLast(1) + ", yaklaşık ${p.durationHours} saat sürebilir."
+            val s = if (fallingNow != null) {
+                val hoursLeft = max(1, (p.end.secondsSince(c.now) / 3600).roundedInt())
+                "Şu an $fallingNow var" + if (hoursLeft >= 2) " ve yaklaşık $hoursLeft saat daha sürebilir." else "."
+            } else {
+                val isHour = c.dayPart is DayPart.Hour
+                val showStart = (timing || c.dayPart == null) && !isHour
+                val base = when {
+                    repeatLabel && showStart -> "${c.label} saat $start civarında $noun bekleniyor."
+                    repeatLabel -> "${c.label} $noun bekleniyor."
+                    showStart -> "Saat $start civarında $noun bekleniyor."
+                    else -> "O saatlerde $noun bekleniyor."
+                }
+                if (p.durationHours >= 2 && !p.lastsUntilEndOfDay) base.dropLast(1) + ", yaklaşık ${p.durationHours} saat sürebilir." else base
             }
             val out = mutableListOf(s)
             when (p.intensity) {

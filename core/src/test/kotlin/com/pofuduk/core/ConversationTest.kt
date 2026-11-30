@@ -150,6 +150,23 @@ class ConversationFlowTest {
         assertEquals(1, tomorrow.sentences.count { it.startsWith("Yarın") }, tomorrow.fullText)
     }
 
+    /** The wet period includes the current hour and it is raining: no "start time" is announced. */
+    @Test fun rainingNowAnswersWithNowNotAStartTime() {
+        val sunny = snapshot(Scenario.SUNNY)
+        fun withRain(probability: Int) = sunny.copy(
+            current = sunny.current.copy(condition = WeatherCondition.RAIN),
+            hourly = sunny.hourly.mapIndexed { index, h ->
+                if (index in 9..11) h.copy(condition = WeatherCondition.RAIN, precipitationProbability = probability, precipitationMm = 1.0) else h
+            },
+        )
+        val text = answers.answer(ConversationManager().interpret("Bugün yağmur var mı?", now), withRain(80), now).fullText
+        assertTrue(text.contains("Şu an yağmur var ve yaklaşık 3 saat daha sürebilir."), text)
+        assertFalse(text.contains("saat 09.00 civarında"), text)
+
+        val unsure = answers.answer(ConversationManager().interpret("Bugün yağmur var mı?", now), withRain(40), now).fullText
+        assertTrue(unsure.contains("Şu an yağmur var; sürüp sürmeyeceği kesin değil"), unsure)
+    }
+
     @Test fun rainingNowButDryLaterIsNotToldNoPrecipitation() {
         val sunny = snapshot(Scenario.SUNNY)
         var s = sunny.copy(current = sunny.current.copy(condition = WeatherCondition.THUNDERSTORM))

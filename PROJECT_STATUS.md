@@ -91,7 +91,9 @@ Updated: 2026-11-20
 - [x] Open-Meteo second opinion for fresh Apple forecasts (precipitation from either source counts, now + 24 h; daily
       values updated; footer "Yağış kontrolü: Open-Meteo.com (CC BY 4.0)" only when used); wet windy Apple hours show
       rain; briefing and today's rain answer say the remaining amount (≥ 1 mm, not snow); privacy page + docs updated
-- [x] core tests: 205 passing (+1 opt-in live skipped)
+- [x] Rain answer while it is already raining (iOS f370cc5): "Şu an yağmur var ve yaklaşık N saat daha sürebilir." /
+      "…; sürüp sürmeyeceği kesin değil, yağış ihtimali yüzde N civarında." instead of a start time
+- [x] core tests: 206 passing (+1 opt-in live skipped)
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
