@@ -250,6 +250,9 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 PrecipitationIntensity.LIGHT -> out += "Hafif bir yağış görünüyor."
                 PrecipitationIntensity.UNKNOWN -> Unit
             }
+            if (c.isToday && c.dayPart == null && !c.multiDay && p.kind != PrecipitationKind.SNOW) {
+                WeatherSummaryEngine.totalSentence(summary.wetTotalMm(hours))?.let { out += it }
+            }
             return out
         }
         val d = c.daily

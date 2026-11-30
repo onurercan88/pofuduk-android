@@ -1,5 +1,6 @@
 package com.pofuduk.core.provider
 
+import com.pofuduk.core.engine.WeatherThresholds
 import com.pofuduk.core.model.CurrentWeather
 import com.pofuduk.core.model.DailyForecast
 import com.pofuduk.core.model.HourlyForecast
@@ -130,13 +131,29 @@ object AppleWeatherSnapshotBuilder {
 
     internal fun percent(chance: Double): Int = (chance.coerceIn(0.0, 1.0) * 100).roundedInt()
 
+    /**
+     * Apple names a wet hour "windy"/"breezy" when the wind stands out; that would show a wind icon in the rain.
+     * With a likely enough chance and a measurable amount, precipitation wins.
+     */
+    internal fun hourCondition(hour: Hour): WeatherCondition {
+        val mapped = condition(hour.condition)
+        val thresholds = WeatherThresholds.DEFAULT
+        if (mapped != WeatherCondition.WINDY || percent(hour.precipitationChance) < thresholds.possiblePrecipitationProbability ||
+            hour.precipitationMm < thresholds.minimumWetHourMm
+        ) {
+            return mapped
+        }
+        if (hour.temperature <= 1) return WeatherCondition.SNOW
+        return if (hour.precipitationMm < 0.5) WeatherCondition.DRIZZLE else WeatherCondition.RAIN
+    }
+
     /** Daily rain total, strongest wind and UV come from the hourly values of that local day (null beyond the hourly range). */
     fun snapshot(place: Place, current: Current, hours: List<Hour>, days: List<Day>, retrievedAt: Instant, lifetimeSeconds: Double): WeatherSnapshot {
         if (hours.isEmpty() && days.isEmpty()) throw WeatherException(WeatherError.NO_DATA)
         val zone = place.timeZone
         val hourly = hours.map { h ->
             HourlyForecast(
-                time = h.time, temperature = h.temperature, feelsLike = h.feelsLike, condition = condition(h.condition),
+                time = h.time, temperature = h.temperature, feelsLike = h.feelsLike, condition = hourCondition(h),
                 precipitationProbability = percent(h.precipitationChance), precipitationMm = maxOf(0.0, h.precipitationMm),
                 windSpeedKmh = h.windKmh, windGustKmh = h.gustKmh, uvIndex = h.uvIndex.toDouble(),
             )

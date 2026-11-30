@@ -108,6 +108,8 @@ data class WeatherAnalysis(
     val precipitation: PrecipitationOutlook?,
     /** Set when it is precipitating now and [precipitation] starts at a later hour. */
     val laterPrecipitation: LaterPrecipitationRelation?,
+    /** Expected amount from the current hour to the end of today (wet hours only); null without amounts. */
+    val restOfDayPrecipitationMm: Double?,
     /** Hourly data covers the rest of today, so "no rain expected" can be stated. */
     val hasHourlyCoverage: Boolean,
     val wind: WindOutlook?,
@@ -177,6 +179,7 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
             temperatureSwingIsNotable = swingNotable,
             precipitation = precipitation,
             laterPrecipitation = laterPrecipitationRelation(current, precipitation, remaining, hourStart),
+            restOfDayPrecipitationMm = wetTotalMm(remaining),
             hasHourlyCoverage = coverage,
             wind = wind,
             uvMax = uvMax,
@@ -230,6 +233,12 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
 
     internal fun isLikelyWet(hour: HourlyForecast): Boolean =
         isWetCandidate(hour) && effectiveProbability(hour) >= thresholds.likelyPrecipitationProbability
+
+    /** Sum of the amounts of all wet hours (every period, not only the first one); null without amounts. */
+    internal fun wetTotalMm(hours: List<HourlyForecast>): Double? {
+        val amounts = hours.filter(::isWetCandidate).mapNotNull { it.precipitationMm }
+        return if (amounts.isEmpty()) null else amounts.sum()
+    }
 
     /** First continuous run of hours matching [predicate]. */
     internal fun firstRun(hours: List<HourlyForecast>, predicate: (HourlyForecast) -> Boolean): List<HourlyForecast> {
@@ -328,6 +337,12 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
          * The look shows the weather *now*; rain expected later is told in words, not shown.
          */
         const val THEME_PRECIPITATION_LEAD_TIME: Double = 60.0 * 60
+
+        /** "Gün sonuna kadar toplam yaklaşık 6 milimetre …"; null below 1 mm. */
+        internal fun totalSentence(mm: Double?): String? {
+            if (mm == null || mm < 1) return null
+            return "Gün sonuna kadar toplam yaklaşık ${mm.roundedInt()} milimetre yağış bekleniyor."
+        }
 
         /** drizzle 1 · rain/snow/sleet 2 · heavy 3 · thunderstorm 4 */
         internal fun strength(condition: WeatherCondition): Int = when (condition) {

@@ -264,6 +264,9 @@ class CharacterPersonalityEngine(
             p.intensity == PrecipitationIntensity.LIGHT -> result += "Hafif bir yağış bekleniyor."
             else -> Unit
         }
+        if (p.kind != PrecipitationKind.SNOW) {
+            WeatherSummaryEngine.totalSentence(a.restOfDayPrecipitationMm)?.let { result += it }
+        }
         return result
     }
 

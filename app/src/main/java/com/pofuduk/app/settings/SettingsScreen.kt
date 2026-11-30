@@ -323,7 +323,7 @@ fun SettingsDialog(
             Section("Veri kaynakları") {
                 if (context.graph.appleWeatherEnabled) {
                     LinkRow("Hava verisi: Apple Weather") { uri.openUri(AppleWeatherAttributionLoader.LEGAL_PAGE) }
-                    LinkRow("Yedek hava verisi: Open-Meteo.com (CC BY 4.0)") { uri.openUri("https://open-meteo.com/") }
+                    LinkRow("Yağış kontrolü ve yedek: Open-Meteo.com (CC BY 4.0)") { uri.openUri("https://open-meteo.com/") }
                 } else {
                     LinkRow("Hava verisi: Open-Meteo.com (CC BY 4.0)") { uri.openUri("https://open-meteo.com/") }
                 }

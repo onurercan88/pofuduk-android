@@ -87,6 +87,12 @@ Updated: 2026-11-20
       (day/night from sunrise/sunset), edge fade and a peeking next hour. Checked light/dark/1.5× font on the emulator;
       docked soft keyboard not verified (emulator Gboard only floats)
 
+## Done (missed rain, 2026-11-30 — iOS c878596)
+- [x] Open-Meteo second opinion for fresh Apple forecasts (precipitation from either source counts, now + 24 h; daily
+      values updated; footer "Yağış kontrolü: Open-Meteo.com (CC BY 4.0)" only when used); wet windy Apple hours show
+      rain; briefing and today's rain answer say the remaining amount (≥ 1 mm, not snow); privacy page + docs updated
+- [x] core tests: 205 passing (+1 opt-in live skipped)
+
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
 - [x] Upload keystore, Play Console account + app, app content, store listing (2026-11-23)
@@ -111,4 +117,4 @@ Updated: 2026-11-20
       (primary + fallback/cross-check paths)
 - [x] A6 live (2026-11-20): Services ID `com.pofuduk.weather`, WeatherKit key, Worker `pofuduk-weatherkit.pofuduk.workers.dev`
       deployed with secrets; emulator shows live Apple Weather + attribution. Release bundles need `local.properties` set.
-- [ ] Open-Meteo non-commercial confirmation (shared with iOS) — still needed while it is the fallback
+- [ ] Open-Meteo non-commercial confirmation (shared with iOS) — needed: Open-Meteo is now called on every refresh (precipitation check)

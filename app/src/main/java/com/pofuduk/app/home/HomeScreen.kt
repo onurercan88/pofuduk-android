@@ -559,7 +559,6 @@ private fun ScenarioPicker(selected: Scenario, onSelect: (Scenario?) -> Unit) {
 @Composable
 private fun Footer(state: HomeUiState, onDemo: (Scenario?) -> Unit) {
     val palette = LocalPalette.current
-    val uri = LocalUriHandler.current
     val snapshot = state.snapshot
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 16.dp)) {
         if (snapshot != null) {
@@ -571,17 +570,14 @@ private fun Footer(state: HomeUiState, onDemo: (Scenario?) -> Unit) {
                 if (snapshot.source == WeatherDataSource.APPLE_WEATHER) {
                     AppleWeatherAttribution(isPrimarySource = true, modifier = Modifier.padding(top = 4.dp))
                 } else if (snapshot.source == WeatherDataSource.OPEN_METEO) {
-                    Text(
-                        "Weather data by Open-Meteo.com (CC BY 4.0)",
-                        color = palette.accent, fontSize = 12.sp, textDecoration = TextDecoration.Underline,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clickable(role = Role.Button) { uri.openUri("https://open-meteo.com/") }
-                            .padding(vertical = 14.dp),
-                    )
+                    OpenMeteoLink("Weather data by Open-Meteo.com (CC BY 4.0)")
                 }
                 if (snapshot.crossCheckSource == WeatherDataSource.APPLE_WEATHER) {
                     AppleWeatherAttribution(isPrimarySource = false)
+                }
+                // Apple forecast whose precipitation was completed from Open-Meteo (shown only when it was used).
+                if (snapshot.crossCheckSource == WeatherDataSource.OPEN_METEO) {
+                    OpenMeteoLink("Yağış kontrolü: Open-Meteo.com (CC BY 4.0)")
                 }
             }
         }
@@ -589,6 +585,20 @@ private fun Footer(state: HomeUiState, onDemo: (Scenario?) -> Unit) {
             Text(if (state.demoScenario == null) "Örnek verilerle göster" else "Canlı tahmine dön", color = palette.accent)
         }
     }
+}
+
+/** Open-Meteo credit (CC BY 4.0) linking to its site. */
+@Composable
+private fun OpenMeteoLink(text: String) {
+    val uri = LocalUriHandler.current
+    Text(
+        text,
+        color = LocalPalette.current.accent, fontSize = 12.sp, textDecoration = TextDecoration.Underline,
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button) { uri.openUri("https://open-meteo.com/") }
+            .padding(vertical = 14.dp),
+    )
 }
 
 /** Tappable card that opens a secondary screen. */

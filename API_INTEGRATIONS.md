@@ -11,9 +11,16 @@ Apple Weather via the proxy (when `pofuduk.weatherkitProxyUrl` is set at build t
 back to Open-Meteo, "now" is cross-checked against Apple Weather current conditions (`CrossCheckedWeatherRepository`,
 5 s budget, precipitation wins — same rules as iOS). Without a proxy URL the app is Open-Meteo only.
 
-## Open-Meteo — fallback (primary without a proxy; no key)
+Precipitation second opinion (2026-11-30, iOS c878596): a fresh Apple Weather forecast is also checked against Open-Meteo
+(`PrecipitationSecondOpinionRepository`: ~1 km coordinates, 5 s client timeout, cached 15 min per cell in memory).
+Precipitation from either source counts for "now" and the next 24 hours; nothing else is taken, and the footer credits
+Open-Meteo ("Yağış kontrolü") only when its data was used. A windy/breezy Apple hour with chance ≥ 30 % and ≥ 0.1 mm
+shows drizzle/rain (snow at ≤ 1 °C). The Open-Meteo free-API terms (non-commercial) now apply to every refresh, not
+only to the fallback: revisit before adding ads or payments. No radar source is usable for Turkey.
+
+## Open-Meteo — precipitation check + fallback (primary without a proxy; no key)
 - Free API is **non-commercial only**; apps with subscriptions or ads count as commercial. Pofuduk is free, ad-free,
-  without purchases → very likely non-commercial; confirm by email (draft in the iOS docs) before Play release.
+  without purchases → very likely non-commercial; confirm by email (draft in the iOS docs) before production release (used on every refresh since 2026-11-30).
 - Limits: 600/min, 5,000/hour, 10,000/day. Attribution CC BY 4.0 → footer link to open-meteo.com.
 - Adapter: `core/provider/OpenMeteoProvider.kt` (same request as iOS: current + hourly + daily, 5 days, place time zone,
   coordinates with 4 decimals). Current UV from the current hour; measured precipitation overrides a dry weather code.

@@ -17,6 +17,7 @@ import com.pofuduk.core.provider.WeatherRepository
 import com.pofuduk.core.repository.CachedWeatherRepository
 import com.pofuduk.core.repository.CrossCheckedWeatherRepository
 import com.pofuduk.core.repository.FileWeatherCacheStore
+import com.pofuduk.core.repository.PrecipitationSecondOpinionRepository
 import java.io.File
 
 /** Shared dependencies for the UI and background work (one instance per process). */
@@ -38,8 +39,11 @@ class AppGraph(context: Context) {
             OpenMeteoProvider(UrlConnectionHttpClient()),
         )
         val cached = CachedWeatherRepository(WeatherProviderFallbackEngine(providers), cache)
+        if (!appleWeatherEnabled) return@run cached
         // When the forecast fell back to Open-Meteo, "now" is still cross-checked against Apple Weather (as on iOS).
-        if (appleWeatherEnabled) CrossCheckedWeatherRepository(cached, appleWeather(4_000)) else cached
+        val checked = CrossCheckedWeatherRepository(cached, appleWeather(4_000))
+        // An Apple forecast is checked the other way round: rain Open-Meteo sees but Apple misses is added.
+        PrecipitationSecondOpinionRepository(checked, OpenMeteoProvider(UrlConnectionHttpClient(5_000, retry = false)))
     }
     val userPreferences = UserPreferencesStore(keyValue)
     val notifications = NotificationCoordinator(app, keyValue)
