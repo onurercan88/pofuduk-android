@@ -107,8 +107,8 @@ Updated: 2026-11-20
 - [x] 1.0.1 (code 2; iOS parity + home layout) approved and live on the closed track (2026-11-24)
 - [x] 1.0.2 (code 3; Open-Meteo rain check, rain answer while raining) approved and live on the closed track
       (2026-11-30, 100 %, tr-TR notes from `PLAY_STORE.md`)
-- [ ] 1.0.3 (code 4; day answer fix iOS f408725) signed AAB built 2026-11-30, notes in `PLAY_STORE.md`;
-      not uploaded yet (needs the user's go-ahead)
+- [ ] 1.0.3 (code 4; day answer fix iOS f408725) sent for review on the closed track (2026-11-30, 100 %,
+      tr-TR notes from `PLAY_STORE.md`); goes live when approved
 - [ ] (you) Keep ≥ 12 opted in until 2026-12-08, then apply for production access
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now

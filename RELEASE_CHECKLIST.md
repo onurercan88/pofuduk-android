@@ -43,6 +43,7 @@ testers", 2026-11-23 14:54). List raised to 15; 12 opted in on 2026-11-24 (14-da
 production application: 2026-12-08 (keep ≥ 12 opted in until then). Release 2 (1.0.1) on the closed track sent for
 review and approved 2026-11-24 (live for testers; 100 %, tr-TR notes; only warning: native debug symbols).
 Release 3 (1.0.2) on the closed track sent for review and approved 2026-11-30 (same settings and warning).
+Release 4 (1.0.3) on the closed track sent for review 2026-11-30 (same settings and warning).
 1. Developer account (personal accounts: identity verification; new personal accounts must run a **closed test with ≥ 12
    testers for 14 days** before production access).
 2. Create app: name, default language Türkçe, App, Free.
