@@ -45,7 +45,8 @@ review and approved 2026-11-24 (live for testers; 100 %, tr-TR notes; only warni
 Release 3 (1.0.2) on the closed track sent for review and approved 2026-11-30 (same settings and warning).
 Release 4 (1.0.3) on the closed track sent for review and approved 2026-11-30 (same settings and warning).
 Release 5 (1.0.4, long-range screen) on the closed track sent for review 2026-12-02 (same settings and warning).
-Release 6 (1.0.5, + GEM/ICON comparison) sent for review 2026-12-02 in place of release 5 (Play restarted the review).
+Release 6 (1.0.5, + GEM/ICON comparison) sent for review 2026-12-02 in place of release 5 (Play restarted the review);
+approved and live 2026-12-02 23:32.
 1. Developer account (personal accounts: identity verification; new personal accounts must run a **closed test with ≥ 12
    testers for 14 days** before production access).
 2. Create app: name, default language Türkçe, App, Free.

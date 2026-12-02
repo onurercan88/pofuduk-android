@@ -129,8 +129,8 @@ Updated: 2026-11-20
 - [x] 1.0.3 (code 4; day answer fix iOS f408725) approved and live on the closed track (2026-11-30 17:22, 100 %,
       tr-TR notes from `PLAY_STORE.md`)
 - [x] 1.0.4 (code 5; long-range screen) sent for review 2026-12-02, then replaced by 1.0.5 before approval
-- [ ] 1.0.5 (code 6; long range + GEM/ICON comparison) sent for review on the closed track 2026-12-02 (review
-      restarted in place of 1.0.4; 100 %, tr-TR notes from `PLAY_STORE.md`)
+- [x] 1.0.5 (code 6; long range + GEM/ICON comparison) approved and live on the closed track (2026-12-02 23:32,
+      in place of 1.0.4; 100 %, tr-TR notes from `PLAY_STORE.md`)
 - [ ] (you) Keep ≥ 12 opted in until 2026-12-08, then apply for production access
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
