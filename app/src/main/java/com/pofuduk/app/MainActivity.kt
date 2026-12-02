@@ -41,11 +41,12 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("demo")?.let { name ->
             runCatching { com.pofuduk.core.mock.MockWeatherData.Scenario.valueOf(name) }.getOrNull()?.let(viewModel::setDemo)
         }
-        //   --es ask "Akşam yağmur var mı?"   --es travel Bursa   --ez settings true
+        //   --es ask "Akşam yağmur var mı?"   --es travel Bursa   --ez settings true   --ez longRange true
         val ask = intent.getStringExtra("ask")
         val travel = intent.getStringExtra("travel")?.let { com.pofuduk.core.data.TurkishProvinces.search(it).firstOrNull() }
         val settings = intent.getBooleanExtra("settings", false)
-        if (ask != null || travel != null || settings) {
+        val longRange = intent.getBooleanExtra("longRange", false)
+        if (ask != null || travel != null || settings || longRange) {
             lifecycleScope.launch {
                 viewModel.state.first { it.loadState == com.pofuduk.app.home.LoadState.Loaded && it.speechAvailable != null }
                 kotlinx.coroutines.delay(1_500) // let the automatic briefing start first
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
                     viewModel.showTravelWeather()
                 }
                 if (settings) viewModel.openSettings()
+                if (longRange) viewModel.openLongRange()
             }
         }
     }

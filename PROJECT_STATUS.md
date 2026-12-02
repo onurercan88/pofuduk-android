@@ -97,6 +97,21 @@ Updated: 2026-11-20
       "yer yer hafif çisenti olabilir ama belirgin bir yağış beklenmiyor." (no "çisentili" + "yağış beklenmiyor")
 - [x] core tests: 207 passing (+1 opt-in live skipped)
 
+## Done (long range, 2026-12-02 — iOS up to 63858f4)
+- [x] "Önümüzdeki Günlerde Hava Nasıl?": core `longrange/` ported from iOS PofudukCore/LongRange (Open-Meteo GEFS
+      ensemble as the main source, ECMWF IFS ensemble as second model for snow + model comparison, analysis,
+      interpretation, scenario agreement, plain Turkish summary incl. snow/wind/humidity/pressure, narration)
+- [x] Not ported on purpose: the iOS published-GEFS pipeline (GRIB2 decoder, NOMADS resolver, published files,
+      forecast job; its schedule was cancelled on iOS), terrain height lookup (Open-Meteo corrects heights itself),
+      `EnsembleReportFormatter` (console only), MGM warning parser (warnings stay off)
+- [x] App: home entry card, full-screen report with canvas charts (temperature, rain/snow share, snow depth, wind,
+      pressure, humidity, SPAG member lines + PXX picker, AVG/SPR table), "Pofuduk anlatsın" and the question
+      "Detaylı hava analizini anlat." (also a suggestion chip) told part by part (`Briefing.followUps`), settings
+      attribution (Open-Meteo, ECMWF), "Verilerimi sil" clears the long-range cache, privacy page row
+- [x] Verified on the emulator: demo + live Istanbul (31 GEFS + 51 ECMWF members, snow days, comparison sentences),
+      narration moves from part to part with TTS
+- [x] core tests: 340 (3 skipped: 2 opt-in long-range live tests + 1 live provider test)
+
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
 - [x] Upload keystore, Play Console account + app, app content, store listing (2026-11-23)
@@ -125,4 +140,6 @@ Updated: 2026-11-20
       (primary + fallback/cross-check paths)
 - [x] A6 live (2026-11-20): Services ID `com.pofuduk.weather`, WeatherKit key, Worker `pofuduk-weatherkit.pofuduk.workers.dev`
       deployed with secrets; emulator shows live Apple Weather + attribution. Release bundles need `local.properties` set.
-- [ ] Open-Meteo non-commercial confirmation (shared with iOS) — needed: Open-Meteo is now called on every refresh (precipitation check)
+- [x] Open-Meteo non-commercial confirmation: Open-Meteo confirmed on 2026-12-02 (iOS notes 502b21c) that the free,
+      ad-free app is non-commercial use; above the free limits an API plan is needed (key only behind a proxy)
+- [ ] Long range: real-device check (TTS narration, large font sizes: chart labels are not capped like on iOS)

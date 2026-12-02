@@ -19,12 +19,24 @@ shows drizzle/rain (snow at ≤ 1 °C). The Open-Meteo free-API terms (non-comme
 only to the fallback: revisit before adding ads or payments. No radar source is usable for Turkey.
 
 ## Open-Meteo — precipitation check + fallback (primary without a proxy; no key)
-- Free API is **non-commercial only**; apps with subscriptions or ads count as commercial. Pofuduk is free, ad-free,
-  without purchases → very likely non-commercial; confirm by email (draft in the iOS docs) before production release (used on every refresh since 2026-11-30).
+- Free API is **non-commercial only**; apps with subscriptions or ads count as commercial. Open-Meteo confirmed on
+  2026-12-02 (answer to the iOS e-mail) that the free, ad-free app is non-commercial use. Above the free limits a paid
+  plan is needed, and its key must sit behind a proxy, never in the app.
 - Limits: 600/min, 5,000/hour, 10,000/day. Attribution CC BY 4.0 → footer link to open-meteo.com.
 - Adapter: `core/provider/OpenMeteoProvider.kt` (same request as iOS: current + hourly + daily, 5 days, place time zone,
   coordinates with 4 decimals). Current UV from the current hour; measured precipitation overrides a dry weather code.
 - Cache: 30 min lifetime; offline fallback to a cache younger than 6 h, always labelled stale.
+
+## Open-Meteo ensemble API — long range (2026-12-02)
+- `core/longrange/`: `OpenMeteoEnsembleProvider` (`ncep_gefs05`, 31 GEFS members, 16 days) is the main source and
+  `OpenMeteoECMWFProvider` (`ecmwf_ifs025`, 51 members, ~15 days) the second model (snow + comparison). Each reads the
+  model's status file (`/data/<model>/static/meta.json`, run time), the data, then the status file again (a run that
+  changed meanwhile is refused). 6 requests per report; copies cached per grid cell and run in `cacheDir/long-range`.
+- Coordinates with 2 decimals (~1 km). Hourly values are rebuilt into 6-hour windows; units, UTC and consecutive hours
+  are checked; sums down to -1 mm count as dry (interpolation noise). Open-Meteo already moves temperatures to the
+  place's height, so no correction of ours. Attribution: Open-Meteo CC BY 4.0; ECMWF CC BY 4.0 ("does not endorse").
+- Same logic and sentences as iOS (PofudukCore/LongRange); tests ported 1:1 (`core/src/test/.../longrange`), opt-in live
+  check with `POFUDUK_LIVE_TESTS=1`.
 
 ## WeatherKit REST via proxy — Phase A6
 - `proxy/weatherkit-worker` (Cloudflare Worker, setup in its README) signs ES256 JWTs with the WeatherKit key

@@ -5,6 +5,7 @@ Same principles as iOS: **no accounts, no ads, no analytics, no data collection,
 | Data | When | Why | Stored | Shared |
 |---|---|---|---|---|
 | Approximate location (`ACCESS_COARSE_LOCATION` only) | Only in the foreground when a forecast is needed, after Pofuduk's explanation | Local forecast | Last place, coarsened to ~1 km (2 decimals) | Coordinates rounded to 2 decimals (~1 km) to Apple Weather through Pofuduk's proxy (Cloudflare Worker: no storage, no logs) and, as a precipitation check on every refresh and as the fallback forecast, to Open-Meteo — and to the platform geocoder (place name) |
+| Coarsened location (~1 km, 2 decimals) for the long range | Only when the "Önümüzdeki Günlerde Hava Nasıl?" screen is opened or the detailed analysis is asked for | NOAA GEFS and ECMWF IFS ensemble forecasts | The forecasts on device (cache dir) | Open-Meteo (two requests; it sees the IP address) |
 | Place search text | Only while the user types in the picker (≥ 2 letters) | District search | Not stored | The platform geocoder (Google on most devices); the 81 provinces work offline |
 | Microphone / speech | Only after a mic tap, until the question ends (≤ 10 s) | Voice questions | Not stored | On-device recognition when available; otherwise the device's recognition service (usually Google) — the user is told on screen |
 | Notifications | Only if enabled (permission asked then) | Rain/warning/morning alerts | Preferences + delivery log on device | None (local notifications, no push server) |

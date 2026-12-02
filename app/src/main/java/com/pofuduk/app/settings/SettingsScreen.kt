@@ -327,6 +327,8 @@ fun SettingsDialog(
                 } else {
                     LinkRow("Hava verisi: Open-Meteo.com (CC BY 4.0)") { uri.openUri("https://open-meteo.com/") }
                 }
+                LinkRow("Uzun vadeli tahmin: Open-Meteo.com (CC BY 4.0), NOAA/NCEP GEFS") { uri.openUri("https://open-meteo.com/") }
+                LinkRow("İkinci model: ECMWF IFS (CC BY 4.0)") { uri.openUri("https://www.ecmwf.int/") }
                 LinkRow("Resmi uyarılar: MGM (mgm.gov.tr)") { uri.openUri(MGMOfficialPage.WARNINGS) }
                 Note("Pofuduk'un hava tahminleri resmi uyarı değildir.")
             }
@@ -352,7 +354,7 @@ fun SettingsDialog(
             title = { Text("Tüm verilerin silinsin mi?") },
             text = {
                 Text(
-                    "Kayıtlı konum, önbellekteki tahminler, bildirim ve günaydın ayarları, kişiselleştirme ve sohbet geçmişi silinir. " +
+                    "Kayıtlı konum, önbellekteki tahminler (uzun vadeli veri dahil), bildirim ve günaydın ayarları, kişiselleştirme ve sohbet geçmişi silinir. " +
                         "Bekleyen bildirimler iptal edilir.",
                 )
             },

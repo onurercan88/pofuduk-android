@@ -80,7 +80,6 @@ Play screenshot rule: the long side may be at most twice the short side (hence 1
 - [ ] WeatherKit proxy (recommended): Apple key + Services ID, Cloudflare deploy and secrets, then
       `pofuduk.weatherkitProxyUrl` / `pofuduk.weatherkitAppKey` in `local.properties` before `bundleRelease`
       (`proxy/weatherkit-worker/README.md`). Check the footer shows the Apple Weather mark.
-- [ ] Open-Meteo (precipitation check on every refresh + fallback): confirm by e-mail that a free, ad-free app is non-commercial
-      (draft in the iOS docs) or use an Open-Meteo API plan.
+- [x] Open-Meteo (precipitation check, fallback, long range): confirmed non-commercial on 2026-12-02 (free, ad-free app).
 - [ ] Real-device checks listed under 5.1.
 - [ ] Final launcher icon art (currently a simplified vector; the 512 px store icon uses the real character renderer).

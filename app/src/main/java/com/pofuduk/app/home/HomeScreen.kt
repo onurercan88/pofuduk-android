@@ -81,6 +81,7 @@ import com.pofuduk.app.attribution.AppleWeatherAttribution
 import com.pofuduk.app.character.CharacterView
 import com.pofuduk.app.settings.SettingsDialog
 import com.pofuduk.app.settings.subtitleFontSize
+import com.pofuduk.app.longrange.LongRangeDialog
 import com.pofuduk.app.travel.TravelDialog
 import com.pofuduk.core.alert.ConfiguredMGMWarningProvider
 import com.pofuduk.core.alert.MGMOfficialPage
@@ -174,6 +175,10 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel) {
                             if (state.advice.isNotEmpty()) AdviceCard(state.advice)
                             state.clothing?.let { ClothingCard(it.items.map { i -> "${i.symbol} ${i.name}" }, it.summary) }
                             HourlyCard(state)
+                            EntryCard(
+                                "🔭", "Önümüzdeki Günlerde Hava Nasıl?",
+                                "Gelecek günleri farklı senaryolarla birlikte inceleyelim.", viewModel::openLongRange,
+                            )
                             EntryCard("🧳", "Seyahat Hava Durumu", "Gideceğin yerin havasını öğren", viewModel::openTravel)
                             MGMStatusCard()
                         }
@@ -209,6 +214,12 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel) {
         }
         if (state.showTravel) {
             TravelDialog(state.travel, viewModel, onDismiss = viewModel::closeTravel)
+        }
+        if (state.showLongRange) {
+            LongRangeDialog(
+                state.longRange, onRetry = viewModel::loadLongRange, onNarrate = viewModel::narrateLongRange,
+                onDismiss = viewModel::closeLongRange,
+            )
         }
         if (state.showLocationPicker) {
             LocationPickerDialog(
@@ -422,7 +433,9 @@ private fun AskBar(state: HomeUiState, onInput: (String) -> Unit, onSend: () -> 
     }
 }
 
-private val SUGGESTIONS = listOf("Yarın hava nasıl?", "Şemsiye gerekir mi?", "Bugün ne giysem?", "Akşam yağmur var mı?")
+private val SUGGESTIONS = listOf(
+    "Yarın hava nasıl?", "Şemsiye gerekir mi?", "Bugün ne giysem?", "Akşam yağmur var mı?", "Detaylı hava analizini anlat.",
+)
 
 @Composable
 private fun NowCard(state: HomeUiState) {

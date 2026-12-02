@@ -10,7 +10,14 @@ import com.pofuduk.core.notification.MorningBriefingEngine
 import com.pofuduk.app.speech.SpeechListener
 import com.pofuduk.app.speech.SpeechRecognitionService
 import com.pofuduk.app.speech.SpeechService
+import com.pofuduk.app.longrange.LongRangeUiState
 import com.pofuduk.core.conversation.ConversationManager
+import com.pofuduk.core.conversation.ResolvedQuery
+import com.pofuduk.core.conversation.WeatherTopic
+import com.pofuduk.core.longrange.LongRangeError
+import com.pofuduk.core.longrange.LongRangeForecastService
+import com.pofuduk.core.longrange.LongRangeForecasting
+import com.pofuduk.core.longrange.LongRangeNarration
 import com.pofuduk.core.conversation.TravelWeatherService
 import com.pofuduk.core.conversation.WeatherQueryService
 import com.pofuduk.app.speech.VoiceOption
@@ -47,6 +54,8 @@ import com.pofuduk.core.speech.SpokenWordCue
 import com.pofuduk.core.speech.SubtitleTrack
 import com.pofuduk.core.speech.TextRange
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,6 +98,8 @@ data class HomeUiState(
     val preferences: UserPreferences = UserPreferences(),
     val showTravel: Boolean = false,
     val travel: TravelUiState = TravelUiState(),
+    val showLongRange: Boolean = false,
+    val longRange: LongRangeUiState = LongRangeUiState.Loading,
     /** null while TextToSpeech is starting. */
     val speechAvailable: Boolean? = null,
     val lastQuestion: String? = null,
@@ -162,6 +173,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     )
     private val travelService get() = TravelWeatherService(_state.value.demoScenario?.let { DemoWeatherRepository(it, AppClock.now) } ?: repository, AppClock.now)
     private var travelSearchJob: Job? = null
+    private var longRangeJob: Job? = null
+
+    /**
+     * A long answer ("Detaylı hava analizini anlat.") is told in parts: the parts still to come, and the job that starts
+     * the next one after a short pause (cancelled by stopping, a new answer, reloading or turning the sound off).
+     */
+    private var pendingParts: List<Briefing> = emptyList()
+    private var nextPartJob: Job? = null
 
     init {
         load(autoSpeak = true)
@@ -171,6 +190,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     private fun load(autoSpeak: Boolean, forceRefresh: Boolean = false) {
         loadJob?.cancel()
+        cancelNarration()
         speech.stop()
         loadJob = viewModelScope.launch {
             _state.update { it.copy(loadState = LoadState.Loading, isSpeaking = false, speechCue = null, track = SubtitleTrack()) }
@@ -328,13 +348,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     /** Stops speaking and listening (also called when the app goes to the background). */
     fun stop() {
+        cancelNarration()
         speech.stop()
         endListening(sendQuestion = false)
     }
 
     fun toggleSound() {
         val on = !_state.value.soundOn
-        if (!on) speech.stop()
+        if (!on) {
+            speech.stop()
+            if (pendingParts.isNotEmpty()) showEverythingWithoutAudio()
+        }
         _state.update { it.copy(soundOn = on) }
         graph.keyValue.putString(SOUND_KEY, if (on) "1" else "0")
     }
@@ -360,11 +384,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun ask(text: String) {
         val question = text.trim()
         if (question.isEmpty() || _state.value.isThinking) return
+        cancelNarration()
         speech.stop()
         val query = conversation.interpret(question, AppClock.now())
         _state.update { it.copy(isThinking = true, lastQuestion = question) }
         viewModelScope.launch {
-            val answer = queryService().answer(query, currentPlace = _state.value.snapshot?.place)
+            val answer = if (query.topic == WeatherTopic.LONG_RANGE) {
+                longRangeAnswer(query)
+            } else {
+                queryService().answer(query, currentPlace = _state.value.snapshot?.place)
+            }
             _state.update { it.copy(isThinking = false) }
             say(answer, question)
         }
@@ -382,6 +411,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             _state.update { it.copy(microphoneMessage = "Bu cihazda konuşma tanıma bulunamadı. Yazarak sorabilirsin.") }
             return
         }
+        cancelNarration()
         speech.stop()
         _state.update {
             it.copy(
@@ -433,7 +463,56 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         if (s.soundOn) speech.speakAside(laugh, preferences.clampedSpeechRate)
     }
 
+    /**
+     * Speaks a message through the subtitle/speech pipeline. A message with follow-ups is told part by part; without
+     * sound or a voice its whole text is shown at once, like any other answer.
+     */
     private fun say(message: Briefing, question: String?) {
+        cancelNarration()
+        val s = _state.value
+        var first = message.copy(followUps = emptyList())
+        if (message.followUps.isNotEmpty()) {
+            if (s.soundOn && s.speechAvailable == true) {
+                pendingParts = message.followUps
+            } else {
+                first = first.copy(sentences = message.sentences + message.followUps.flatMap { it.sentences })
+            }
+        }
+        speakNow(first, question)
+    }
+
+    private fun cancelNarration() {
+        nextPartJob?.cancel()
+        nextPartJob = null
+        pendingParts = emptyList()
+    }
+
+    /** The part just finished, so after a short pause the next one is told (unless something else started meanwhile). */
+    private fun scheduleNextPart(sentences: List<String>) {
+        if (pendingParts.isEmpty()) return
+        nextPartJob?.cancel()
+        nextPartJob = viewModelScope.launch {
+            delay(PAUSE_BETWEEN_PARTS_MILLIS)
+            val s = _state.value
+            if (pendingParts.isEmpty() || s.track.status != PlaybackStatus.FINISHED || s.track.sentences != sentences) return@launch
+            val next = pendingParts.first()
+            pendingParts = pendingParts.drop(1)
+            speakNow(next, s.lastQuestion)
+        }
+    }
+
+    /** Silent fallback in the middle of a narration: what was said and what was still to come, all on screen. */
+    private fun showEverythingWithoutAudio() {
+        val rest = pendingParts.flatMap { it.sentences }
+        cancelNarration()
+        _state.update {
+            val sentences = it.track.sentences + rest
+            val track = if (rest.isEmpty()) it.track else SubtitleTrack.load(sentences)
+            it.copy(track = track.showAllWithoutAudio(), message = it.message.copy(sentences = sentences), isSpeaking = false, speechCue = null)
+        }
+    }
+
+    private fun speakNow(message: Briefing, question: String?) {
         pendingAutoSpeak = false // anything said now replaces a briefing still waiting for TTS
         val s = _state.value
         _state.update {
@@ -444,7 +523,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             )
         }
         val spoken = s.soundOn && speech.speak(message.sentences, preferences.clampedSpeechRate)
-        if (!spoken) _state.update { it.copy(track = it.track.showAllWithoutAudio()) }
+        if (!spoken) showEverythingWithoutAudio()
     }
 
     // Personalization
@@ -470,6 +549,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     /** "Verilerimi sil": location choice, cached forecasts, notification + morning settings, personalization, context. */
     fun deleteAllData() {
+        cancelNarration()
+        longRangeJob?.cancel()
         speech.stop()
         notifications.reset()
         location.reset()
@@ -481,11 +562,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         _state.update {
             it.copy(
                 preferences = UserPreferences(), soundOn = true, showSettings = false, lastQuestion = null,
-                inputText = "", travel = TravelUiState(),
+                inputText = "", travel = TravelUiState(), showLongRange = false, longRange = LongRangeUiState.Loading,
             )
         }
         viewModelScope.launch {
             graph.cache.removeAll()
+            graph.longRange.removeAll()
             load(autoSpeak = false, forceRefresh = true)
         }
     }
@@ -552,6 +634,78 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         say(summary.briefing, question = null)
     }
 
+    // Long range ("Önümüzdeki Günlerde Hava Nasıl?")
+
+    /** The real sources, or in demo mode synthetic data (the snowy sample for the snowy scenario). */
+    private fun longRangeService(): LongRangeForecasting {
+        val demo = _state.value.demoScenario ?: return graph.longRange
+        val fixed = AppClock.now()
+        return LongRangeForecastService.demo(now = { fixed }, snowy = demo == MockWeatherData.Scenario.SNOWY)
+    }
+
+    fun openLongRange() {
+        _state.update { it.copy(showLongRange = true) }
+        loadLongRange()
+    }
+
+    fun closeLongRange() {
+        longRangeJob?.cancel()
+        _state.update { it.copy(showLongRange = false) }
+    }
+
+    /** The analysis for the place shown on the home screen. */
+    fun loadLongRange() {
+        val place = _state.value.snapshot?.place
+        if (place == null) {
+            _state.update { it.copy(longRange = LongRangeUiState.Failed("Önce bir konum seçmelisin.")) }
+            return
+        }
+        // Keep what is on screen while refreshing the same place.
+        val shown = (_state.value.longRange as? LongRangeUiState.Loaded)?.analysis
+        if (shown?.placeName != place.displayName) _state.update { it.copy(longRange = LongRangeUiState.Loading) }
+        longRangeJob?.cancel()
+        val service = longRangeService()
+        longRangeJob = viewModelScope.launch {
+            val result = try {
+                LongRangeUiState.Loaded(withContext(Dispatchers.Default) { service.analysis(place) })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: LongRangeError) {
+                LongRangeUiState.Failed(e.turkishMessage)
+            } catch (e: Exception) {
+                LongRangeUiState.Failed(LONG_RANGE_FAILURE)
+            }
+            _state.update { it.copy(longRange = result) }
+        }
+    }
+
+    /** "Pofuduk anlatsın": closes the screen and tells the report part by part (subtitles on the home screen). */
+    fun narrateLongRange() {
+        val analysis = (_state.value.longRange as? LongRangeUiState.Loaded)?.analysis ?: return
+        val briefing = LongRangeNarration(analysis).briefing(WeatherTheme.CLOUDY) ?: return
+        _state.update { it.copy(showLongRange = false) }
+        say(briefing, question = null)
+    }
+
+    /** "Detaylı hava analizini anlat." → the long-range report of the named or current place, told in parts. */
+    private suspend fun longRangeAnswer(query: ResolvedQuery): Briefing {
+        val place = query.province?.place ?: _state.value.snapshot?.place
+            ?: return Briefing(
+                listOf("Önce bir konum seçmen gerekiyor.", "İstersen sorunda bir il adı da söyleyebilirsin."),
+                CharacterMood.IDLE, WeatherTheme.CLOUDY,
+            )
+        return try {
+            val analysis = withContext(Dispatchers.Default) { longRangeService().analysis(place) }
+            LongRangeNarration(analysis).briefing(WeatherTheme.CLOUDY) ?: personality.unavailableBriefing(LONG_RANGE_FAILURE)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: LongRangeError) {
+            personality.unavailableBriefing(e.turkishMessage)
+        } catch (e: Exception) {
+            personality.unavailableBriefing(LONG_RANGE_FAILURE)
+        }
+    }
+
     // SpeechListener (binder thread → atomic StateFlow updates)
 
     override fun onReady(available: Boolean) {
@@ -584,6 +738,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             val finished = track.status == PlaybackStatus.FINISHED
             it.copy(track = track, isSpeaking = !finished && it.isSpeaking, speechCue = if (finished) null else it.speechCue)
         }
+        val track = _state.value.track
+        if (track.status == PlaybackStatus.FINISHED) viewModelScope.launch { scheduleNextPart(track.sentences) }
     }
 
     override fun onStopped() {
@@ -599,6 +755,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         /** Timing only — never coordinates or place names. */
         const val TAG = "Pofuduk"
         const val SOUND_KEY = "pofuduk.soundOn"
+        const val PAUSE_BETWEEN_PARTS_MILLIS = 1_000L
+        const val LONG_RANGE_FAILURE = "Analizi hazırlayamadım. Biraz sonra tekrar dene."
     }
 }
 
