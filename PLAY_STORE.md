@@ -34,6 +34,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0).
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.4**
+Yeni: "Önümüzdeki Günlerde Hava Nasıl?" 16 güne kadar uzun vadeli görünüm. NOAA GEFS ve ECMWF topluluk tahminlerinin senaryolarıyla sıcaklık, yağış, kar, rüzgâr, nem ve basınç grafikleri, senaryo uyumu ve iki modelin karşılaştırması. "Pofuduk anlatsın" düğmesine bastığında ya da "Detaylı hava analizini anlat." dediğinde Pofuduk raporu bölüm bölüm anlatır.
+
 **1.0.3**
 Daha tutarlı gün cevapları: günlük tahmin hafif yağış gösterse de saatlik tahmin bunu desteklemiyorsa Pofuduk artık önce "çisentili" deyip ardından "yağış beklenmiyor" demiyor. Gökyüzünü saatlik tahmine göre anlatıyor ve "yer yer hafif çisenti olabilir ama belirgin bir yağış beklenmiyor" diyor.
 
