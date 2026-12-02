@@ -65,7 +65,19 @@ enum class ForecastVariable {
 }
 
 @Serializable
-enum class ForecastModelID { GFS_ENSEMBLE, ECMWF_ENSEMBLE, ICON, GEM_ENSEMBLE, WETTERZENTRALE }
+enum class ForecastModelID {
+    GFS_ENSEMBLE, ECMWF_ENSEMBLE, ICON, GEM_ENSEMBLE, WETTERZENTRALE;
+
+    /** How the report's sentences name the model. */
+    val turkishName: String
+        get() = when (this) {
+            GFS_ENSEMBLE -> "NOAA"
+            ECMWF_ENSEMBLE -> "ECMWF"
+            ICON -> "Alman ICON"
+            GEM_ENSEMBLE -> "Kanada GEM"
+            WETTERZENTRALE -> "Wetterzentrale"
+        }
+}
 
 /** One model cycle, identified by its UTC reference time. */
 @Serializable

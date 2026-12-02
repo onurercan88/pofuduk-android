@@ -328,7 +328,7 @@ fun SettingsDialog(
                     LinkRow("Hava verisi: Open-Meteo.com (CC BY 4.0)") { uri.openUri("https://open-meteo.com/") }
                 }
                 LinkRow("Uzun vadeli tahmin: Open-Meteo.com (CC BY 4.0), NOAA/NCEP GEFS") { uri.openUri("https://open-meteo.com/") }
-                LinkRow("İkinci model: ECMWF IFS (CC BY 4.0)") { uri.openUri("https://www.ecmwf.int/") }
+                LinkRow("Uzun vadeli karşılaştırma: ECMWF, Kanada GEM, DWD ICON (Open-Meteo.com, CC BY 4.0)") { uri.openUri("https://open-meteo.com/") }
                 LinkRow("Resmi uyarılar: MGM (mgm.gov.tr)") { uri.openUri(MGMOfficialPage.WARNINGS) }
                 Note("Pofuduk'un hava tahminleri resmi uyarı değildir.")
             }

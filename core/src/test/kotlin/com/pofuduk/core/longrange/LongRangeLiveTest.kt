@@ -60,6 +60,48 @@ class OpenMeteoLiveTest {
         }
     }
 
+    /**
+     * Twelve requests: the six below and the same three for the GEM and the ICON ensemble. They run at the same time,
+     * so the order of the requests is not checked.
+     */
+    @Test fun testLiveSeveralModelsAreComparedWithTheMainOne() = runTest {
+        live()
+        val http = CountingClient(UrlConnectionHttpClient(timeoutMillis = 60_000))
+        val service = LongRangeForecastService(
+            repository = CachedEnsembleForecastRepository(OpenMeteoEnsembleProvider(http)), elevations = null,
+            secondModel = CachedEnsembleForecastRepository(OpenMeteoECMWFProvider(http)),
+            comparisonModels = OpenMeteoComparisonModel.all.map { CachedEnsembleForecastRepository(OpenMeteoComparisonProvider(it, http)) },
+        )
+        val analysis = service.analysis(MockWeatherData.istanbul)
+
+        println("LIVE: requests ${http.requests.map { "${it.first} ${it.second} B" }.sorted()}")
+        for ((model, comparison) in analysis.report.otherModels.zip(analysis.report.otherComparisons)) {
+            println("LIVE: ${model.model} run ${model.run.identifier}, members ${model.members}, days ${comparison.days.map { it.dayNumber }}")
+            for (day in comparison.days) {
+                println("LIVE: ${model.model} day ${day.dayNumber} high diff ${one(day.highDifference, "%+.1f")} rain ${day.mainRainChance ?: "-"}% / ${day.secondRainChance ?: "-"}%")
+            }
+        }
+        val reliability = analysis.summary.section(LongRangeSummary.Section.Kind.RELIABILITY)?.text ?: ""
+        println("LIVE: reliability $reliability")
+        println("LIVE: sources ${analysis.summary.section(LongRangeSummary.Section.Kind.SOURCES)?.text ?: ""}")
+
+        assertEquals(listOf(ForecastModelID.GEM_ENSEMBLE, ForecastModelID.ICON), analysis.report.otherModels.map { it.model })
+        assertEquals(listOf(21, 40), analysis.report.otherModels.map { it.members })
+        assertTrue(analysis.report.otherComparisons[0].days.size >= 10, "GEM reaches about 15 days")
+        assertTrue(analysis.report.otherComparisons[1].days.size >= 4, "ICON reaches 7.5 days")
+        assertEquals(
+            listOf(
+                "/data/cmc_gem_geps/static/meta.json", "/data/cmc_gem_geps/static/meta.json",
+                "/data/dwd_icon_global_eps_native/static/meta.json", "/data/dwd_icon_global_eps_native/static/meta.json",
+                "/data/ecmwf_ifs025/static/meta.json", "/data/ecmwf_ifs025/static/meta.json",
+                "/data/ncep_gefs05/static/meta.json", "/data/ncep_gefs05/static/meta.json",
+                "/v1/ensemble", "/v1/ensemble", "/v1/ensemble", "/v1/ensemble",
+            ),
+            http.requests.map { it.first }.sorted(),
+        )
+        assertTrue(reliability.contains("dört modele dayanıyor"), reliability)
+    }
+
     /** Six requests: the three above, then status, the 16-day answer and status of the ECMWF snow source. */
     @Test fun testLiveSnowFromTheEcmwfEnsemble() = runTest {
         live()

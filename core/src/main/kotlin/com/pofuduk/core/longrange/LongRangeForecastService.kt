@@ -6,6 +6,9 @@ import com.pofuduk.core.provider.HttpClient
 import com.pofuduk.core.util.plusSeconds
 import com.pofuduk.core.util.secondsSince
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import java.io.File
 import java.time.Instant
 import java.util.Locale
@@ -102,7 +105,7 @@ data class LongRangeAnalysis(
      * models are compared the line says where.
      */
     val agreementNote: String
-        get() = if (report.comparison == null) {
+        get() = if (report.allComparisons.isEmpty()) {
             "Tek bir modelin senaryoları karşılaştırılıyor; farklı modeller henüz karşılaştırılmıyor."
         } else {
             "Burada yalnız NOAA'nın kendi senaryolarının birbirine uyumu gösteriliyor. İki modelin karşılaştırması aşağıdaki ayrıntılarda."
@@ -130,6 +133,8 @@ class LongRangeForecastService(
     private val backup: CachedEnsembleForecastRepository? = null,
     /** A second model for the snow of reports whose own data has none, and for the comparison. */
     private val secondModel: CachedEnsembleForecastRepository? = null,
+    /** Further models for the comparison only (see [addingComparisonModels]). */
+    private val comparisonModels: List<CachedEnsembleForecastRepository> = emptyList(),
     private val now: () -> Instant = { Instant.now() },
 ) : LongRangeForecasting {
 
@@ -140,9 +145,12 @@ class LongRangeForecastService(
         // Best effort: without a height the report says the temperatures are uncorrected. Open-Meteo has moved its
         // temperatures to the place's height itself, so no second correction is made for it.
         val elevation = if (forecast.provenance == null) bestEffort { elevations?.elevation(place.coordinate) } else null
-        val report = addingSecondModel(
-            EnsembleAnalysisEngine().analyze(forecast, place.timeZone, date, elevation), place, date,
-        )
+        // The further models are asked for while the second one is (each is up to three requests).
+        val report = coroutineScope {
+            val others = async { comparisonForecasts(place, date) }
+            val withSecond = addingSecondModel(EnsembleAnalysisEngine().analyze(forecast, place.timeZone, date, elevation), place, date)
+            addingComparisonModels(others.await(), withSecond, place, date)
+        }
         val engine = LongRangeWeatherSummaryEngine()
         var summary = engine.summarize(report, place.displayName)
         if (isDemo) {
@@ -215,11 +223,48 @@ class LongRangeForecastService(
         )
     }
 
+    /**
+     * The newest forecast of each further model, in the order they were given; a model that fails, or whose run is too
+     * old, is left out (best effort: the report simply has no comparison with it).
+     */
+    private suspend fun comparisonForecasts(place: Place, date: Instant): List<EnsembleForecast> {
+        if (comparisonModels.isEmpty()) return emptyList()
+        return coroutineScope {
+            comparisonModels.map { repository ->
+                async { bestEffort { repository.ensembleForecast(place.coordinate, GEFS.MAX_HORIZON_HOURS, date) } }
+            }.awaitAll().filterNotNull().filter {
+                date.secondsSince(it.run.referenceTime) <= MAXIMUM_SECOND_MODEL_RUN_AGE_SECONDS
+            }
+        }
+    }
+
+    /**
+     * The comparison of each further model's temperatures and rain with the report's. A model with too few whole days
+     * in common is not mentioned at all.
+     */
+    private fun addingComparisonModels(forecasts: List<EnsembleForecast>, report: EnsembleReport, place: Place, date: Instant): EnsembleReport {
+        var result = report
+        for (forecast in forecasts) {
+            val other = EnsembleAnalysisEngine().analyze(forecast, place.timeZone, date)
+            val comparison = ModelComparisonEngine().compare(result, other) ?: continue
+            result = result.copy(
+                otherModels = result.otherModels + EnsembleSecondModel(
+                    model = forecast.model, members = other.availableMembers, gridSpacingDegrees = forecast.gridSpacingDegrees,
+                    run = forecast.run, attribution = OpenMeteoComparisonModel.model(forecast.model)?.attribution ?: "",
+                    providesSnow = false,
+                ),
+                otherComparisons = result.otherComparisons + comparison,
+            )
+        }
+        return result
+    }
+
     /** "Delete my data". */
     suspend fun removeAll() {
         repository.removeAll()
         backup?.removeAll()
         secondModel?.removeAll()
+        comparisonModels.forEach { it.removeAll() }
     }
 
     private suspend fun <T> bestEffort(block: suspend () -> T?): T? = try {
@@ -245,9 +290,20 @@ class LongRangeForecastService(
          * app uses with `usesOpenMeteoBackup` and `usesOpenMeteoECMWF`). [directory] keeps copies for the next opening
          * and offline; each source has its own folder.
          */
-        fun openMeteo(http: HttpClient, directory: File?, now: () -> Instant = { Instant.now() }) = LongRangeForecastService(
+        fun openMeteo(
+            http: HttpClient,
+            directory: File?,
+            comparisonModels: List<OpenMeteoComparisonModel> = emptyList(),
+            now: () -> Instant = { Instant.now() },
+        ) = LongRangeForecastService(
             repository = CachedEnsembleForecastRepository(OpenMeteoEnsembleProvider(http), directory?.let { File(it, "open-meteo") }),
             secondModel = CachedEnsembleForecastRepository(OpenMeteoECMWFProvider(http), directory?.let { File(it, "open-meteo-ecmwf") }),
+            // Each model has its own folder: the same run number must not meet another model's copy.
+            comparisonModels = comparisonModels.map { model ->
+                CachedEnsembleForecastRepository(
+                    OpenMeteoComparisonProvider(model, http), directory?.let { File(it, "open-meteo-${model.modelName}") },
+                )
+            },
             now = now,
         )
 

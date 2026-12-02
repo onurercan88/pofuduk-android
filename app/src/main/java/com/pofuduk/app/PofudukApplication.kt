@@ -10,6 +10,7 @@ import com.pofuduk.app.notifications.NotificationChannels
 import com.pofuduk.app.notifications.NotificationCoordinator
 import com.pofuduk.core.engine.WeatherProviderFallbackEngine
 import com.pofuduk.core.longrange.LongRangeForecastService
+import com.pofuduk.core.longrange.OpenMeteoComparisonModel
 import com.pofuduk.core.model.UserPreferencesStore
 import com.pofuduk.core.provider.OpenMeteoProvider
 import com.pofuduk.core.provider.UrlConnectionHttpClient
@@ -47,10 +48,13 @@ class AppGraph(context: Context) {
         PrecipitationSecondOpinionRepository(checked, OpenMeteoProvider(UrlConnectionHttpClient(5_000, retry = false)))
     }
     /**
-     * "Önümüzdeki Günlerde Hava Nasıl?": Open-Meteo's GEFS ensemble with the ECMWF ensemble as the second model, the
-     * sources the iOS app uses (Open-Meteo confirmed on 2026-12-02 that the free, ad-free app is non-commercial use).
+     * "Önümüzdeki Günlerde Hava Nasıl?": Open-Meteo's GEFS ensemble with the ECMWF ensemble as the second model, and
+     * Canada's GEM and Germany's ICON ensembles for the comparison only, the sources the iOS app uses (Open-Meteo
+     * confirmed on 2026-12-02 that the free, ad-free app is non-commercial use). Up to 12 requests per report.
      */
-    val longRange = LongRangeForecastService.openMeteo(UrlConnectionHttpClient(), File(app.cacheDir, "long-range"))
+    val longRange = LongRangeForecastService.openMeteo(
+        UrlConnectionHttpClient(), File(app.cacheDir, "long-range"), comparisonModels = OpenMeteoComparisonModel.all,
+    )
     val userPreferences = UserPreferencesStore(keyValue)
     val notifications = NotificationCoordinator(app, keyValue)
 }

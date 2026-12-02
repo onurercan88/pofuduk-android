@@ -53,6 +53,7 @@ import com.pofuduk.app.home.HomeCard
 import com.pofuduk.app.ui.theme.LocalPalette
 import com.pofuduk.core.longrange.ForecastAgreement
 import com.pofuduk.core.longrange.ForecastConfidence
+import com.pofuduk.core.longrange.ForecastModelID
 import com.pofuduk.core.longrange.ForecastPeriod
 import com.pofuduk.core.longrange.ForecastProvenance
 import com.pofuduk.core.longrange.LongRangeAnalysis
@@ -376,10 +377,10 @@ private fun DetailsCard(analysis: LongRangeAnalysis) {
 private fun comparisonText(analysis: LongRangeAnalysis): String {
     val lines = LongRangeWeatherSummaryEngine().comparison(analysis.report)
     if (lines.isNotEmpty()) return lines.joinToString(" ")
-    return if (analysis.report.secondModel == null) {
+    return if (analysis.report.secondModel == null && analysis.report.otherModels.isEmpty()) {
         "Henüz yok: bu rapor yalnız NOAA GEFS senaryolarına dayanıyor."
     } else {
-        "İki model karşılaştırılamadı: ortak gün yetersiz."
+        "Modeller karşılaştırılamadı: ortak gün yetersiz."
     }
 }
 
@@ -439,6 +440,15 @@ private fun SourcesCard(analysis: LongRangeAnalysis) {
         (analysis.summary.section(LongRangeSummary.Section.Kind.SOURCES)?.sentences ?: emptyList()).forEach { Caption(it) }
         if (!analysis.isDemo) {
             SourceLink("NOAA/NCEP model verisi", "https://nomads.ncep.noaa.gov/")
+            analysis.report.otherModels.forEach { source ->
+                when (source.model) {
+                    ForecastModelID.GEM_ENSEMBLE ->
+                        SourceLink("Kanada GEM: Environment and Climate Change Canada", "https://eccc-msc.github.io/open-data/licence/readme_en/")
+                    ForecastModelID.ICON ->
+                        SourceLink("ICON: Deutscher Wetterdienst", "https://www.dwd.de/EN/service/legal_notice/legal_notice_node.html")
+                    else -> Unit
+                }
+            }
             if (analysis.report.provenance == ForecastProvenance.OPEN_METEO) {
                 SourceLink("Veri: Open-Meteo.com", "https://open-meteo.com/")
                 SourceLink("Lisans: CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/")

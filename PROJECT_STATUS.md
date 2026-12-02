@@ -110,7 +110,11 @@ Updated: 2026-11-20
       attribution (Open-Meteo, ECMWF), "Verilerimi sil" clears the long-range cache, privacy page row
 - [x] Verified on the emulator: demo + live Istanbul (31 GEFS + 51 ECMWF members, snow days, comparison sentences),
       narration moves from part to part with TTS
-- [x] core tests: 340 (3 skipped: 2 opt-in long-range live tests + 1 live provider test)
+- [x] GEM + ICON comparison (iOS 77dd6a6): Canada's GEM (21 members, 16 days) and Germany's ICON (40 members, 7.5 days)
+      via Open-Meteo, comparison only; reliability text names how many models and who agrees per period; sources
+      card/settings/privacy page credit ECCC and DWD. Live Istanbul on the emulator: four models, per-model rain clashes
+- [x] core tests: 364 (4 skipped: 3 opt-in long-range live tests + 1 live provider test)
+- [ ] (you) Compare the ECCC (GEM) and DWD (ICON) licence texts before releasing the build that contains them
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)

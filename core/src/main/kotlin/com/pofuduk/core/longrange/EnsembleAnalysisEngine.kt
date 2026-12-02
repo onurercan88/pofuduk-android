@@ -256,7 +256,16 @@ data class EnsembleReport(
     val secondModel: EnsembleSecondModel? = null,
     /** How far the second model agrees with the main one; null without a second model or with too few common days. */
     val comparison: ModelComparison? = null,
+    /**
+     * Further models that were only compared with the main one (no snow): the ones that had data and enough days in
+     * common, each with its comparison in [otherComparisons] (same order).
+     */
+    val otherModels: List<EnsembleSecondModel> = emptyList(),
+    val otherComparisons: List<ModelComparison> = emptyList(),
 ) {
+    /** Every comparison of the report: the second model's first, then the others'. */
+    val allComparisons: List<ModelComparison> get() = listOfNotNull(comparison) + otherComparisons
+
     val timeZone: ZoneId get() = runCatching { ZoneId.of(timeZoneIdentifier) }.getOrDefault(ZoneOffset.UTC)
 
     fun days(period: ForecastPeriod): List<EnsembleDay> = days.filter { it.dayNumber in period.dayNumbers }

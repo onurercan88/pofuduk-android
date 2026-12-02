@@ -58,19 +58,24 @@ data class ForecastModelDescriptor(
             ),
             ForecastAccessStatus.REQUIRES_SERVER_PROCESSING,
         )
+        /** The global ICON ensemble (ICON-EPS), reached through Open-Meteo ([OpenMeteoComparisonModel.ICON]). */
         val ICON = ForecastModelDescriptor(
-            ForecastModelID.ICON, "ICON / ICON-EU", ForecastModelKind.DETERMINISTIC, "DWD Open Data",
-            0.0625, emptyList(), null, 180,
+            ForecastModelID.ICON, "ICON-EPS (global)", ForecastModelKind.ENSEMBLE, "DWD Open Data",
+            0.125, emptyList(), 40, 180,
             DataLicense(
                 "CC BY 4.0", "Source: Deutscher Wetterdienst",
                 "https://www.dwd.de/EN/service/legal_notice/legal_notice_node.html", reuseVerified = true,
             ),
             ForecastAccessStatus.REQUIRES_SERVER_PROCESSING,
         )
-        /** Licence read, MSC usage policy not yet: not verified for production. */
+        /**
+         * Reached through Open-Meteo ([OpenMeteoComparisonModel.GEM]). Licence and usage policy were summarised by a
+         * helper on 2026-12-02 (free, commercial use allowed, attribution, no endorsement): the owner still compares them
+         * with the licence page before release, so this stays "not verified".
+         */
         val GEM_ENSEMBLE = ForecastModelDescriptor(
             ForecastModelID.GEM_ENSEMBLE, "GEM Ensemble (GEPS)", ForecastModelKind.ENSEMBLE,
-            "Environment and Climate Change Canada", 0.5, emptyList(), 21, 384,
+            "Environment and Climate Change Canada", 0.25, emptyList(), 21, 384,
             DataLicense(
                 "ECCC Data Services End-use Licence", "Data Source: Environment and Climate Change Canada",
                 "https://eccc-msc.github.io/open-data/licence/readme_en/", reuseVerified = false,

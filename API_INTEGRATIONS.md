@@ -31,7 +31,12 @@ only to the fallback: revisit before adding ads or payments. No radar source is 
 - `core/longrange/`: `OpenMeteoEnsembleProvider` (`ncep_gefs05`, 31 GEFS members, 16 days) is the main source and
   `OpenMeteoECMWFProvider` (`ecmwf_ifs025`, 51 members, ~15 days) the second model (snow + comparison). Each reads the
   model's status file (`/data/<model>/static/meta.json`, run time), the data, then the status file again (a run that
-  changed meanwhile is refused). 6 requests per report; copies cached per grid cell and run in `cacheDir/long-range`.
+  changed meanwhile is refused). `OpenMeteoComparisonProvider` adds Canada's GEM (`cmc_gem_geps`, 21 members, 16 days)
+  and Germany's ICON (`dwd_icon_global_eps_native`, 40 members, 7.5 days) for the comparison only (iOS 77dd6a6);
+  a model that fails, is older than 36 h or has < 3 whole days in common is left out. Up to 12 requests per report;
+  copies cached per model, grid cell and run in `cacheDir/long-range`.
+- Attribution: GEM "Data Source: Environment and Climate Change Canada"; ICON "Source / Based on data from Deutscher
+  Wetterdienst" (CC BY 4.0); no endorsement implied. The owner still compares the ECCC and DWD licence texts before release.
 - Coordinates with 2 decimals (~1 km). Hourly values are rebuilt into 6-hour windows; units, UTC and consecutive hours
   are checked; sums down to -1 mm count as dry (interpolation noise). Open-Meteo already moves temperatures to the
   place's height, so no correction of ours. Attribution: Open-Meteo CC BY 4.0; ECMWF CC BY 4.0 ("does not endorse").
