@@ -34,6 +34,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0).
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.5** (also tells the long-range screen of 1.0.4: testers may get 1.0.5 without having had 1.0.4)
+Yeni: "Önümüzdeki Günlerde Hava Nasıl?" 16 güne kadar uzun vadeli görünüm: sıcaklık, yağış, kar, rüzgâr, nem ve basınç grafikleri ve senaryo uyumu. NOAA GEFS tahmini ECMWF, Kanada GEM ve Alman ICON topluluk tahminleriyle karşılaştırılır; rapor hangi modelin uyumlu olduğunu ve yağışta ayrıştıkları günleri söyler. "Pofuduk anlatsın" düğmesiyle ya da "Detaylı hava analizini anlat." sorusuyla Pofuduk raporu bölüm bölüm anlatır.
+
 **1.0.4**
 Yeni: "Önümüzdeki Günlerde Hava Nasıl?" 16 güne kadar uzun vadeli görünüm. NOAA GEFS ve ECMWF topluluk tahminlerinin senaryolarıyla sıcaklık, yağış, kar, rüzgâr, nem ve basınç grafikleri, senaryo uyumu ve iki modelin karşılaştırması. "Pofuduk anlatsın" düğmesine bastığında ya da "Detaylı hava analizini anlat." dediğinde Pofuduk raporu bölüm bölüm anlatır.
 
