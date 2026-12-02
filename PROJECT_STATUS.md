@@ -128,11 +128,9 @@ Updated: 2026-11-20
       (2026-11-30, 100 %, tr-TR notes from `PLAY_STORE.md`)
 - [x] 1.0.3 (code 4; day answer fix iOS f408725) approved and live on the closed track (2026-11-30 17:22, 100 %,
       tr-TR notes from `PLAY_STORE.md`)
-- [ ] 1.0.4 (code 5; long-range screen "Önümüzdeki Günlerde Hava Nasıl?") sent for review on the closed track
-      (2026-12-02, 100 %, tr-TR notes from `PLAY_STORE.md`; R8 release checked on the emulator with live data)
-- [ ] 1.0.5 (code 6; long range + GEM/ICON comparison) signed AAB built 2026-12-02; notes in `PLAY_STORE.md`; not
-      uploaded yet (needs the user's go-ahead and the ECCC/DWD licence check). 1.0.4 is still in review: a 1.0.5
-      release on the same track replaces it
+- [x] 1.0.4 (code 5; long-range screen) sent for review 2026-12-02, then replaced by 1.0.5 before approval
+- [ ] 1.0.5 (code 6; long range + GEM/ICON comparison) sent for review on the closed track 2026-12-02 (review
+      restarted in place of 1.0.4; 100 %, tr-TR notes from `PLAY_STORE.md`)
 - [ ] (you) Keep ≥ 12 opted in until 2026-12-08, then apply for production access
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
