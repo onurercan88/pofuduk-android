@@ -68,6 +68,9 @@ data class Briefing(
     val theme: WeatherTheme,
     /** Short advice bullets for the advice section (all derived from data). */
     val advice: List<String> = emptyList(),
+    /** Parts told after this one, in order: a long report is read in sections, not in one go. */
+    val followUps: List<Briefing> = emptyList(),
 ) {
-    val fullText: String get() = sentences.joinToString(" ")
+    /** Everything that will be said, follow-ups included, so the whole text can be read again. */
+    val fullText: String get() = (sentences + followUps.flatMap { it.sentences }).joinToString(" ")
 }

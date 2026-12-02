@@ -23,7 +23,11 @@ sealed interface DayPart {
     data class Hour(val hour: Int) : DayPart { override val hours get() = hour..hour }
 }
 
-enum class WeatherTopic { OVERVIEW, RAIN, RAIN_TIMING, UMBRELLA, TEMPERATURE, WIND, UV, CLOTHING, GOING_OUT, TRAVEL }
+enum class WeatherTopic {
+    OVERVIEW, RAIN, RAIN_TIMING, UMBRELLA, TEMPERATURE, WIND, UV, CLOTHING, GOING_OUT, TRAVEL,
+    /** "Detaylı hava analizini anlat.": the long-range report, told in sections. */
+    LONG_RANGE,
+}
 
 /** Parsed from one utterance. Null fields mean "not mentioned" (may be inherited from context). */
 data class WeatherIntent(

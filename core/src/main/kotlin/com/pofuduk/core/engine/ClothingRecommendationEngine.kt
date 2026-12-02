@@ -218,7 +218,7 @@ class ClothingRecommendationEngine(
     internal fun briefingSentence(coldFL: Double, layers: Boolean, label: String): String =
         if (layers) "$label katmanlı giyinmek iyi olur; ${coreAdvice(coldFL)}." else "$label ${coreAdvice(coldFL)}."
 
-    private fun coreAdvice(coldFL: Double): String = when {
+    internal fun coreAdvice(coldFL: Double): String = when {
         coldFL < rules.cold -> "kalın bir mont, atkı, eldiven ve bere iyi olur"
         coldFL < rules.cool -> "bir mont ve atkı almanı öneririm"
         coldFL < rules.mild -> "ince bir mont veya ceket tercih edebilirsin"

@@ -42,6 +42,19 @@ class WeatherQueryParserTest {
         assertEquals(WeatherTopic.WIND, parser.parse("Rüzgar çok mu esecek?").topic)
     }
 
+    @Test fun longRangeQuestionsAndLookAlikes() {
+        assertEquals(WeatherTopic.LONG_RANGE, parser.parse("Detaylı hava analizini anlat.").topic)
+        assertEquals(WeatherTopic.LONG_RANGE, parser.parse("detayli analiz").topic)
+        assertEquals(WeatherTopic.LONG_RANGE, parser.parse("Uzun vadeli hava nasıl?").topic)
+        assertEquals(WeatherTopic.LONG_RANGE, parser.parse("Önümüzdeki günlerde hava nasıl?").topic)
+        assertEquals("Ankara", parser.parse("Ankara için detaylı hava analizini anlat").province?.name)
+        // Other questions keep their topic.
+        assertEquals(WeatherTopic.RAIN, parser.parse("Önümüzdeki günlerde yağmur var mı?").topic)
+        assertEquals(WeatherTopic.OVERVIEW, parser.parse("Yarın hava nasıl?").topic)
+        assertEquals(WeatherTopic.OVERVIEW, parser.parse("Hava nasıl?").topic)
+        assertEquals(WeatherTopic.OVERVIEW, parser.parse("Bugün hava detaylı olarak nasıl?").topic)
+    }
+
     @Test fun cityWithTurkishSuffixes() {
         val q = parser.parse("Yarın Bursa'da hava nasıl?")
         assertEquals("Bursa", q.province?.name)

@@ -133,7 +133,8 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
     // Topics
 
     private fun answer(topic: WeatherTopic, c: DayContext): List<String> = when (topic) {
-        WeatherTopic.OVERVIEW, WeatherTopic.TRAVEL -> overview(c)
+        // LONG_RANGE is answered from the long-range report by the app; here it only falls back to the day.
+        WeatherTopic.OVERVIEW, WeatherTopic.TRAVEL, WeatherTopic.LONG_RANGE -> overview(c)
         WeatherTopic.TEMPERATURE -> listOf(temperature(c) ?: noData(c))
         WeatherTopic.RAIN, WeatherTopic.RAIN_TIMING -> rain(c, timing = topic == WeatherTopic.RAIN_TIMING)
         WeatherTopic.UMBRELLA -> umbrella(c)

@@ -93,6 +93,10 @@ class WeatherQueryParser {
     // Topic
 
     private fun parseTopic(has: (Array<String>) -> Boolean): WeatherTopic {
+        // Explicit phrases only: "Önümüzdeki günlerde yağmur var mı?" is still a rain question.
+        if (has(arrayOf("detayli hava analiz", "detayli analiz", "uzun vadeli", "uzun vade", "onumuzdeki gunlerde hava"))) {
+            return WeatherTopic.LONG_RANGE
+        }
         val rainWords = has(arrayOf("yagmur", "yagis", "yagacak", "yagar", "islan", "saganak", "kar ", "kar yag"))
         if (rainWords && has(arrayOf("kacta", "ne zaman", "saat kac", "ne vakit", "baslayacak", "baslar"))) return WeatherTopic.RAIN_TIMING
         if (has(arrayOf("semsiye"))) return WeatherTopic.UMBRELLA
