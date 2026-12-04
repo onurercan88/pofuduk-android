@@ -142,8 +142,8 @@ Updated: 2026-11-20
 - [x] 1.0.4 (code 5; long-range screen) sent for review 2026-12-02, then replaced by 1.0.5 before approval
 - [x] 1.0.5 (code 6; long range + GEM/ICON comparison) approved and live on the closed track (2026-12-02 23:32,
       in place of 1.0.4; 100 %, tr-TR notes from `PLAY_STORE.md`)
-- [ ] 1.0.6 (code 7; iOS parity up to 2cd1f6c: drizzle label, location retry, model run times) signed AAB built
-      2026-12-04; notes in `PLAY_STORE.md`; not uploaded yet (needs the user's go-ahead)
+- [ ] 1.0.6 (code 7; iOS parity up to 2cd1f6c: drizzle label, location retry, model run times) sent for review on
+      the closed track 2026-12-04 (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols)
 - [ ] (you) Keep ≥ 12 opted in until 2026-12-08, then apply for production access
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
