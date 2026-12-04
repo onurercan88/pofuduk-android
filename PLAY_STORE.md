@@ -34,6 +34,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0).
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.6**
+Şu anki hava daha doğru: ölçülen yağış çok azken Pofuduk artık "yağmurlu" yerine en çok "çisentili" diyor. Uzun süre kullanılmadıktan sonra konum ilk denemede bulunamazsa bir kez daha deneniyor, böylece "Konumunu bulamadım" daha seyrek çıkıyor. Uzun vadeli raporda modellerin karşılaştırması kısaldı ve her modelin kendi çalıştırma saati başlıkta görünüyor.
+
 **1.0.5** (also tells the long-range screen of 1.0.4: testers may get 1.0.5 without having had 1.0.4)
 Yeni: "Önümüzdeki Günlerde Hava Nasıl?" 16 güne kadar uzun vadeli görünüm: sıcaklık, yağış, kar, rüzgâr, nem ve basınç grafikleri ve senaryo uyumu. NOAA GEFS tahmini ECMWF, Kanada GEM ve Alman ICON topluluk tahminleriyle karşılaştırılır; rapor hangi modelin uyumlu olduğunu ve yağışta ayrıştıkları günleri söyler. "Pofuduk anlatsın" düğmesiyle ya da "Detaylı hava analizini anlat." sorusuyla Pofuduk raporu bölüm bölüm anlatır.
 
