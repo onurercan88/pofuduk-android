@@ -29,8 +29,9 @@ class OpenMeteoProvider(
 
     internal fun url(place: Place): String {
         val params = listOf(
-            "latitude" to String.format(Locale.ROOT, "%.4f", place.coordinate.latitude),
-            "longitude" to String.format(Locale.ROOT, "%.4f", place.coordinate.longitude),
+            // Two decimals of a degree (about a kilometre): all the forecast needs, and not a precise location.
+            "latitude" to String.format(Locale.ROOT, "%.2f", place.coordinate.latitude),
+            "longitude" to String.format(Locale.ROOT, "%.2f", place.coordinate.longitude),
             "current" to "temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m",
             "hourly" to "temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index",
             "daily" to "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,uv_index_max,sunrise,sunset",
@@ -123,12 +124,17 @@ class OpenMeteoProvider(
 
         /**
          * The current weather code can say "cloudy" while the model's current precipitation amount
-         * (sum of the preceding 15 minutes) shows it is raining. Measured amount wins over the code.
+         * (sum of the preceding 15 minutes) shows it is raining. Measured amount wins over the code, in both
+         * directions: a "rain" code with under 0.1 mm measured is shown as drizzle at most (seen 2026-12-04: code 61
+         * with 0.03 mm, nothing fell outside). Heavy rain, storm and snow codes are never downgraded.
          */
         fun currentCondition(wmo: Int?, precipitationMm: Double?): WeatherCondition {
             val fromCode = condition(wmo)
-            if (fromCode.isPrecipitation || precipitationMm == null || precipitationMm < 0.1) return fromCode
-            return if (precipitationMm < 0.5) WeatherCondition.DRIZZLE else WeatherCondition.RAIN
+            val mm = precipitationMm ?: return fromCode
+            val measurable = 0.1
+            if (fromCode == WeatherCondition.RAIN && mm < measurable) return WeatherCondition.DRIZZLE
+            if (fromCode.isPrecipitation || mm < measurable) return fromCode
+            return if (mm < 0.5) WeatherCondition.DRIZZLE else WeatherCondition.RAIN
         }
 
         /** WMO weather interpretation codes. */

@@ -10,6 +10,8 @@ import com.pofuduk.core.model.WeatherCondition.CLEAR
 import com.pofuduk.core.model.WeatherCondition.CLOUDY
 import com.pofuduk.core.model.WeatherCondition.RAIN
 import com.pofuduk.core.model.WeatherTheme
+import com.pofuduk.core.provider.CurrentConditionsObservation
+import com.pofuduk.core.provider.CurrentConditionsReconciler
 import com.pofuduk.core.provider.OpenMeteoProvider
 import java.time.Instant
 import kotlin.test.Test
@@ -75,6 +77,27 @@ class WeatherSummaryEngineTest {
         assertEquals(CLOUDY, OpenMeteoProvider.currentCondition(3, 0.0))
         assertEquals(CLOUDY, OpenMeteoProvider.currentCondition(3, null))
         assertEquals(WeatherCondition.THUNDERSTORM, OpenMeteoProvider.currentCondition(95, 4.0))
+    }
+
+    @Test fun openMeteoRainCodeWithTinyAmountIsOnlyDrizzle() {
+        // 2026-12-04, Küçükçekmece: code 61 with 0.03 mm in 15 minutes, nothing fell outside.
+        assertEquals(WeatherCondition.DRIZZLE, OpenMeteoProvider.currentCondition(61, 0.03))
+        assertEquals(WeatherCondition.DRIZZLE, OpenMeteoProvider.currentCondition(61, 0.0))
+        assertEquals(RAIN, OpenMeteoProvider.currentCondition(61, 0.1))
+        assertEquals(RAIN, OpenMeteoProvider.currentCondition(63, 1.5))
+        // Amount unknown: the code stands. Heavier kinds and drizzle codes are never downgraded.
+        assertEquals(RAIN, OpenMeteoProvider.currentCondition(61, null))
+        assertEquals(WeatherCondition.HEAVY_RAIN, OpenMeteoProvider.currentCondition(65, 0.0))
+        assertEquals(WeatherCondition.DRIZZLE, OpenMeteoProvider.currentCondition(51, 0.0))
+    }
+
+    @Test fun tinyOpenMeteoRainDoesNotMakeAppleCloudyNowRainy() {
+        val at = TestClock.date(12)
+        val observation = CurrentConditionsObservation(
+            condition = OpenMeteoProvider.currentCondition(61, 0.03), observedAt = at,
+        )
+        val merged = CurrentConditionsReconciler.reconcile(cloudyNow(at), observation, at)
+        assertEquals(WeatherCondition.DRIZZLE, merged.condition)
     }
 
     @Test fun heavyPrecipitationRequiresAmounts() {

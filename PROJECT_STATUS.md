@@ -116,6 +116,17 @@ Updated: 2026-11-20
 - [x] core tests: 364 (4 skipped: 3 opt-in long-range live tests + 1 live provider test)
 - [ ] (you) Compare the ECCC (GEM) and DWD (ICON) licence texts before releasing the build that contains them
 
+## Done (iOS parity, 2026-12-04 — iOS core/app in sync up to 2cd1f6c)
+- [x] Open-Meteo "now" (iOS 16b805d): a rain code (61/63/80/81) with under 0.1 mm measured shows drizzle at most; heavy
+      rain/storm/snow never downgraded, unknown amount keeps the code; also fixes the second-opinion merge of "now"
+- [x] Location (iOS de7ee7d): the device fix is tried a second time before GPS_UNAVAILABLE; a recent last-known place
+      is used at once and a denied permission is never retried (iOS-only permission settling not needed on Android)
+- [x] Open-Meteo request coordinates with 2 decimals (iOS d37cb3e); every place source was already rounded to 2
+- [x] Long range: shorter several-models text (iOS 0e0f738) and each model's own run time in the header (iOS 40278e8);
+      live Istanbul on the emulator: four run times (GEFS/ECMWF 09:00, GEM/ICON 03:00), shortened sentences
+- [x] Not ported: Apple Watch app/complication (no Wear OS app yet), iOS store/status commits
+- [x] core tests: 372 (4 skipped, opt-in live tests)
+
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
 - [x] Upload keystore, Play Console account + app, app content, store listing (2026-11-23)

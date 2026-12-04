@@ -476,23 +476,27 @@ class LongRangeWeatherSummaryEngine(
             "Bu değerlendirme NOAA'nın ${report.availableMembers} senaryoluk topluluk tahminine dayanıyor."
         }
         val compared = mutableListOf<String>()
-        if (comparesSecond && second != null) compared += "${ForecastModelID.ECMWF_ENSEMBLE.turkishName} (${second.members} senaryo)"
-        compared += report.otherModels.map { "${it.model.turkishName} (${it.members} senaryo)" }
-        lines += "NOAA'nın tahminini sıcaklık ve yağışta ${join(compared)} tahminleriyle karşılaştırdım."
+        if (comparesSecond) compared += ForecastModelID.ECMWF_ENSEMBLE.turkishName
+        compared += report.otherModels.map { it.model.turkishName }
+        lines += "Sıcaklık ve yağışı ayrıca ${join(compared)} ile karşılaştırdım."
         if (second != null && !comparesSecond) lines += "ECMWF ile ortak gün yetersiz olduğu için karşılaştıramadım."
         return lines
     }
 
+    /** One model's highs in a period against the main model's. */
+    private data class PeriodHighs(val name: String, val agreement: ModelAgreement, val mean: Double)
+
     /**
-     * Several models: per period each one's highs against the main model's, then the days on which a model sees rain
-     * where the main one doesn't, and whether the models agree on the whole.
+     * Several models, kept short because it is also read aloud (iOS 0e0f738): per period one sentence on the highs
+     * against the main model's (everyone agrees: one figure; otherwise only the models that differ are named), one on
+     * the days on which a model sees rain where the main one doesn't, and whether the models agree on the whole.
      */
     private fun severalComparisons(comparisons: List<ModelComparison>, report: EnsembleReport): List<String> {
         val engine = ModelComparisonEngine()
         val lines = mutableListOf<String>()
         var allAgree = true
         for (period in ForecastPeriod.entries) {
-            val parts = mutableListOf<String>()
+            val entries = mutableListOf<PeriodHighs>()
             val firsts = mutableListOf<Int>()
             val lasts = mutableListOf<Int>()
             for (comparison in comparisons) {
@@ -501,31 +505,46 @@ class LongRangeWeatherSummaryEngine(
                 val last = days.maxOfOrNull { it.dayNumber } ?: continue
                 val differences = days.mapNotNull { it.highDifference }.map { abs(it) }
                 val mean = differences.sum() / differences.size
-                val agreement = engine.agreement(mean)
-                if (agreement != ModelAgreement.AGREE) allAgree = false
                 firsts += first
                 lasts += last
-                parts += "${comparison.second.turkishName} ${agreementPhrase(agreement)} (ortalama fark ${decimal(mean)} derece)"
+                entries += PeriodHighs(comparison.second.turkishName, engine.agreement(mean), mean)
             }
             val first = firsts.minOrNull() ?: continue
             val last = lasts.maxOrNull() ?: continue
-            lines += "${comparedDays(period, first, last)}: en yüksek sıcaklıkta NOAA'ya göre ${join(parts)}."
+            val title = comparedDays(period, first, last)
+            val apart = entries.filter { it.agreement != ModelAgreement.AGREE }
+            if (apart.isNotEmpty()) allAgree = false
+            lines += if (apart.isEmpty() && entries.size > 1) {
+                val widest = entries.maxOf { it.mean }
+                "$title: en yüksek sıcaklıkta tüm modeller NOAA ile uyumlu (ortalama fark en çok ${decimal(widest)} derece)."
+            } else {
+                val parts = apart.ifEmpty { entries }.map {
+                    "${it.name} ${agreementPhrase(it.agreement)} (ortalama fark ${decimal(it.mean)} derece)"
+                }
+                val rest = if (apart.isNotEmpty() && entries.size > apart.size) ", diğerleri uyumlu" else ""
+                "$title: en yüksek sıcaklıkta NOAA'ya göre ${join(parts)}$rest."
+            }
         }
         val clashes = mutableListOf<String>()
         for (comparison in comparisons) {
             val days = comparison.days.filter { engine.rainClash(it) }
             if (days.isEmpty()) continue
-            clashes += "${dayList(days.map { it.dayNumber to it.date }, report.timeZone).capitalizedFirstTurkish()} için ${comparison.second.turkishName} yağış konusunda NOAA'dan ayrışıyor: biri yağış bekliyor, diğeri beklemiyor."
+            clashes += "${comparison.second.turkishName} (${dayList(days.map { it.dayNumber to it.date }, report.timeZone)})"
         }
         if (clashes.isNotEmpty()) {
-            lines += clashes
+            lines += "Yağışta NOAA'dan ayrışanlar: ${join(clashes)}; biri yağış beklerken öteki beklemiyor."
             allAgree = false
         } else if (comparisons.any { c -> c.days.count { it.mainRainChance != null && it.secondRainChance != null } >= engine.settings.minimumDays }) {
             lines += "Yağışlı ve kuru günlerde modeller genel olarak aynı yönde."
         }
         if (lines.isNotEmpty()) {
-            val names = join((listOf(report.model) + comparisons.map { it.second }).map { it.turkishName })
-            lines += if (allAgree) "$names birbirine yakın tahminler veriyor." else "Modellerin ayrıştığı günlerde tahmine daha temkinli yaklaşmak iyi olur."
+            val counts = listOf("", "Bir", "İki", "Üç", "Dört", "Beş", "Altı", "Yedi")
+            val count = comparisons.size + 1
+            lines += if (allAgree) {
+                "${counts.getOrNull(count) ?: count.toString()} model birbirine yakın tahminler veriyor."
+            } else {
+                "Modellerin ayrıştığı günlerde tahmine daha temkinli yaklaşmak iyi olur."
+            }
         }
         return lines
     }

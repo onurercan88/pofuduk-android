@@ -189,8 +189,14 @@ private fun Header(analysis: LongRangeAnalysis) {
                 if (analysis.isDemo) {
                     Badge("Örnek veri — gerçek tahmin değil")
                 } else {
-                    Text("NOAA GEFS, ${report.availableMembers} senaryo. Model çalıştırması: ${stamp(report.run.referenceTime)}",
-                        color = palette.ink, fontSize = 13.sp)
+                    // Each model has its own run: they start at different hours and one may be a day behind.
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Model çalıştırmaları (yerel saat):", color = palette.ink, fontSize = 13.sp)
+                        analysis.modelRuns.forEach { item ->
+                            Text("${item.name}, ${item.members} senaryo: ${stamp(item.run)}${if (item.isOld) " · eski" else ""}",
+                                color = palette.ink, fontSize = 13.sp)
+                        }
+                    }
                 }
                 if (report.isStale || report.isCachedFallback) Badge("Güncel olmayan veri")
             }

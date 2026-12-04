@@ -24,7 +24,9 @@ only to the fallback: revisit before adding ads or payments. No radar source is 
   plan is needed, and its key must sit behind a proxy, never in the app.
 - Limits: 600/min, 5,000/hour, 10,000/day. Attribution CC BY 4.0 → footer link to open-meteo.com.
 - Adapter: `core/provider/OpenMeteoProvider.kt` (same request as iOS: current + hourly + daily, 5 days, place time zone,
-  coordinates with 4 decimals). Current UV from the current hour; measured precipitation overrides a dry weather code.
+  coordinates with 2 decimals, about 1 km). Current UV from the current hour; the measured precipitation of "now"
+  overrides the weather code both ways: a dry code with ≥ 0.1 mm shows drizzle/rain, a rain code (61/63/80/81) with
+  under 0.1 mm shows drizzle at most (heavy rain, storm and snow codes stay; iOS 16b805d).
 - Cache: 30 min lifetime; offline fallback to a cache younger than 6 h, always labelled stale.
 
 ## Open-Meteo ensemble API — long range (2026-12-02)

@@ -111,10 +111,46 @@ data class LongRangeAnalysis(
             "Burada yalnız NOAA'nın kendi senaryolarının birbirine uyumu gösteriliyor. İki modelin karşılaştırması aşağıdaki ayrıntılarda."
         }
 
+    /** The main model first, then the second one and the others as they were compared (iOS 40278e8). */
+    val modelRuns: List<LongRangeModelRun>
+        get() {
+            val warnAge = EnsembleAnalysisSettings().staleRunAgeSeconds
+            fun entry(model: ForecastModelID, members: Int, run: ForecastRun) = LongRangeModelRun(
+                model, members, run.referenceTime, isOld = report.generatedAt.secondsSince(run.referenceTime) > warnAge,
+            )
+            return buildList {
+                add(entry(report.model, report.availableMembers, report.run))
+                report.secondModel?.let { add(entry(it.model, it.members, it.run)) }
+                report.otherModels.forEach { add(entry(it.model, it.members, it.run)) }
+            }
+        }
+
     companion object {
         /** "P00 (kontrol)", "P07". */
         fun memberName(number: Int): String = if (number == 0) "P00 (kontrol)" else String.format(Locale.ROOT, "P%02d", number)
     }
+}
+
+/**
+ * A model the report rests on or was compared with, and the start of the model run its numbers belong to: the models
+ * run at different hours and one may be a day behind another.
+ */
+data class LongRangeModelRun(
+    val model: ForecastModelID,
+    val members: Int,
+    val run: Instant,
+    /** Older than the age from which the report warns about old data (18 hours). */
+    val isOld: Boolean,
+) {
+    /** The name on the screen. */
+    val name: String
+        get() = when (model) {
+            ForecastModelID.GFS_ENSEMBLE -> "NOAA GEFS"
+            ForecastModelID.ECMWF_ENSEMBLE -> "ECMWF"
+            ForecastModelID.GEM_ENSEMBLE -> "Kanada GEM"
+            ForecastModelID.ICON -> "Alman ICON"
+            ForecastModelID.WETTERZENTRALE -> "Wetterzentrale"
+        }
 }
 
 fun interface LongRangeForecasting {

@@ -111,7 +111,7 @@ class SeveralModelsTest {
         val reliability = text(analysis, LongRangeSummary.Section.Kind.RELIABILITY)
 
         assertTrue(reliability.contains("Bu değerlendirme dört modele dayanıyor: sıcaklık, yağış, rüzgâr ve basınç NOAA'nın 31 senaryoluk, kar ise ECMWF'nin 51 senaryoluk topluluk tahminine."), reliability)
-        assertTrue(reliability.contains("NOAA'nın tahminini sıcaklık ve yağışta ECMWF (51 senaryo), Kanada GEM (21 senaryo) ve Alman ICON (40 senaryo) tahminleriyle karşılaştırdım."), reliability)
+        assertTrue(reliability.contains("Sıcaklık ve yağışı ayrıca ECMWF, Kanada GEM ve Alman ICON ile karşılaştırdım."), reliability)
         assertFalse(reliability.contains("iki model"), reliability)
     }
 
@@ -120,9 +120,9 @@ class SeveralModelsTest {
             .analysis(MockWeatherData.istanbul)
         val reliability = text(analysis, LongRangeSummary.Section.Kind.RELIABILITY)
 
-        assertTrue(reliability.contains("en yüksek sıcaklıkta NOAA'ya göre ECMWF uyumlu (ortalama fark 1,0 derece), Kanada GEM uyumlu (ortalama fark 1,0 derece) ve Alman ICON uyumlu (ortalama fark 1,0 derece)."), reliability)
+        assertTrue(reliability.contains("en yüksek sıcaklıkta tüm modeller NOAA ile uyumlu (ortalama fark en çok 1,0 derece)."), reliability)
         assertTrue(reliability.contains("Yağışlı ve kuru günlerde modeller genel olarak aynı yönde."), reliability)
-        assertTrue(reliability.contains("NOAA, ECMWF, Kanada GEM ve Alman ICON birbirine yakın tahminler veriyor."), reliability)
+        assertTrue(reliability.contains("Dört model birbirine yakın tahminler veriyor."), reliability)
         assertFalse(reliability.contains("temkinli"), reliability)
     }
 
@@ -132,10 +132,11 @@ class SeveralModelsTest {
             .analysis(MockWeatherData.istanbul)
         val reliability = text(analysis, LongRangeSummary.Section.Kind.RELIABILITY)
 
-        assertTrue(reliability.contains("Kanada GEM belirgin biçimde ayrışıyor (ortalama fark 5,0 derece)"), reliability)
-        assertTrue(reliability.contains("ECMWF uyumlu"), reliability)
-        assertTrue(reliability.contains("için Kanada GEM yağış konusunda NOAA'dan ayrışıyor: biri yağış bekliyor, diğeri beklemiyor."), reliability)
-        assertFalse(reliability.contains("ECMWF yağış konusunda"), reliability)
+        assertTrue(reliability.contains("NOAA'ya göre Kanada GEM belirgin biçimde ayrışıyor (ortalama fark 5,0 derece), diğerleri uyumlu."), reliability)
+        assertFalse(reliability.contains("ECMWF uyumlu") || reliability.contains("ECMWF belirgin"), "only the one that differs is named: $reliability")
+        assertTrue(reliability.contains("Yağışta NOAA'dan ayrışanlar: Kanada GEM ("), reliability)
+        assertTrue(reliability.contains("biri yağış beklerken öteki beklemiyor."), reliability)
+        assertFalse(reliability.contains("ECMWF ("), reliability)
         assertTrue(reliability.contains("Modellerin ayrıştığı günlerde tahmine daha temkinli yaklaşmak iyi olur."), reliability)
         assertFalse(reliability.contains("birbirine yakın tahminler veriyor"), reliability)
     }
@@ -162,7 +163,7 @@ class SeveralModelsTest {
         assertNull(analysis.report.comparison)
         assertEquals(1, analysis.report.otherModels.size)
         assertTrue(reliability.contains("Bu değerlendirme NOAA'nın 31 senaryoluk topluluk tahminine dayanıyor."), reliability)
-        assertTrue(reliability.contains("NOAA'nın tahminini sıcaklık ve yağışta Alman ICON (40 senaryo) tahminleriyle karşılaştırdım."), reliability)
+        assertTrue(reliability.contains("Sıcaklık ve yağışı ayrıca Alman ICON ile karşılaştırdım."), reliability)
         assertTrue(reliability.contains("iki model en yüksek sıcaklıkta uyumlu (ortalama fark 2,0 derece)"), reliability)
         assertTrue(analysis.agreementNote.contains("İki modelin karşılaştırması aşağıdaki ayrıntılarda"), analysis.agreementNote)
     }
@@ -179,11 +180,30 @@ class SeveralModelsTest {
         assertTrue(sources.contains("Data Source: Environment and Climate Change Canada"), sources)
     }
 
+    @Test fun testEachModelsRunAndAgeAreListedSeparately() = runTest {
+        // The GEM run is a day older than the others: 27 hours at the time of the report.
+        val dayBefore = run.minusSeconds(24 * 3600)
+        val analysis = service(ReportMainProvider(run), ecmwf(run), listOf(gem(dayBefore), icon(run))).analysis(MockWeatherData.istanbul)
+        val runs = analysis.modelRuns
+
+        assertEquals(listOf(ForecastModelID.GFS_ENSEMBLE, ForecastModelID.ECMWF_ENSEMBLE, ForecastModelID.GEM_ENSEMBLE, ForecastModelID.ICON), runs.map { it.model })
+        assertEquals(listOf("NOAA GEFS", "ECMWF", "Kanada GEM", "Alman ICON"), runs.map { it.name })
+        assertEquals(listOf(31, 51, 21, 40), runs.map { it.members })
+        assertEquals(listOf(run, run, dayBefore, run), runs.map { it.run })
+        assertEquals(listOf(false, false, true, false), runs.map { it.isOld }, "only the model more than 18 hours old")
+    }
+
+    @Test fun testAReportWithOnlyTheMainModelListsOneRun() = runTest {
+        val analysis = service(ReportMainProvider(run), others = emptyList()).analysis(MockWeatherData.istanbul)
+        assertEquals(listOf(ForecastModelID.GFS_ENSEMBLE), analysis.modelRuns.map { it.model })
+        assertEquals(run, analysis.modelRuns.first().run)
+    }
+
     @Test fun testTheComparisonOfTheDetailsCardUsesTheSameLines() = runTest {
-        val analysis = service(ReportMainProvider(run), ecmwf(run), listOf(gem(run))).analysis(MockWeatherData.istanbul)
+        val analysis = service(ReportMainProvider(run), ecmwf(run), listOf(gem(run, high = 14.0))).analysis(MockWeatherData.istanbul)
         val lines = LongRangeWeatherSummaryEngine().comparison(analysis.report)
         assertFalse(lines.isEmpty())
-        assertTrue(lines.any { it.contains("ECMWF") && it.contains("Kanada GEM") }, "$lines")
+        assertTrue(lines.any { it.contains("Kanada GEM") && it.contains("diğerleri uyumlu") }, "$lines")
         assertTrue(text(analysis, LongRangeSummary.Section.Kind.RELIABILITY).contains(lines.joinToString(" ")), "the report says the same")
     }
 }

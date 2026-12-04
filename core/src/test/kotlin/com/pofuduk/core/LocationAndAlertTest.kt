@@ -83,6 +83,48 @@ class LocationResolverTest {
         )
     }
 
+    /** After a long idle the first fix often fails (cold start): one more attempt runs before "Konumunu bulamadım". */
+    @Test fun firstFixFailsSecondWorks() = runTest {
+        val counter = Counter()
+        val result = resolver.resolve(
+            LocationPreference(LocationMode.AUTOMATIC), LocationPermission.AUTHORIZED,
+            gps = { counter.gps++; if (counter.gps == 1) throw LocationException(LocationError.UNAVAILABLE); gpsPlace },
+            ip = null,
+        )
+        assertEquals(LocationSource.GPS, assertIs<LocationResolution.Resolved>(result).place.source)
+        assertEquals(2, counter.gps)
+    }
+
+    @Test fun bothFixesFailGivesGpsUnavailableAfterTwoAttempts() = runTest {
+        val counter = Counter()
+        val result = resolve(
+            LocationMode.AUTOMATIC, LocationPermission.AUTHORIZED,
+            gpsFails = LocationException(LocationError.UNAVAILABLE), counter = counter,
+        )
+        assertEquals(LocationResolution.NeedsUserChoice(LocationIssue.GPS_UNAVAILABLE), result)
+        assertEquals(2, counter.gps)
+    }
+
+    @Test fun recentLastKnownPlaceAndDeniedPermissionDoNotRetry() = runTest {
+        val now = Instant.ofEpochSecond(1_800_000_000)
+        val last = gpsPlace.copy(source = LocationSource.GPS)
+        val counter = Counter()
+        val recent = resolver.resolve(
+            LocationPreference(lastPlace = last, lastPlaceAt = now.minusSeconds(3600)), LocationPermission.AUTHORIZED,
+            gps = { counter.gps++; throw LocationException(LocationError.UNAVAILABLE) }, ip = null, now = now,
+        )
+        assertEquals(LocationSource.LAST_KNOWN, assertIs<LocationResolution.Resolved>(recent).place.source)
+        assertEquals(1, counter.gps)
+
+        counter.gps = 0
+        val denied = resolve(
+            LocationMode.AUTOMATIC, LocationPermission.AUTHORIZED,
+            gpsFails = LocationException(LocationError.PERMISSION_DENIED), counter = counter,
+        )
+        assertEquals(LocationResolution.NeedsUserChoice(LocationIssue.PERMISSION_DENIED), denied)
+        assertEquals(1, counter.gps)
+    }
+
     /** A failed fix falls back to the last GPS place if it is recent (labelled), never to an old or non-GPS one. */
     @Test fun failedFixUsesRecentLastKnownPlace() = runTest {
         val now = Instant.ofEpochSecond(1_800_000_000)

@@ -69,8 +69,18 @@ class OpenMeteoProviderTest {
         OpenMeteoProvider(http).fetchSnapshot(place)
         val url = http.requestedUrls.first()
         assertTrue(url.contains("timezone=Europe/Istanbul"), url)
-        assertTrue(url.contains("latitude=40.9900"), url)
+        assertTrue(url.contains("latitude=40.99"), url)
         assertTrue(!url.contains("key", ignoreCase = true), url)
+    }
+
+    @Test fun theRequestCarriesNoMoreThanTwoDecimalsOfTheLocation() = runTest {
+        // A fix of a few metres: only about a kilometre leaves the device (three decimals count as a precise location).
+        val precise = place.copy(coordinate = place.coordinate.copy(latitude = 41.012345, longitude = 28.976543))
+        val http = StubHttpClient(Fixtures.OPEN_METEO)
+        OpenMeteoProvider(http).fetchSnapshot(precise)
+        val url = http.requestedUrls.first()
+        assertTrue(url.contains("latitude=41.01&longitude=28.98"), url)
+        assertTrue(!url.contains("41.012") && !url.contains("28.976"), url)
     }
 
     @Test fun httpErrorsMap() = runTest {
