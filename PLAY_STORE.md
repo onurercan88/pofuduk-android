@@ -34,6 +34,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0).
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.7**
+Konum ilk denemede bulunamayıp son bilinen konum gösterildiğinde Pofuduk artık birkaç saniye sonra ve uygulamaya geri döndüğünde konumu kendiliğinden bir kez daha deniyor. Bulursa "Son bilinen konum" etiketi kendiliğinden kalkıyor, yenilemek için aşağı çekmen gerekmiyor.
+
 **1.0.6**
 Şu anki hava daha doğru: ölçülen yağış çok azken Pofuduk artık "yağmurlu" yerine en çok "çisentili" diyor. Uzun süre kullanılmadıktan sonra konum ilk denemede bulunamazsa bir kez daha deneniyor, böylece "Konumunu bulamadım" daha seyrek çıkıyor. Uzun vadeli raporda modellerin karşılaştırması kısaldı ve her modelin kendi çalıştırma saati başlıkta görünüyor.
 
