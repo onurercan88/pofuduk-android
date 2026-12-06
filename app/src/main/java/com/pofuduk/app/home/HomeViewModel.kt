@@ -30,6 +30,7 @@ import com.pofuduk.core.mock.DemoWeatherRepository
 import com.pofuduk.core.engine.CharacterPersonalityEngine
 import com.pofuduk.core.engine.ClothingRecommendation
 import com.pofuduk.core.engine.ClothingRecommendationEngine
+import com.pofuduk.core.engine.LastKnownLocationRetry
 import com.pofuduk.core.engine.WeatherAnalysis
 import com.pofuduk.core.engine.WeatherSummaryEngine
 import com.pofuduk.core.mock.MockWeatherData
@@ -182,6 +183,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     private var pendingParts: List<Briefing> = emptyList()
     private var nextPartJob: Job? = null
 
+    /** With "Son bilinen konum" on screen the device fix is tried once more by itself (iOS 60f615c). */
+    private val locationRetry = LastKnownLocationRetry(
+        scope = viewModelScope,
+        resolve = { location.resolve() },
+        shownPlace = { _state.value.takeIf { it.loadState == LoadState.Loaded && it.demoScenario == null }?.snapshot?.place },
+        // Same place: only the badge goes away, a briefing being spoken goes on.
+        onSamePlace = { _ -> _state.update { s -> s.copy(snapshot = s.snapshot?.let { it.copy(place = it.place.copy(source = LocationSource.GPS)) }) } },
+        onOtherPlace = { _ -> load(autoSpeak = false) },
+    )
+
     init {
         load(autoSpeak = true)
     }
@@ -190,6 +201,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     private fun load(autoSpeak: Boolean, forceRefresh: Boolean = false) {
         loadJob?.cancel()
+        locationRetry.cancel()
         cancelNarration()
         speech.stop()
         loadJob = viewModelScope.launch {
@@ -245,6 +257,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             }
             val speaks = !morning || notifications.state.value.morning.speaksAutomatically
             if (autoSpeak && speaks) speakWhenReady(briefing)
+            if (snapshot.place.source == LocationSource.LAST_KNOWN) locationRetry.schedule()
         }
     }
 
@@ -311,7 +324,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         }
     }
 
-    /** Back from system settings (permissions may have changed) or reopened in the morning (daily greeting). */
+    /**
+     * Back from system settings (permissions may have changed), reopened in the morning (daily greeting) or with the
+     * last known place on screen (the device fix is tried again).
+     */
     fun onResume() {
         notifications.refreshPermission()
         val current = _state.value
@@ -320,6 +336,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         val zone = current.snapshot?.place?.timeZone
         if (current.loadState == LoadState.Loaded && current.demoScenario == null && zone != null && notifications.shouldGreet(zone)) {
             load(autoSpeak = true)
+            return
+        }
+        if (current.loadState == LoadState.Loaded && current.demoScenario == null && current.isLastKnownLocation) {
+            locationRetry.retryNow() // the badge says the last fix failed: coming back is a good moment to try again
             return
         }
         val s = current.loadState

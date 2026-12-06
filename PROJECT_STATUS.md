@@ -127,6 +127,14 @@ Updated: 2026-11-20
 - [x] Not ported: Apple Watch app/complication (no Wear OS app yet), iOS store/status commits
 - [x] core tests: 372 (4 skipped, opt-in live tests)
 
+## Done (iOS parity, 2026-12-06 — iOS core/app in sync up to e624b59)
+- [x] Location (iOS 60f615c): with "Son bilinen konum" shown the device fix is retried by itself, once 3 s after the
+      load and on return to the foreground (core `LastKnownLocationRetry`). Same name + district only drops the badge
+      (no reload), another place loads silently, no fix changes nothing; a load cancels a pending retry
+- [x] Nothing to port: df16424 (Android notifications already name clock times), 2f76cda (iOS-only `CLError.denied`;
+      the Android Issue sheet already retries and `onResume` reloads it when authorized)
+- [x] core tests: 377 (4 skipped); app compiles. Not checked on a device (needs a failed fix after a long idle)
+
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
 - [x] Upload keystore, Play Console account + app, app content, store listing (2026-11-23)
