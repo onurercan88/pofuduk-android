@@ -49,6 +49,7 @@ Release 6 (1.0.5, + GEM/ICON comparison) sent for review 2026-12-02 in place of 
 approved and live 2026-12-02 23:32.
 Release 7 (1.0.6, iOS parity up to 2cd1f6c) on the closed track sent for review 2026-12-04 (same settings and warning);
 approved and live 2026-12-04 19:14.
+Release 8 (1.0.7, iOS parity up to e624b59) on the closed track sent for review 2026-12-06 (same settings and warning).
 1. Developer account (personal accounts: identity verification; new personal accounts must run a **closed test with ≥ 12
    testers for 14 days** before production access).
 2. Create app: name, default language Türkçe, App, Free.

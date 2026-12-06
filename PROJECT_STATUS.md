@@ -152,6 +152,8 @@ Updated: 2026-11-20
       in place of 1.0.4; 100 %, tr-TR notes from `PLAY_STORE.md`)
 - [x] 1.0.6 (code 7; iOS parity up to 2cd1f6c: drizzle label, location retry, model run times) approved and live on
       the closed track 2026-12-04 19:14 (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols)
+- [ ] 1.0.7 (code 8; iOS 60f615c: location retried by itself while the last known place is shown) sent for review
+      on the closed track 2026-12-06 (same settings and warning)
 - [ ] (you) Keep ≥ 12 opted in until 2026-12-08, then apply for production access
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
