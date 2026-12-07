@@ -110,7 +110,7 @@ class LongRangeSummaryTest {
             text(result, LongRangeSummary.Section.Kind.OVERVIEW),
         )
         assertTrue(
-            text(result, LongRangeSummary.Section.Kind.OVERVIEW).contains("Perşembe günü sıcaklık bir önceki güne göre yaklaşık 6 derece düşüyor."),
+            text(result, LongRangeSummary.Section.Kind.OVERVIEW).contains("3 Aralık Perşembe günü sıcaklık bir önceki güne göre yaklaşık 6 derece düşüyor."),
             text(result, LongRangeSummary.Section.Kind.OVERVIEW),
         )
         assertTrue(text(result, LongRangeSummary.Section.Kind.MID_RANGE).contains("giderek düşüyor"))
@@ -118,14 +118,15 @@ class LongRangeSummaryTest {
 
     @Test fun testRainArrivingLater() {
         val result = summary(report(days = 7, value = weather(rain = { step, _ -> if (step in 12 until 20) 2.0 else 0.0 })))
+        // The report is read on Monday 30 November: a bare "pazar" would sound like yesterday.
         assertTrue(
-            text(result, LongRangeSummary.Section.Kind.OVERVIEW).contains("Yağış sinyalinin güçlü olduğu günler: perşembe ve cuma."),
+            text(result, LongRangeSummary.Section.Kind.OVERVIEW).contains("Yağış sinyalinin güçlü olduğu günler: 3 Aralık Perşembe ve 4 Aralık Cuma."),
             text(result, LongRangeSummary.Section.Kind.OVERVIEW),
         )
         assertTrue(text(result, LongRangeSummary.Section.Kind.OVERVIEW).contains("dördüncü günden itibaren artıyor"))
-        assertTrue(text(result, LongRangeSummary.Section.Kind.MID_RANGE).contains("Perşembe ve cuma günleri yağış bekleniyor."), text(result, LongRangeSummary.Section.Kind.MID_RANGE))
+        assertTrue(text(result, LongRangeSummary.Section.Kind.MID_RANGE).contains("3 Aralık Perşembe ve 4 Aralık Cuma günleri yağış bekleniyor."), text(result, LongRangeSummary.Section.Kind.MID_RANGE))
         assertTrue(
-            text(result, LongRangeSummary.Section.Kind.ADVICE).contains("Açık hava planı için bugün, yarın, çarşamba, cumartesi ve pazar günleri daha uygun görünüyor."),
+            text(result, LongRangeSummary.Section.Kind.ADVICE).contains("Açık hava planı için bugün, yarın, 2 Aralık Çarşamba, 5 Aralık Cumartesi ve 6 Aralık Pazar günleri daha uygun görünüyor."),
             text(result, LongRangeSummary.Section.Kind.ADVICE),
         )
     }

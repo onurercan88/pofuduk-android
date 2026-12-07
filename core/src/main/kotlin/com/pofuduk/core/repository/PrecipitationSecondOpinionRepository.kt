@@ -2,6 +2,7 @@ package com.pofuduk.core.repository
 
 import com.pofuduk.core.engine.WeatherSummaryEngine
 import com.pofuduk.core.engine.WeatherThresholds
+import com.pofuduk.core.model.HourlyForecast
 import com.pofuduk.core.model.LocationPreference
 import com.pofuduk.core.model.Place
 import com.pofuduk.core.model.WeatherCondition
@@ -27,7 +28,9 @@ import kotlin.math.max
 /**
  * Adds precipitation a second forecast model sees but the primary one misses (port of the iOS merger).
  * Rule: precipitation reported by either source wins; the second source never removes any, and
- * temperatures, wind and everything else stay from the primary forecast.
+ * temperatures, wind and everything else stay from the primary forecast. Snow is the one difference of
+ * type: where the second source says snow and the primary one has rain or drizzle, it is snow
+ * (a thunderstorm stays a thunderstorm).
  */
 object PrecipitationMerger {
     /** Hours from the current one that are checked (the rest of today and the coming night), in seconds. */
@@ -48,19 +51,38 @@ object PrecipitationMerger {
         var used = false
 
         val observation = CurrentConditionsObservation(condition = second.current.condition, observedAt = second.current.time)
-        val current = CurrentConditionsReconciler.reconcile(primary.current, observation, now)
+        var current = CurrentConditionsReconciler.reconcile(primary.current, observation, now)
+        if (second.current.condition == WeatherCondition.SNOW && current.condition != WeatherCondition.THUNDERSTORM &&
+            abs(now.secondsSince(second.current.time)) <= CurrentConditionsReconciler.MAX_OBSERVATION_AGE
+        ) {
+            current = current.copy(condition = WeatherCondition.SNOW)
+        }
         if (current != primary.current) used = true
 
         val added = mutableMapOf<LocalDate, Added>()
         val hourly = primary.hourly.map { hour ->
-            if (hour.time.isBefore(hourStart) || !hour.time.isBefore(horizonEnd) || engine.isWetCandidate(hour)) return@map hour
+            if (hour.time.isBefore(hourStart) || !hour.time.isBefore(horizonEnd)) return@map hour
             val other = second.hourly.firstOrNull { abs(it.time.secondsSince(hour.time)) < 1 } ?: return@map hour
+            // Snow: the second source says so, or it is snowing now and this is the current hour.
+            val snow = other.condition == WeatherCondition.SNOW ||
+                (current.condition == WeatherCondition.SNOW && hour.time == hourStart)
+            fun nameSnow(value: HourlyForecast): HourlyForecast {
+                if (!snow || value.condition == WeatherCondition.SNOW || value.condition == WeatherCondition.THUNDERSTORM ||
+                    !(value.condition.isPrecipitation || engine.isWetCandidate(value))
+                ) {
+                    return value
+                }
+                used = true
+                return value.copy(condition = WeatherCondition.SNOW)
+            }
             val otherMm = other.precipitationMm ?: 0.0
-            if (!engine.isWetCandidate(other) || !(other.condition.isPrecipitation || otherMm >= thresholds.minimumWetHourMm)) {
-                return@map hour
+            if (engine.isWetCandidate(hour) || !engine.isWetCandidate(other) ||
+                !(other.condition.isPrecipitation || otherMm >= thresholds.minimumWetHourMm)
+            ) {
+                return@map nameSnow(hour)
             }
             val extra = max(0.0, otherMm - (hour.precipitationMm ?: 0.0))
-            val merged = hour.copy(
+            val wet = hour.copy(
                 precipitationProbability = max(hour.precipitationProbability ?: 0, engine.effectiveProbability(other)),
                 precipitationMm = max(hour.precipitationMm ?: 0.0, otherMm),
                 condition = when {
@@ -71,6 +93,7 @@ object PrecipitationMerger {
                 },
             )
             used = true
+            val merged = nameSnow(wet)
 
             val day = merged.time.localDate(zone)
             val entry = added[day] ?: Added(0.0, 0, merged.condition)
@@ -83,17 +106,29 @@ object PrecipitationMerger {
             merged
         }
 
+        // Snow for the day as a whole, for the days the hourly check reaches (today and tomorrow).
+        val checkedDays = setOf(now.localDate(zone), now.plusSeconds(HORIZON_SECONDS).localDate(zone))
+        val daily = primary.daily.map { original ->
+            val date = original.date.localDate(zone)
+            val day = added[date]?.let { extra ->
+                original.copy(
+                    precipitationProbability = max(original.precipitationProbability ?: 0, extra.probability),
+                    precipitationSumMm = (original.precipitationSumMm ?: 0.0) + extra.mm,
+                    condition = if (original.condition.isPrecipitation) original.condition else extra.condition,
+                )
+            } ?: original
+            if (!day.condition.isPrecipitation || day.condition == WeatherCondition.SNOW ||
+                day.condition == WeatherCondition.THUNDERSTORM || date !in checkedDays ||
+                second.daily.none { it.condition == WeatherCondition.SNOW && it.date.localDate(zone) == date }
+            ) {
+                return@map day
+            }
+            used = true
+            day.copy(condition = WeatherCondition.SNOW)
+        }
+
         // Only credited (and attributed in the UI) when its data is actually shown.
         if (!used) return primary
-
-        val daily = primary.daily.map { day ->
-            val extra = added[day.date.localDate(zone)] ?: return@map day
-            day.copy(
-                precipitationProbability = max(day.precipitationProbability ?: 0, extra.probability),
-                precipitationSumMm = (day.precipitationSumMm ?: 0.0) + extra.mm,
-                condition = if (day.condition.isPrecipitation) day.condition else extra.condition,
-            )
-        }
         return primary.copy(current = current, hourly = hourly, daily = daily, crossCheckSource = second.source)
     }
 }

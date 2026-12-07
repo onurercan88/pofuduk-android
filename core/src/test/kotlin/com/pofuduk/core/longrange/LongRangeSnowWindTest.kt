@@ -174,7 +174,7 @@ class ExtraVariableSummaryTest {
             }
         }))
         val all = text(result)
-        assertTrue(text(result, overview).contains("Kar yağışı beklenen günler: bugün, yarın, çarşamba ve perşembe."), text(result, overview))
+        assertTrue(text(result, overview).contains("Kar yağışı beklenen günler: bugün, yarın, 2 Aralık Çarşamba ve 3 Aralık Perşembe."), text(result, overview))
         assertTrue(text(result, firstDays).contains("kar yağışı bekleniyor, gün boyunca sürebilir."), text(result, firstDays))
         assertFalse(text(result, firstDays).contains("milimetre"), "water would read as an amount of snow")
         assertTrue(text(result, firstDays).contains("O günün sonunda model yerde yaklaşık 8 santimetre kar gösteriyor."))
@@ -236,7 +236,7 @@ class ExtraVariableSummaryTest {
         }))
         val windText = text(result, wind)
         assertTrue(windText.contains("Rüzgâr bugün kuvvetli: saatte yaklaşık 50 kilometre hıza çıkabilir."), windText)
-        assertTrue(windText.contains("Rüzgârın kuvvetli olduğu günler: bugün, yarın, çarşamba ve perşembe."), windText)
+        assertTrue(windText.contains("Rüzgârın kuvvetli olduğu günler: bugün, yarın, 2 Aralık Çarşamba ve 3 Aralık Perşembe."), windText)
         assertTrue(windText.contains("Rüzgâr ağırlıklı olarak batıdan esiyor."), windText)
         assertTrue(windText.contains("Rüzgâr hamlesi bilgisi yok"), windText)
         assertTrue(text(result, advice).contains("Rüzgârlı günlerde hissedilen sıcaklık daha düşük olabilir."), text(result, advice))

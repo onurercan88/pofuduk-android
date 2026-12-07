@@ -97,6 +97,10 @@ Updated: 2026-11-20
       "yer yer hafif çisenti olabilir ama belirgin bir yağış beklenmiyor." (no "çisentili" + "yağış beklenmiyor")
 - [x] core tests: 207 passing (+1 opt-in live skipped)
 
+## Done (snow wording + day names, 2026-12-07 — iOS 54e4067, 070b0fe)
+- [x] Open-Meteo snow is said as snow everywhere; long-range days 3–7 are said with their date ("13 Aralık Pazar")
+- [x] core tests: 381, 4 skipped, 0 failures; not yet in a release or checked on a device
+
 ## Done (long range, 2026-12-02 — iOS up to 63858f4)
 - [x] "Önümüzdeki Günlerde Hava Nasıl?": core `longrange/` ported from iOS PofudukCore/LongRange (Open-Meteo GEFS
       ensemble as the main source, ECMWF IFS ensemble as second model for snow + model comparison, analysis,

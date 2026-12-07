@@ -4,6 +4,8 @@ import com.pofuduk.core.conversation.DateReference
 import com.pofuduk.core.conversation.ResolvedQuery
 import com.pofuduk.core.conversation.WeatherAnswerEngine
 import com.pofuduk.core.conversation.WeatherTopic
+import com.pofuduk.core.engine.CharacterPersonalityEngine
+import com.pofuduk.core.engine.PrecipitationKind
 import com.pofuduk.core.engine.WeatherSummaryEngine
 import com.pofuduk.core.model.CurrentWeather
 import com.pofuduk.core.model.DailyForecast
@@ -18,8 +20,10 @@ import com.pofuduk.core.provider.WeatherRepository
 import com.pofuduk.core.repository.PrecipitationMerger
 import com.pofuduk.core.repository.PrecipitationSecondOpinionRepository
 import kotlinx.coroutines.test.runTest
+import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private class FixedForecast(val value: WeatherSnapshot) : WeatherRepository {
@@ -80,6 +84,100 @@ class SecondOpinionTest {
         val primary = forecast(WeatherDataSource.APPLE_WEATHER, wet = mapOf(10 to 2.0), current = WeatherCondition.RAIN)
         val merged = PrecipitationMerger.merge(primary, forecast(WeatherDataSource.OPEN_METEO), now)
         assertEquals(primary, merged)
+    }
+
+    /** A cold morning: the given condition and chance per hour of the day, other hours dry and cloudy. */
+    private fun cold(
+        source: WeatherDataSource,
+        current: WeatherCondition,
+        day: WeatherCondition,
+        wet: Map<Int, Pair<WeatherCondition, Int>>,
+        observedAt: Instant = now,
+    ): WeatherSnapshot {
+        val hours = TestClock.hours { index, time ->
+            val entry = wet[index]
+            HourlyForecast(
+                time = time, temperature = 2.0, condition = entry?.first ?: WeatherCondition.CLOUDY,
+                precipitationProbability = entry?.second ?: 5, precipitationMm = if (entry == null) 0.0 else 0.4,
+            )
+        }
+        val today = DailyForecast(
+            date = TestClock.date(0), minTemperature = 1.0, maxTemperature = 4.0,
+            condition = day, precipitationProbability = 50, precipitationSumMm = 1.0,
+        )
+        val weather = CurrentWeather(observedAt, 2.0, -7.0, current, humidity = 84, windSpeedKmh = 27.0)
+        return TestClock.snapshot(hours, current = weather, now = now, daily = listOf(today), source = source)
+    }
+
+    /** Phone report, Küçükçekmece: "hava karlı", then "yağmur ihtimali yüzde 49". */
+    @Test fun snowFromTheSecondSourceIsSnowEverywhere() {
+        val apple = cold(
+            WeatherDataSource.APPLE_WEATHER, current = WeatherCondition.DRIZZLE, day = WeatherCondition.DRIZZLE,
+            wet = mapOf(
+                9 to (WeatherCondition.DRIZZLE to 49), 10 to (WeatherCondition.DRIZZLE to 44),
+                11 to (WeatherCondition.DRIZZLE to 35),
+            ),
+        )
+        val openMeteo = cold(
+            WeatherDataSource.OPEN_METEO, current = WeatherCondition.SNOW, day = WeatherCondition.SNOW,
+            wet = mapOf(
+                9 to (WeatherCondition.RAIN to 70), 10 to (WeatherCondition.SNOW to 60),
+                11 to (WeatherCondition.SNOW to 45),
+            ),
+        )
+        val merged = PrecipitationMerger.merge(apple, openMeteo, now)
+        assertEquals(WeatherCondition.SNOW, merged.current.condition)
+        assertEquals(WeatherCondition.SNOW, merged.hourly[9].condition, "It is snowing now, so the current hour is snow")
+        assertEquals(WeatherCondition.SNOW, merged.hourly[10].condition)
+        assertEquals(WeatherCondition.SNOW, merged.hourly[11].condition)
+        assertEquals(44, merged.hourly[10].precipitationProbability, "Only the type changes")
+        assertEquals(WeatherCondition.SNOW, merged.daily[0].condition)
+        assertEquals(WeatherDataSource.OPEN_METEO, merged.crossCheckSource)
+
+        val analysis = WeatherSummaryEngine().analyze(merged, now)
+        assertEquals(PrecipitationKind.SNOW, analysis.precipitation?.kind)
+        val said = CharacterPersonalityEngine().precipitationSentences(analysis).joinToString(" ")
+        assertTrue(said.contains("kar ihtimali yüzde 49"), said)
+        assertFalse(said.contains("yağmur"), said)
+    }
+
+    @Test fun secondSourceSnowKeepsThunderstormsDryHoursAndOldObservations() {
+        val apple = cold(
+            WeatherDataSource.APPLE_WEATHER, current = WeatherCondition.RAIN, day = WeatherCondition.CLOUDY,
+            wet = mapOf(10 to (WeatherCondition.THUNDERSTORM to 70)),
+        )
+        val openMeteo = cold(
+            WeatherDataSource.OPEN_METEO, current = WeatherCondition.SNOW, day = WeatherCondition.SNOW,
+            wet = mapOf(10 to (WeatherCondition.SNOW to 60), 12 to (WeatherCondition.SNOW to 20)),
+            observedAt = now.minusSeconds(3600),
+        )
+        val merged = PrecipitationMerger.merge(apple, openMeteo, now)
+        assertEquals(WeatherCondition.RAIN, merged.current.condition, "An hour-old reading says nothing about now")
+        assertEquals(WeatherCondition.THUNDERSTORM, merged.hourly[10].condition)
+        assertEquals(WeatherCondition.CLOUDY, merged.hourly[12].condition, "A 20 % chance does not add snow to a dry hour")
+        assertEquals(WeatherCondition.CLOUDY, merged.daily[0].condition)
+    }
+
+    @Test fun runningPeriodIsNamedAfterTheSnowFallingNow() {
+        val snapshot = cold(
+            WeatherDataSource.APPLE_WEATHER, current = WeatherCondition.SNOW, day = WeatherCondition.RAIN,
+            wet = mapOf(
+                9 to (WeatherCondition.SNOW to 70), 10 to (WeatherCondition.RAIN to 70),
+                11 to (WeatherCondition.RAIN to 70),
+            ),
+        )
+        assertEquals(PrecipitationKind.SNOW, WeatherSummaryEngine().analyze(snapshot, now).precipitation?.kind)
+    }
+
+    /** Not in the iOS tests: a change to the daily forecast alone must still be kept and credited. */
+    @Test fun snowForTomorrowAloneIsKeptAndCredited() {
+        val primary = forecast(WeatherDataSource.APPLE_WEATHER)
+        val tomorrow = primary.daily[0].copy(date = TestClock.date(0, day = 15), condition = WeatherCondition.RAIN)
+        val apple = primary.copy(daily = primary.daily + tomorrow)
+        val openMeteo = forecast(WeatherDataSource.OPEN_METEO).copy(daily = listOf(tomorrow.copy(condition = WeatherCondition.SNOW)))
+        val merged = PrecipitationMerger.merge(apple, openMeteo, now)
+        assertEquals(WeatherCondition.SNOW, merged.daily[1].condition)
+        assertEquals(WeatherDataSource.OPEN_METEO, merged.crossCheckSource)
     }
 
     @Test fun repositoryChecksOnlyAppleAndSurvivesFailure() = runTest {

@@ -143,7 +143,17 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
         val minT = today?.minTemperature ?: todayHours.minOfOrNull { it.temperature }
         val maxT = today?.maxTemperature ?: todayHours.maxOfOrNull { it.temperature }
 
-        val precipitation = precipitationOutlook(remaining, dayEnd)
+        // A period that is already running is named after what is falling now: never "hava karlı" and then
+        // "yağmur ihtimali" because most of the following hours say rain.
+        val precipitation = precipitationOutlook(remaining, dayEnd)?.let {
+            if (snapshot.current.condition == WeatherCondition.SNOW && !it.start.isAfter(now) &&
+                it.kind != PrecipitationKind.THUNDERSTORM
+            ) {
+                it.copy(kind = PrecipitationKind.SNOW)
+            } else {
+                it
+            }
+        }
         val wind = windOutlook(snapshot.current, remaining)
         val uvValues = remaining.mapNotNull { it.uvIndex } + listOfNotNull(snapshot.current.uvIndex, today?.uvIndexMax)
         val uvMax = uvValues.maxOrNull()

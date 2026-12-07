@@ -17,6 +17,8 @@ Precipitation from either source counts for "now" and the next 24 hours; nothing
 Open-Meteo ("Yağış kontrolü") only when its data was used. A windy/breezy Apple hour with chance ≥ 30 % and ≥ 0.1 mm
 shows drizzle/rain (snow at ≤ 1 °C). The Open-Meteo free-API terms (non-commercial) now apply to every refresh, not
 only to the fallback: revisit before adding ads or payments. No radar source is usable for Turkey.
+Snow (2026-12-07, iOS 54e4067) is the one difference of type taken from Open-Meteo: where it says snow, rain/drizzle is
+named snow (now if its reading is ≤ 30 min old, the next 24 hours, today and tomorrow; a thunderstorm stays).
 
 ## Open-Meteo — precipitation check + fallback (primary without a proxy; no key)
 - Free API is **non-commercial only**; apps with subscriptions or ads count as commercial. Open-Meteo confirmed on

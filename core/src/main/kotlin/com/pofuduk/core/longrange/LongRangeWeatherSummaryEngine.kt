@@ -2,7 +2,6 @@ package com.pofuduk.core.longrange
 
 import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.engine.ClothingRecommendationEngine
-import com.pofuduk.core.util.TurkishLocale
 import com.pofuduk.core.util.capitalizedFirstTurkish
 import com.pofuduk.core.util.roundedInt
 import com.pofuduk.core.longrange.LongRangeSummary.Section.Kind as SectionKind
@@ -637,15 +636,18 @@ class LongRangeWeatherSummaryEngine(
         return ", özellikle ${join(names)} saatlerinde"
     }
 
-    /** "bugün", "yarın", a weekday within the week, a date after it. */
+    /**
+     * "bugün", "yarın", the date with its weekday within the week ("13 Aralık Pazar": a bare "pazar" read on a
+     * Monday sounds like yesterday), the date alone after it.
+     */
     private fun name(dayNumber: Int, date: Instant, zone: ZoneId): String = when (dayNumber) {
         1 -> "bugün"
         2 -> "yarın"
-        in 3..7 -> TurkishFormatting.weekdayName(date, zone).lowercase(TurkishLocale)
+        in 3..7 -> TurkishFormatting.longDate(date, zone)
         else -> dayAndMonth(date, zone)
     }
 
-    /** "yarın", "perşembe günü", "bugün, yarın ve perşembe günü", "cuma ve pazar günleri". */
+    /** "yarın", "10 Aralık Perşembe günü", "bugün, yarın ve 10 Aralık Perşembe günü". */
     private fun dayList(days: List<Pair<Int, Instant>>, zone: ZoneId): String {
         val text = join(days.map { name(it.first, it.second, zone) })
         return when (days.count { it.first > 2 }) {
