@@ -34,6 +34,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0).
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.9**
+Yeni "Yarın" kartı: yarını gece, sabah, öğle ve akşam olarak ayrı ayrı gösteriyor; yağışın ne zaman beklendiği başlıkta yazıyor, altında rüzgârın gücü var. Katmanlı giyim önerisinde aynı sözün iki kez geçmesi de düzeldi.
+
 **1.0.8**
 Karlı havada anlatım düzeldi: Open-Meteo kar bildiriyorsa Pofuduk artık "yağmur" ya da "çisenti" yerine "kar" diyor. Uzun vadeli raporda yarından sonraki günler artık tarihiyle söyleniyor ("13 Aralık Pazar" gibi), böylece hangi günden söz edildiği karışmıyor.
 
