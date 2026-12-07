@@ -13,6 +13,9 @@ data class WeatherThresholds(
     val heavyRainMmPerHour: Double = 7.6,
     /** Sustained wind (km/h) considered strong. */
     val strongWindKmh: Double = 40.0,
+    /** Wind (km/h) from which it is "orta" (Beaufort 4) and from which "çok kuvvetli" (gale); shown on day cards. */
+    val moderateWindKmh: Double = 20.0,
+    val veryStrongWindKmh: Double = 60.0,
     /** Gust (km/h) considered strong. */
     val strongGustKmh: Double = 60.0,
     /** UV index considered high. */

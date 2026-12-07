@@ -1,0 +1,202 @@
+package com.pofuduk.core
+
+import com.pofuduk.core.engine.DayOutlook
+import com.pofuduk.core.engine.DayOutlookEngine
+import com.pofuduk.core.engine.RainExpectation
+import com.pofuduk.core.engine.WindLevel
+import com.pofuduk.core.model.DailyForecast
+import com.pofuduk.core.model.HourlyForecast
+import com.pofuduk.core.model.WeatherCondition
+import com.pofuduk.core.model.isDaylight
+import com.pofuduk.core.util.localDate
+import com.pofuduk.core.util.localInstant
+import java.time.Instant
+import java.time.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Port of the iOS `DayOutlookTests`, without the columns of the days after tomorrow (not on Android). */
+class DayOutlookTest {
+    private val engine = DayOutlookEngine()
+    private val zone = TestClock.istanbul
+
+    private fun local(month: Int, day: Int, hour: Int = 0): Instant = localInstant(2026, month, day, hour, 0, zone)
+
+    private fun daily(
+        month: Int,
+        day: Int,
+        low: Double = 5.0,
+        high: Double = 12.0,
+        condition: WeatherCondition = WeatherCondition.CLOUDY,
+        chance: Int? = null,
+        mm: Double? = null,
+        wind: Double? = null,
+        sunrise: Instant? = null,
+        sunset: Instant? = null,
+    ) = DailyForecast(
+        date = local(month, day), minTemperature = low, maxTemperature = high, condition = condition,
+        precipitationProbability = chance, precipitationSumMm = mm, maxWindKmh = wind, sunrise = sunrise, sunset = sunset,
+    )
+
+    // Wind and rain
+
+    @Test fun windLevelBands() {
+        assertEquals(WindLevel.LIGHT, engine.windLevel(0.0))
+        assertEquals(WindLevel.LIGHT, engine.windLevel(19.9))
+        assertEquals(WindLevel.MODERATE, engine.windLevel(20.0))
+        assertEquals(WindLevel.MODERATE, engine.windLevel(39.9))
+        assertEquals(WindLevel.STRONG, engine.windLevel(40.0), "same boundary as the strong-wind warnings")
+        assertEquals(WindLevel.VERY_STRONG, engine.windLevel(60.0))
+        assertTrue(WindLevel.LIGHT < WindLevel.VERY_STRONG)
+    }
+
+    @Test fun outlookCarriesWindAndRain() {
+        val day = engine.outlook(daily(12, 7, low = 4.4, high = 11.6, condition = WeatherCondition.RAIN, chance = 80, mm = 6.0, wind = 44.4))
+        assertEquals(WindLevel.STRONG, day.wind)
+        assertEquals("44 km/sa", day.windValueText)
+        assertEquals("kuvvetli", day.windLevelText)
+        assertEquals(RainExpectation.LIKELY, day.rain)
+        assertEquals(80, day.rainChance)
+    }
+
+    /** Phone screenshot: "Rüzgâr: hafif · 20 km/sa". */
+    @Test fun windWordFollowsTheShownNumber() {
+        val up = engine.outlook(daily(12, 7, wind = 19.6))
+        assertEquals(listOf("20 km/sa", "orta"), listOf(up.windValueText, up.windLevelText))
+        val down = engine.outlook(daily(12, 7, wind = 19.4))
+        assertEquals(listOf("19 km/sa", "hafif"), listOf(down.windValueText, down.windLevelText))
+    }
+
+    @Test fun noWindDataMeansNoWindText() {
+        val day = engine.outlook(daily(12, 7, wind = null))
+        assertNull(day.wind)
+        assertNull(day.windValueText)
+        assertFalse(day.accessibilityLabel("Yarın").contains("rüzgâr"), "never makes up wind")
+    }
+
+    @Test fun rainExpectationUsesTheSameRulesAsTheBriefing() {
+        assertEquals(RainExpectation.POSSIBLE, engine.outlook(daily(12, 7, chance = 40, mm = 2.0)).rain)
+        assertEquals(RainExpectation.NONE, engine.outlook(daily(12, 7, chance = 10)).rain)
+        // A high chance with ~0 mm and no wet condition is not a wet day.
+        assertEquals(RainExpectation.NONE, engine.outlook(daily(12, 7, chance = 70, mm = 0.0)).rain)
+    }
+
+    @Test fun accessibilityLabelIsOneCompleteSentence() {
+        val day = engine.outlook(daily(12, 8, low = 5.0, high = 12.4, condition = WeatherCondition.PARTLY_CLOUDY, chance = 30, wind = 25.0))
+        assertEquals(
+            "8 Aralık Salı, parçalı bulutlu, en yüksek 12 derece, en düşük 5 derece, yağış ihtimali yüzde 30, rüzgâr orta, saatte 25 kilometreye kadar",
+            day.accessibilityLabel("8 Aralık Salı"),
+        )
+        val cold = engine.outlook(daily(12, 8, low = -4.0, high = 0.0, wind = 5.0))
+        assertTrue(cold.accessibilityLabel("Yarın").contains("en düşük eksi 4 derece"))
+    }
+
+    // Tomorrow's four parts
+
+    /** Today the 6th at 16:00. Tomorrow is cloudy and 2°, except the hours given. */
+    private fun tomorrow(
+        special: Map<Int, WeatherCondition>,
+        day: WeatherCondition = WeatherCondition.SNOW,
+        chance: Int = 70,
+        sunrise: Instant? = null,
+        sunset: Instant? = null,
+        hours: IntRange = 0..23,
+    ): DayOutlook {
+        val now = local(12, 6, hour = 16)
+        val hourly = hours.map { hour ->
+            val condition = special[hour] ?: WeatherCondition.CLOUDY
+            HourlyForecast(
+                time = local(12, 7, hour = hour), temperature = (hour / 6 + 1).toDouble(), condition = condition,
+                precipitationProbability = if (condition.isPrecipitation) chance else 5,
+            )
+        }
+        val forecast = daily(12, 7, low = 1.0, high = 5.0, condition = day, chance = 55, wind = 20.0, sunrise = sunrise, sunset = sunset)
+        val s = TestClock.snapshot(hourly, now = now, daily = listOf(daily(12, 6), forecast))
+        return engine.tomorrow(s, now)!!
+    }
+
+    /** Phone report: the card said "Karlı" for a day with snow only between 6 and 8. */
+    @Test fun aShortMorningSnowIsSaidForTheMorningOnly() {
+        val clear = WeatherCondition.CLEAR
+        val snow = WeatherCondition.SNOW
+        val day = tomorrow(mapOf(6 to snow, 7 to snow, 13 to clear, 14 to clear, 15 to clear, 16 to clear))
+        assertEquals(listOf("Gece", "Sabah", "Öğle", "Akşam"), day.parts.map { it.slot.turkishName })
+        assertEquals(listOf(WeatherCondition.CLOUDY, snow, clear, WeatherCondition.CLOUDY), day.parts.map { it.condition })
+        assertEquals(listOf("Bulutlu", "Karlı", "Güneşli", "Bulutlu"), day.parts.map { it.shortName })
+        assertEquals(listOf(1.0, 2.0, 3.0, 4.0), day.parts.map { it.temperature })
+        assertEquals(listOf<Int?>(5, 70, 5, 5), day.parts.map { it.rainChance })
+        assertEquals("Sabah kar", day.headline)
+        assertEquals(
+            "Yarın, Sabah kar, en yüksek 5 derece, en düşük 1 derece, Gece bulutlu, 1 derece, " +
+                "Sabah karlı, 2 derece, yağış ihtimali yüzde 70, Öğle güneşli, 3 derece, Akşam bulutlu, 4 derece, " +
+                "rüzgâr orta, saatte 20 kilometreye kadar",
+            day.accessibilityLabel("Yarın"),
+        )
+    }
+
+    @Test fun headlineSaysWhenEachThingFalls() {
+        val snow = WeatherCondition.SNOW
+        val rain = WeatherCondition.RAIN
+        assertEquals("Sabah ve öğlen kar", tomorrow(mapOf(8 to snow, 13 to snow)).headline)
+        assertEquals("Gece ve sabah kar, akşam yağmur", tomorrow(mapOf(2 to snow, 8 to snow, 20 to rain)).headline)
+        assertEquals("Gece, sabah ve akşam yağmur", tomorrow(mapOf(2 to rain, 8 to rain, 20 to rain)).headline)
+        assertEquals("Gün boyu kar", tomorrow(mapOf(2 to snow, 8 to snow, 14 to snow, 20 to snow)).headline)
+        assertEquals("Bulutlu", tomorrow(emptyMap(), day = WeatherCondition.CLOUDY).headline)
+        // The day is called wet but no hour is: a chance, without a time.
+        assertEquals("Yağmur ihtimali var", tomorrow(emptyMap(), day = rain).headline)
+    }
+
+    /** Phone screenshot: "Sabah kar" with a 32 % chance. */
+    @Test fun aPossibleSnowIsCalledAChance() {
+        val snow = WeatherCondition.SNOW
+        assertEquals("Sabah kar ihtimali", tomorrow(mapOf(6 to snow, 7 to snow), chance = 32).headline)
+        assertEquals("Gün boyu kar ihtimali", tomorrow(mapOf(2 to snow, 8 to snow, 14 to snow, 20 to snow), chance = 59).headline)
+        assertEquals("Sabah kar", tomorrow(mapOf(6 to snow), chance = 60).headline, "60 % is where the app says likely")
+    }
+
+    @Test fun sunIsUpBetweenSunriseAndSunset() {
+        val day = daily(12, 7, sunrise = local(12, 7, hour = 8), sunset = local(12, 7, hour = 17).plusSeconds(40 * 60))
+        fun isUp(days: List<DailyForecast>, hour: Int) = days.isDaylight(local(12, 7, hour = hour).plusSeconds(1800), zone)
+        // Asked for the middle of each hour: 17.30 is still light, 18.30 is not.
+        assertEquals(listOf(false, true, true, false, false), listOf(7, 8, 17, 18, 20).map { isUp(listOf(day), it) })
+        assertEquals(listOf(false, true, true, false), listOf(5, 6, 17, 18).map { isUp(listOf(daily(12, 7)), it) }, "no sun times: 06–18")
+    }
+
+    @Test fun mostNotableFallingKindAndMostCommonSky() {
+        val c = WeatherCondition.CLOUDY
+        val clear = WeatherCondition.CLEAR
+        val snow = WeatherCondition.SNOW
+        assertEquals(snow, DayOutlookEngine.condition(listOf(WeatherCondition.RAIN, WeatherCondition.RAIN, snow, c)))
+        assertEquals(WeatherCondition.THUNDERSTORM, DayOutlookEngine.condition(listOf(snow, WeatherCondition.THUNDERSTORM)))
+        assertEquals(clear, DayOutlookEngine.condition(listOf(clear, clear, c)))
+        assertEquals(c, DayOutlookEngine.condition(listOf(clear, c)), "a tie goes to the cloudier one")
+    }
+
+    @Test fun sunOrMoonFollowsTheSunTimesWhenKnown() {
+        assertEquals(listOf(false, true, true, false), tomorrow(emptyMap()).parts.map { it.isDay })
+        // A June evening: 21:00 is still light when the sun sets at 21:30.
+        val late = tomorrow(emptyMap(), sunrise = local(12, 7, hour = 2), sunset = local(12, 7, hour = 22))
+        assertEquals(listOf(true, true, true, true), late.parts.map { it.isDay })
+    }
+
+    @Test fun noPartsUnlessTheHoursCoverTheWholeDay() {
+        val day = tomorrow(mapOf(8 to WeatherCondition.SNOW), hours = 0..17)
+        assertTrue(day.parts.isEmpty(), "the evening is not guessed")
+        assertEquals("Karlı", day.headline)
+        assertTrue(day.accessibilityLabel("Yarın").contains("yağış ihtimali yüzde 55"))
+    }
+
+    // Which day
+
+    @Test fun tomorrowIsCountedInThePlacesTimeZone() {
+        val s = TestClock.snapshot(emptyList(), now = local(12, 6, hour = 9), daily = (6..10).map { daily(12, it) })
+        // 23:30 on the 6th in Istanbul is still the 6th.
+        val late = local(12, 6, hour = 23).plusSeconds(1800)
+        assertEquals(LocalDate.of(2026, 12, 7), engine.tomorrow(s, late)?.date?.localDate(zone))
+        val short = TestClock.snapshot(emptyList(), now = local(12, 6, hour = 9), daily = listOf(daily(12, 6)))
+        assertNull(engine.tomorrow(short, local(12, 6, hour = 9)))
+    }
+}

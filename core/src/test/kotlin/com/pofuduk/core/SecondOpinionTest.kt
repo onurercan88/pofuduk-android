@@ -158,6 +158,28 @@ class SecondOpinionTest {
         assertEquals(WeatherCondition.CLOUDY, merged.daily[0].condition)
     }
 
+    /** The "Yarın" card shows tomorrow evening on its own, more than 24 hours ahead in the morning. */
+    @Test fun tomorrowEveningIsCheckedAndTheDayAfterIsNot() {
+        fun snapshot(source: WeatherDataSource, wet: Set<Int>): WeatherSnapshot {
+            val hours = TestClock.hours(72) { index, time ->
+                HourlyForecast(
+                    time = time, temperature = 2.0,
+                    condition = if (index in wet) WeatherCondition.SNOW else WeatherCondition.CLOUDY,
+                    precipitationProbability = if (index in wet) 70 else 5,
+                    precipitationMm = if (index in wet) 1.0 else 0.0,
+                )
+            }
+            return TestClock.snapshot(hours, now = now, source = source)
+        }
+        // Hour 46 is tomorrow 22:00, hour 49 the day after at 01:00.
+        val merged = PrecipitationMerger.merge(
+            snapshot(WeatherDataSource.APPLE_WEATHER, emptySet()),
+            snapshot(WeatherDataSource.OPEN_METEO, setOf(46, 49)), now,
+        )
+        assertEquals(WeatherCondition.SNOW, merged.hourly[46].condition)
+        assertEquals(WeatherCondition.CLOUDY, merged.hourly[49].condition)
+    }
+
     @Test fun runningPeriodIsNamedAfterTheSnowFallingNow() {
         val snapshot = cold(
             WeatherDataSource.APPLE_WEATHER, current = WeatherCondition.SNOW, day = WeatherCondition.RAIN,

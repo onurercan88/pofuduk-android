@@ -94,6 +94,19 @@ data class DailyForecast(
     val sunset: Instant? = null,
 )
 
+/**
+ * Whether the sun is up at [at] (sun or moon in the picture): between that day's sunrise and sunset, 06–18 when the
+ * source gives none.
+ */
+fun List<DailyForecast>.isDaylight(at: Instant, zone: ZoneId): Boolean {
+    val local = at.atZone(zone)
+    val day = firstOrNull { it.date.atZone(zone).toLocalDate() == local.toLocalDate() }
+    val sunrise = day?.sunrise
+    val sunset = day?.sunset
+    if (sunrise != null && sunset != null) return !at.isBefore(sunrise) && at.isBefore(sunset)
+    return local.hour in 6 until 18
+}
+
 @Serializable
 enum class WeatherDataSource {
     WEATHER_API, OPEN_METEO,

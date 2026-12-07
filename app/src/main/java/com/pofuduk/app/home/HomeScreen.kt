@@ -175,6 +175,7 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel) {
                             if (state.advice.isNotEmpty()) AdviceCard(state.advice)
                             state.clothing?.let { ClothingCard(it.items.map { i -> "${i.symbol} ${i.name}" }, it.summary) }
                             HourlyCard(state)
+                            TomorrowCard(state)
                             EntryCard(
                                 "🔭", "Önümüzdeki Günlerde Hava Nasıl?",
                                 "Gelecek günleri farklı senaryolarla birlikte inceleyelim.", viewModel::openLongRange,
