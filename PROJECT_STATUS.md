@@ -99,7 +99,7 @@ Updated: 2026-11-20
 
 ## Done (snow wording + day names, 2026-12-07 — iOS 54e4067, 070b0fe)
 - [x] Open-Meteo snow is said as snow everywhere; long-range days 3–7 are said with their date ("13 Aralık Pazar")
-- [x] core tests: 381, 4 skipped, 0 failures; not yet in a release or checked on a device
+- [x] core tests: 381, 4 skipped, 0 failures; shipped in 1.0.8, not yet checked on a device
 
 ## Done (long range, 2026-12-02 — iOS up to 63858f4)
 - [x] "Önümüzdeki Günlerde Hava Nasıl?": core `longrange/` ported from iOS PofudukCore/LongRange (Open-Meteo GEFS
@@ -156,8 +156,10 @@ Updated: 2026-11-20
       in place of 1.0.4; 100 %, tr-TR notes from `PLAY_STORE.md`)
 - [x] 1.0.6 (code 7; iOS parity up to 2cd1f6c: drizzle label, location retry, model run times) approved and live on
       the closed track 2026-12-04 19:14 (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols)
-- [ ] 1.0.7 (code 8; iOS 60f615c: location retried by itself while the last known place is shown) sent for review
-      on the closed track 2026-12-06 (same settings and warning)
+- [x] 1.0.7 (code 8; iOS 60f615c: location retried by itself while the last known place is shown) approved and live
+      on the closed track 2026-12-06 12:18 (same settings and warning)
+- [ ] 1.0.8 (code 9; iOS 54e4067, 070b0fe: snow wording, long-range day names) sent for review on the closed track
+      2026-12-07 (same settings and warning)
 - [ ] (you) Keep ≥ 12 opted in until 2026-12-08, then apply for production access
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
