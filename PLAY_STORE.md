@@ -34,6 +34,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0).
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.8**
+Karlı havada anlatım düzeldi: Open-Meteo kar bildiriyorsa Pofuduk artık "yağmur" ya da "çisenti" yerine "kar" diyor. Uzun vadeli raporda yarından sonraki günler artık tarihiyle söyleniyor ("13 Aralık Pazar" gibi), böylece hangi günden söz edildiği karışmıyor.
+
 **1.0.7**
 Konum ilk denemede bulunamayıp son bilinen konum gösterildiğinde Pofuduk artık birkaç saniye sonra ve uygulamaya geri döndüğünde konumu kendiliğinden bir kez daha deniyor. Bulursa "Son bilinen konum" etiketi kendiliğinden kalkıyor, yenilemek için aşağı çekmen gerekmiyor.
 
