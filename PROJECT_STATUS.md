@@ -101,6 +101,12 @@ Updated: 2026-11-20
 - [x] Open-Meteo snow is said as snow everywhere; long-range days 3–7 are said with their date ("13 Aralık Pazar")
 - [x] core tests: 381, 4 skipped, 0 failures; shipped in 1.0.8, not yet checked on a device
 
+## Done (tomorrow card, 2026-12-07 — iOS 2c1c1fe, 1c16aad; not released yet)
+- [x] "Yarın" card under the hourly strip: Gece / Sabah / Öğle / Akşam, headline that says when, wind line
+- [x] Open-Meteo precipitation check runs to the end of tomorrow (was 24 h)
+- [x] Layered clothing advice starts with "Katmanlı giyin;", so "iyi olur" is not said twice
+- [ ] Not ported: "Yarın Ne Giysem?", the days-after-tomorrow columns (iOS 8281b60)
+
 ## Done (long range, 2026-12-02 — iOS up to 63858f4)
 - [x] "Önümüzdeki Günlerde Hava Nasıl?": core `longrange/` ported from iOS PofudukCore/LongRange (Open-Meteo GEFS
       ensemble as the main source, ECMWF IFS ensemble as second model for snow + model comparison, analysis,

@@ -207,7 +207,8 @@ class ClothingRecommendationEngine(
     private fun mainAdvice(coldFL: Double, layers: Boolean, label: String, hasLeadIn: Boolean): String {
         val core = coreAdvice(coldFL)
         val text = when {
-            layers -> "Katmanlı giyinmek iyi olur; $core."
+            // "Katmanlı giyinmek iyi olur; … bere iyi olur" said the same words twice.
+            layers -> "Katmanlı giyin; $core."
             hasLeadIn -> "$core."
             else -> "$label $core."
         }
@@ -216,7 +217,7 @@ class ClothingRecommendationEngine(
 
     /** One self-contained sentence for the main briefing (no umbrella/UV repetition). */
     internal fun briefingSentence(coldFL: Double, layers: Boolean, label: String): String =
-        if (layers) "$label katmanlı giyinmek iyi olur; ${coreAdvice(coldFL)}." else "$label ${coreAdvice(coldFL)}."
+        if (layers) "$label katmanlı giyin; ${coreAdvice(coldFL)}." else "$label ${coreAdvice(coldFL)}."
 
     internal fun coreAdvice(coldFL: Double): String = when {
         coldFL < rules.cold -> "kalın bir mont, atkı, eldiven ve bere iyi olur"

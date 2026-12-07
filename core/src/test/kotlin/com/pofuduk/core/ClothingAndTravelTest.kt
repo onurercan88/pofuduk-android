@@ -81,6 +81,21 @@ class ClothingRecommendationEngineTest {
         assertTrue(r.reasons.any { it.contains("gün içinde fark büyük") })
     }
 
+    /** Phone screenshot (iOS): "Yarın katmanlı giyinmek iyi olur; kalın bir mont, atkı, eldiven ve bere iyi olur." */
+    @Test fun coldLayeredAdviceDoesNotRepeatItsWords() {
+        val s = snap { i, t ->
+            val h = i % 24
+            val temp = if (h < 11) -2.0 else if (h < 18) 12.0 else 0.0
+            hourly(t, temp, CLEAR, 0, 0.0, feelsLike = temp, wind = 5.0)
+        }
+        val r = assertNotNull(engine.recommend(s, TestClock.date(12, day = 15), now))
+        assertTrue(r.suggestsLayers)
+        for (text in listOf(r.summary, r.briefingSentence)) {
+            assertTrue(text.lowercase().contains("katmanlı giyin; kalın bir mont, atkı, eldiven ve bere iyi olur."), text)
+            assertEquals(1, text.split("iyi olur").size - 1, text)
+        }
+    }
+
     @Test fun mildDayIsNotNoteworthy() {
         val s = snap { _, t -> hourly(t, 22.0, CLEAR, 0, 0.0, feelsLike = 22.0, wind = 8.0, uv = 3.0) }
         val r = assertNotNull(engine.recommend(s, now = now))
