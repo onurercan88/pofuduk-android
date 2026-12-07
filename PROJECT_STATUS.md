@@ -101,7 +101,7 @@ Updated: 2026-11-20
 - [x] Open-Meteo snow is said as snow everywhere; long-range days 3–7 are said with their date ("13 Aralık Pazar")
 - [x] core tests: 381, 4 skipped, 0 failures; shipped in 1.0.8, not yet checked on a device
 
-## Done (tomorrow card, 2026-12-07 — iOS 2c1c1fe, 1c16aad; not released yet)
+## Done (tomorrow card, 2026-12-07 — iOS 2c1c1fe, 1c16aad; in 1.0.9 (code 10), sent for review 2026-12-07)
 - [x] "Yarın" card under the hourly strip: Gece / Sabah / Öğle / Akşam, headline that says when, wind line
 - [x] Open-Meteo precipitation check runs to the end of tomorrow (was 24 h)
 - [x] Layered clothing advice starts with "Katmanlı giyin;", so "iyi olur" is not said twice
@@ -164,8 +164,10 @@ Updated: 2026-11-20
       the closed track 2026-12-04 19:14 (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols)
 - [x] 1.0.7 (code 8; iOS 60f615c: location retried by itself while the last known place is shown) approved and live
       on the closed track 2026-12-06 12:18 (same settings and warning)
-- [ ] 1.0.8 (code 9; iOS 54e4067, 070b0fe: snow wording, long-range day names) sent for review on the closed track
-      2026-12-07 (same settings and warning)
+- [x] 1.0.8 (code 9; iOS 54e4067, 070b0fe: snow wording, long-range day names) approved and live on the closed track
+      2026-12-07 15:31 (same settings and warning)
+- [ ] 1.0.9 (code 10; iOS 2c1c1fe, 1c16aad: "Yarın" card, layered clothing wording) sent for review on the closed
+      track 2026-12-07 (same settings and warning)
 - [ ] (you) Keep ≥ 12 opted in until 2026-12-08, then apply for production access
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
