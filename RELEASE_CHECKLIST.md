@@ -60,7 +60,7 @@ review 2026-12-08 (same settings and warning). Releases during the test have not
 showed 13 days with 12 testers on 2026-12-08). Approved and live 2026-12-08 17:00; later that evening the
 dashboard showed all three closed-test criteria met and "Apply for production" offered (not clicked).
 Release 12 (1.0.11, mini game, iOS 2ca1e9c) on the closed track sent for review 2026-12-08 (same settings and
-warning).
+warning); the review was restarted minutes later to add the new store description.
 1. Developer account (personal accounts: identity verification; new personal accounts must run a **closed test with ≥ 12
    testers for 14 days** before production access).
 2. Create app: name, default language Türkçe, App, Free.

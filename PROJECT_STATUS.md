@@ -197,7 +197,8 @@ Updated: 2026-11-20
 - [ ] (you) Apply for production: all three closed-test criteria were met on 2026-12-08 (keep ≥ 12 opted in meanwhile)
 - [ ] 1.0.11 (code 12; mini game) sent for review on the closed track 2026-12-08 (100 %, tr-TR notes from
       `PLAY_STORE.md`; only warning: native debug symbols); privacy page row live
-- [ ] Store description bullets (quiz, mini game) from `PLAY_STORE.md` not entered in Play Console yet
+- [ ] Store description with the quiz and mini game bullets sent for review 2026-12-08 together with 1.0.11 (the
+      1.0.11 review was restarted for it, a few minutes in)
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost
