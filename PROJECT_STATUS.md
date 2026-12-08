@@ -115,7 +115,9 @@ Updated: 2026-11-20
 - [x] core tests: 458 (4 skipped), 0 failures. Emulator: full 15-question round, joker, leave dialog, time-out while
       away, statistics reset, "Verilerimi sil", large text, dark mode; minified release APK plays and keeps history
 - [ ] Not checked on a real phone or with TalkBack
-- [ ] Not ported (found on the way): snow speech rules, "kar" read as "kâr" (iOS 0ef9863)
+- [x] Snow speech rules added to 1.0.10 (iOS 0ef9863): spoken text only gets "kar yağışı" / "kar yağışlı" /
+      "kar örtüsü"; no quiz sentence changes. core tests: 460 (4 skipped), 0 failures
+- [ ] (you) Listen on an Android phone: whether its voice reads "kar" as "kâr" has not been heard, only on iOS
 
 ## Done (long range, 2026-12-02 — iOS up to 63858f4)
 - [x] "Önümüzdeki Günlerde Hava Nasıl?": core `longrange/` ported from iOS PofudukCore/LongRange (Open-Meteo GEFS

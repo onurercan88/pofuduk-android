@@ -1,5 +1,8 @@
 package com.pofuduk.core
 
+import com.pofuduk.core.engine.CharacterPersonalityEngine
+import com.pofuduk.core.engine.WeatherSummaryEngine
+import com.pofuduk.core.mock.MockWeatherData
 import com.pofuduk.core.model.BriefingLength
 import com.pofuduk.core.model.PersonalityStyle
 import com.pofuduk.core.model.SubtitleSize
@@ -11,6 +14,8 @@ import com.pofuduk.core.speech.TextRange
 import com.pofuduk.core.store.InMemoryKeyValueStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SpeechTextNormalizerTest {
     private fun range(word: String, text: String) = TextRange(text.indexOf(word), word.length)
@@ -20,7 +25,7 @@ class SpeechTextNormalizerTest {
             "Saat 14 civarında yağmur başlaması bekleniyor.",
             SpeechTextNormalizer.spoken("Saat 14.00 civarında yağmur başlaması bekleniyor.").text,
         )
-        assertEquals("Saat 9 30 sonrasında kar ihtimali.", SpeechTextNormalizer.spoken("Saat 09.30 sonrasında kar ihtimali.").text)
+        assertEquals("Saat 9 30 sonrasında kar yağışı ihtimali.", SpeechTextNormalizer.spoken("Saat 09.30 sonrasında kar ihtimali.").text)
         assertEquals("Yarın saat 7'ye kadar", SpeechTextNormalizer.spoken("Yarın saat 07.00'ye kadar").text)
     }
 
@@ -32,6 +37,42 @@ class SpeechTextNormalizerTest {
         )
         // Only whole words.
         assertEquals("UVA ve MGMX", SpeechTextNormalizer.spoken("UVA ve MGMX").text)
+    }
+
+    /** Phone report on iOS: snow was read as "kâr" (profit). */
+    @Test fun snowIsSaidWithWordsThatMakeItSnow() {
+        fun said(text: String) = SpeechTextNormalizer.spoken(text).text
+        assertEquals("Yarın kar yağışı bekleniyor.", said("Yarın kar bekleniyor."))
+        assertEquals("Şu sıralar kar yağışı var.", said("Şu sıralar kar var."))
+        assertEquals("Şu anki kar yağışı ara verebilir.", said("Şu anki kar ara verebilir."))
+        assertEquals("Kar yağışı ve rüzgâr değerleri", said("Kar ve rüzgâr değerleri"))
+        assertEquals("; kar yağışı ihtimali var ama kesin değil.", said("; kar ihtimali var ama kesin değil."))
+        assertEquals("Kar yağışı beklendiği için bot iyi olur.", said("Kar beklendiği için bot iyi olur."))
+        assertEquals("Hava kar yağışlı. Kar yağışlı bir gün.", said("Hava karlı. Karlı bir gün."))
+        assertEquals("Yerde 8 santimetre kar örtüsü gösteriyor.", said("Yerde 8 santimetre kar gösteriyor."))
+        // Already clear, or another word.
+        for (text in listOf(
+            "Kar yağışı bekleniyor.", "Yarın kar yağacak.", "Karla karışık yağmur bekleniyor.",
+            "Yağmur mu kar mı olacağı belli değil.", "Karar senin.", "Karışık bir gün var.",
+        )) {
+            assertEquals(text, said(text))
+        }
+        // The added word keeps the written one highlighted, and what follows stays in step.
+        val subtitle = "Şu sıralar kar var."
+        val spoken = SpeechTextNormalizer.spoken(subtitle)
+        assertEquals(range("kar", subtitle), spoken.subtitleRange(range("yağışı", spoken.text)))
+        assertEquals(range("var", subtitle), spoken.subtitleRange(range("var", spoken.text)))
+    }
+
+    /** Whatever the app says on a snowy day. */
+    @Test fun theSnowyBriefingLeavesNoBareSnowWord() {
+        val now = TestClock.date(8)
+        val analysis = WeatherSummaryEngine().analyze(MockWeatherData.snapshot(MockWeatherData.Scenario.SNOWY, now), now)
+        val sentences = CharacterPersonalityEngine().briefing(analysis).sentences
+        val spoken = sentences.joinToString(" ") { SpeechTextNormalizer.spoken(it).text }
+        val bare = Regex("""\b[Kk]ar(?:lı)?\b(?!\s+(?:yağ|örtüsü|olarak|mı)\w*)""")
+        assertTrue(spoken.contains("kar yağış"), spoken)
+        assertNull(bare.find(spoken), spoken)
     }
 
     @Test fun textWithoutRulesIsUnchanged() {

@@ -47,6 +47,16 @@ object SpeechTextNormalizer {
         },
         Rule(Regex("""\bUV\b""")) { "ultraviyole" },
         Rule(Regex("""\bMGM\b""")) { "Meteoroloji" },
+        // Snow was read as "kâr" (profit, soft k and a): "kâr bekleniyor", "kâr ihtimali" are finance talk. The voice
+        // reads it right when the words around it are about snow ("kar yağacak": checked on the owner's iPhone, where
+        // other spellings did not help; iOS 0ef9863), so it gets them. Only in front of words that mislead it.
+        Rule(
+            Regex("""\b[Kk]ar(?=\s+(?:ihtimali|bekleniyor|beklenen|beklendiği|var|başlaması|olabilir|ara|bilgisi|değerleri|ise|ve\s+rüzgâr)\b)"""),
+        ) { "${it.value} yağışı" },
+        // "santimetre kar gösteriyor" is the depth on the ground, not snowfall.
+        Rule(Regex("""\b[Kk]ar(?=\s+gösteriyor\b)""")) { "${it.value} örtüsü" },
+        // "kârlı" is profitable.
+        Rule(Regex("""\b[Kk]arlı\b""")) { "${it.value.take(3)} yağışlı" },
         // Signs and units of the quiz questions, written out so a voice cannot skip a minus or spell a unit.
         // The real minus sign only; a hyphen stays as it is ("5-6" is a range).
         word("""−(?=\d)""", "eksi "),
