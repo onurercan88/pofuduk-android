@@ -53,6 +53,20 @@ class SpeechTextNormalizerTest {
         assertEquals(range("yükseliyor", subtitle), spoken.subtitleRange(range("yükseliyor", spoken.text)))
     }
 
+    @Test fun quizSignsAndUnitsAreWrittenOut() {
+        val cases = mapOf(
+            "−5 °C ile 12 − 13" to "eksi 5 °C ile 12 eksi 13",
+            "500 hPa'da CAPE 1800 J/kg, hız 60 m/s'dir." to
+                "500 hektopaskal'da CAPE 1800 jul bölü kilogram, hız 60 metre bölü saniye'dir.",
+            "√(2×CAPE) ≈ 5-6 × Δx" to "karekök (2çarpıCAPE) yaklaşık 5-6 çarpı delta x",
+            "Birim 10⁻⁵ s⁻¹, θe" to "Birim 10 üzeri eksi 5 bölü saniye, teta e",
+        )
+        for ((written, said) in cases) assertEquals(said, SpeechTextNormalizer.spoken(written).text)
+        val subtitle = "Hava −5 °C olur."
+        val spoken = SpeechTextNormalizer.spoken(subtitle)
+        assertEquals(range("olur", subtitle), spoken.subtitleRange(range("olur", spoken.text)))
+    }
+
     @Test fun preferencesFromOlderVersionKeepTheirValues() {
         // Saved before `voiceTone` existed.
         val kv = InMemoryKeyValueStore()

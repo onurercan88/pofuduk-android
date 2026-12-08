@@ -47,7 +47,23 @@ object SpeechTextNormalizer {
         },
         Rule(Regex("""\bUV\b""")) { "ultraviyole" },
         Rule(Regex("""\bMGM\b""")) { "Meteoroloji" },
+        // Signs and units of the quiz questions, written out so a voice cannot skip a minus or spell a unit.
+        // The real minus sign only; a hyphen stays as it is ("5-6" is a range).
+        word("""−(?=\d)""", "eksi "),
+        word("""−(?!\d)""", "eksi"),
+        word("""\bhPa\b""", "hektopaskal"),
+        word("""\bJ/kg\b""", "jul bölü kilogram"),
+        word("""\bm/s\b""", "metre bölü saniye"),
+        word("""\bθe\b""", "teta e"),
+        word("⁻⁵", " üzeri eksi 5"),
+        word("""\bs⁻¹""", "bölü saniye"),
+        word("×", "çarpı"),
+        word("≈", "yaklaşık"),
+        word("√", "karekök "),
+        word("Δ", "delta "),
     )
+
+    private fun word(pattern: String, spoken: String) = Rule(Regex(pattern)) { spoken }
 
     fun spoken(sentence: String): SpokenText {
         val matches = mutableListOf<Pair<IntRange, String>>()

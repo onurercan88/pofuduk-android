@@ -1,0 +1,702 @@
+[
+  {
+    "id": "hd-001",
+    "difficultyLevel": "hard",
+    "topic": "Kararlılık ve CAPE",
+    "question": "Parsel teorisine göre CAPE değeri 1800 J/kg olan bir ortamda teorik en büyük yukarı yönlü hız yaklaşık kaçtır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "30 m/s"
+      },
+      {
+        "id": "b",
+        "text": "60 m/s"
+      },
+      {
+        "id": "c",
+        "text": "90 m/s"
+      },
+      {
+        "id": "d",
+        "text": "180 m/s"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "En büyük hız √(2×CAPE) = √3600 = 60 m/s'dir. Su yükü ve çevre havasının karışması gerçek hızı çoğunlukla bunun altında tutar.",
+    "sourceName": "NOAA Storm Prediction Center",
+    "sourceURL": "https://www.spc.noaa.gov/exper/soundings/help/parcelvals.html"
+  },
+  {
+    "id": "hd-002",
+    "difficultyLevel": "hard",
+    "topic": "Kararlılık ve CAPE",
+    "question": "Alt troposferde sıcaklık kilometrede 8 °C azalıyor (kuru adyabatik hız yaklaşık 10, nemli adyabatik yaklaşık 6 °C/km). Bu tabaka nasıl sınıflandırılır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Mutlak kararlı"
+      },
+      {
+        "id": "b",
+        "text": "Mutlak kararsız"
+      },
+      {
+        "id": "c",
+        "text": "Koşullu kararsız"
+      },
+      {
+        "id": "d",
+        "text": "Nötr"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Doymamış parsel çevresinden soğuk kalır (kararlı), doymuş parsel ise sıcak kalır (kararsız). Sonuç, doyma koşuluna bağlıdır.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/lmk/indices"
+  },
+  {
+    "id": "hd-003",
+    "difficultyLevel": "hard",
+    "topic": "Kararlılık ve CAPE",
+    "question": "Eşdeğer potansiyel sıcaklığın (θe) yükseklikle azaldığı, başta kararlı bir tabaka tümüyle doyana dek yükseltilirse ne beklenir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Üst kısım daha çok soğur ve tabaka kararsızlaşır"
+      },
+      {
+        "id": "b",
+        "text": "Alt kısım daha çok soğur ve inversiyon güçlenir"
+      },
+      {
+        "id": "c",
+        "text": "Tabakanın sıcaklık gradyanı hiç değişmez"
+      },
+      {
+        "id": "d",
+        "text": "Üst kısım ısınır ve tabaka daha kararlı olur"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Nemli alt kısım erken doyup yavaş, kuru üst kısım ise hızlı (kuru adyabatik) soğur. Gradyan dikleşir; buna potansiyel kararsızlık denir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/lmk/indices"
+  },
+  {
+    "id": "hd-004",
+    "difficultyLevel": "hard",
+    "topic": "Kararlılık ve CAPE",
+    "question": "CAPE 3000 J/kg, ancak güçlü bir kapak inversiyonu nedeniyle CIN çok yüksek ve belirgin bir yükseltici mekanizma yok. En olası sonuç nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yüksek CAPE sayesinde fırtınalar her yerde kendiliğinden başlar"
+      },
+      {
+        "id": "b",
+        "text": "CIN, yukarı akıma ek enerji vererek fırtınaları hemen güçlendirir"
+      },
+      {
+        "id": "c",
+        "text": "Troposferin tamamı mutlak kararsız hâle gelir"
+      },
+      {
+        "id": "d",
+        "text": "Parseller LFC'ye ulaşamaz; derin konveksiyon büyük olasılıkla başlamaz"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "CIN, parselin serbest konveksiyon seviyesine (LFC) ulaşması için aşması gereken enerji engelidir; aşılamazsa CAPE kullanılamaz.",
+    "sourceName": "NOAA Storm Prediction Center",
+    "sourceURL": "https://www.spc.noaa.gov/exper/soundings/help/parcelvals.html"
+  },
+  {
+    "id": "hd-005",
+    "difficultyLevel": "hard",
+    "topic": "Kararlılık ve CAPE",
+    "question": "Güçlü bir fırtınada yükselen parsel denge seviyesini (EL) geçtiğinde ne olur?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Çevresinden sıcak kalır ve hızlanmayı sürdürür"
+      },
+      {
+        "id": "b",
+        "text": "O anda durur; EL'nin üzerine hiç çıkamaz"
+      },
+      {
+        "id": "c",
+        "text": "Aniden ağırlaşıp doğrudan yere serbest düşer"
+      },
+      {
+        "id": "d",
+        "text": "Çevresinden soğuk kalır ama momentumuyla bir süre daha yükselir"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "EL üzerinde kaldırma kuvveti aşağı yönlüdür; yine de kazanılan momentum tükenene kadar yükseliş yavaşlayarak sürer.",
+    "sourceName": "NOAA Storm Prediction Center",
+    "sourceURL": "https://www.spc.noaa.gov/exper/soundings/help/parcelvals.html"
+  },
+  {
+    "id": "hd-006",
+    "difficultyLevel": "hard",
+    "topic": "Kararlılık ve CAPE",
+    "question": "500 hPa'da çevre sıcaklığı −15 °C, yükseltilen parselin sıcaklığı −9 °C ise Lifted Index (LI) kaçtır ve neyi gösterir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "−6; parsel çevreden sıcak, ortam kararsız"
+      },
+      {
+        "id": "b",
+        "text": "+6; parsel çevreden soğuk, ortam kararlı"
+      },
+      {
+        "id": "c",
+        "text": "−24; parsel çevreden soğuk, ortam kararlı"
+      },
+      {
+        "id": "d",
+        "text": "+24; parsel çevreden sıcak, ortam kararsız"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "LI = çevre sıcaklığı − parsel sıcaklığı = −15 − (−9) = −6. Negatif değer, parselin yukarı yönlü kaldırma altında olduğunu gösterir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/lmk/indices"
+  },
+  {
+    "id": "hd-007",
+    "difficultyLevel": "hard",
+    "topic": "Geopotansiyel ve 500 hPa analizi",
+    "question": "Deniz seviyesi basıncı aynı olan iki noktadan birinde 500 hPa geopotansiyel yüksekliği belirgin biçimde daha düşük. O nokta için ne söylenebilir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Alttaki hava sütunu ortalamada daha sıcaktır"
+      },
+      {
+        "id": "b",
+        "text": "Alttaki hava sütunu ortalamada daha soğuktur"
+      },
+      {
+        "id": "c",
+        "text": "500 hPa üzerindeki ozon miktarı kesin daha azdır"
+      },
+      {
+        "id": "d",
+        "text": "Yüzey rüzgârı zorunlu olarak daha kuvvetlidir"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Soğuk hava daha yoğundur; basınç yükseklikle daha hızlı azalır ve 500 hPa yüzeyine daha alçakta ulaşılır.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/source/zhu/ZHU_Training_Page/Miscellaneous/Heights_Thicknesses/thickness_temperature.htm"
+  },
+  {
+    "id": "hd-008",
+    "difficultyLevel": "hard",
+    "topic": "Geopotansiyel ve 500 hPa analizi",
+    "question": "Kuzey Yarımküre'de 500 hPa konturları doğu-batı uzanıyor ve yükseklikler kuzeye doğru azalıyor. Jeostrofik rüzgâr hangi yöne akar?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Doğudan batıya"
+      },
+      {
+        "id": "b",
+        "text": "Güneyden kuzeye"
+      },
+      {
+        "id": "c",
+        "text": "Kuzeyden güneye"
+      },
+      {
+        "id": "d",
+        "text": "Batıdan doğuya"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Basınç gradyan kuvveti kuzeye yönelir, Coriolis kuvveti onu dengeler; rüzgâr alçak yükseklikleri solunda bırakarak konturlara paralel eser.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/source/zhu/ZHU_Training_Page/winds/JetStream_Stuff/300_200_chart.htm"
+  },
+  {
+    "id": "hd-009",
+    "difficultyLevel": "hard",
+    "topic": "Geopotansiyel ve 500 hPa analizi",
+    "question": "Sinoptik analizde vortisite adveksiyonu neden çoğunlukla 500 hPa haritasında incelenir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Troposferde rüzgârın her zaman en güçlü olduğu seviye olduğu için"
+      },
+      {
+        "id": "b",
+        "text": "Coriolis etkisi yalnızca bu seviyede görüldüğü için"
+      },
+      {
+        "id": "c",
+        "text": "Ortalama ıraksamasız seviyeye en yakın standart seviye olduğu için"
+      },
+      {
+        "id": "d",
+        "text": "Bütün bulutlar bu seviyenin altında kaldığı için"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Yatay ıraksamanın en küçük olduğu seviye (LND) 500 hPa'a yakındır; burada vortisite adveksiyonu daha güvenle değerlendirilir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/source/zhu/ZHU_Training_Page/Miscellaneous/omega/omega.html"
+  },
+  {
+    "id": "hd-010",
+    "difficultyLevel": "hard",
+    "topic": "Geopotansiyel ve 500 hPa analizi",
+    "question": "500 hPa'da orta enlemlerde neredeyse zonal (enlemlere paralel) bir batılı akış hâkimken tipik olarak ne beklenir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sistemler hızlı ilerler; kuzey-güney ısı alışverişi sınırlıdır"
+      },
+      {
+        "id": "b",
+        "text": "Büyük genlikli, neredeyse durağan oluk ve sırtlar oluşur"
+      },
+      {
+        "id": "c",
+        "text": "Kutup havası tropiklere kadar güçlü biçimde iner"
+      },
+      {
+        "id": "d",
+        "text": "Aynı bölgede haftalarca süren bir blokaj kurulur"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Akış enlemlere paralel olunca sıcak ve soğuk hava kuzey-güney yönünde az taşınır; sistemler batıdan doğuya hızla geçer.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/source/zhu/ZHU_Training_Page/Miscellaneous/longwave/longwave_patterns.html"
+  },
+  {
+    "id": "hd-011",
+    "difficultyLevel": "hard",
+    "topic": "Jet akımları",
+    "question": "Kuzey Yarımküre'de düz bir jet maksimumunda (jet streak), akış yönüne göre üst seviye ıraksaması genellikle hangi bölgelerde görülür?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sol giriş ve sağ çıkış"
+      },
+      {
+        "id": "b",
+        "text": "Sağ giriş ve sol çıkış"
+      },
+      {
+        "id": "c",
+        "text": "Sağ giriş ve sağ çıkış"
+      },
+      {
+        "id": "d",
+        "text": "Sol giriş ve sol çıkış"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Jete giren ve çıkan havanın ivmelenmesi ageostrofik akış yaratır; sağ giriş ve sol çıkıştaki ıraksama yükselmeyi destekler.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/source/zhu/ZHU_Training_Page/winds/JetStream_Stuff/300_200_chart.htm"
+  },
+  {
+    "id": "hd-012",
+    "difficultyLevel": "hard",
+    "topic": "Jet akımları",
+    "question": "Kuzey Yarımküre'de termal rüzgâr vektörünün gösterdiği yöne bakan birine göre soğuk hava hangi taraftadır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sağında"
+      },
+      {
+        "id": "b",
+        "text": "Tam önünde"
+      },
+      {
+        "id": "c",
+        "text": "Solunda"
+      },
+      {
+        "id": "d",
+        "text": "Tam arkasında"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Termal rüzgâr kalınlık çizgilerine paraleldir ve soğuk (ince) tabakayı solunda bırakır; kutup soğukken batılılar yükseklikle güçlenir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://forecast.weather.gov/glossary.php?word=thermal+wind"
+  },
+  {
+    "id": "hd-013",
+    "difficultyLevel": "hard",
+    "topic": "Jet akımları",
+    "question": "Tahmincilerin pratik kuralına göre, Kuzey Yarımküre'de bir üst seviye oluğunun batı kanadında rüzgâr doğu kanadından belirgin güçlüyse oluk nasıl evrilir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Genliği azalır ve kuzeydoğuya çekilir"
+      },
+      {
+        "id": "b",
+        "text": "Hiç değişmeden yerinde kalır"
+      },
+      {
+        "id": "c",
+        "text": "Hemen kapalı bir yüksek basınca dönüşür"
+      },
+      {
+        "id": "d",
+        "text": "Derinleşir ve güneye doğru uzanır"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Batı kanadındaki jet maksimumu oluğu besler ve güneye kazar; maksimum doğu kanadına geçtiğinde oluk zayıflayıp kuzeydoğuya çekilir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/source/zhu/ZHU_Training_Page/winds/JetStream_Stuff/300_200_chart.htm"
+  },
+  {
+    "id": "hd-014",
+    "difficultyLevel": "hard",
+    "topic": "Cepheler ve siklonlar",
+    "question": "Klasik cephe modelinde soğuk cephe sıcak cepheye yetişiyor. Soğuk cephe ardındaki hava, sıcak cephe önündeki havadan daha az soğuksa ne oluşur?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Soğuk oklüzyon"
+      },
+      {
+        "id": "b",
+        "text": "Sıcak oklüzyon"
+      },
+      {
+        "id": "c",
+        "text": "Durağan cephe"
+      },
+      {
+        "id": "d",
+        "text": "Kuru hat (dryline)"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "En soğuk hava sıcak cephenin önündeyse arkadan gelen daha ılık soğuk hava onun üzerine tırmanır; buna sıcak oklüzyon denir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://forecast.weather.gov/glossary.php?word=occluded+front"
+  },
+  {
+    "id": "hd-015",
+    "difficultyLevel": "hard",
+    "topic": "Cepheler ve siklonlar",
+    "question": "Bir orta enlem siklonunun 'bomba siklon' sayılması için gereken 24 saatlik merkez basıncı düşüşü enleme göre nasıl değişir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Düşük enlemlere gidildikçe gereken düşüş büyür"
+      },
+      {
+        "id": "b",
+        "text": "Her enlemde tam olarak aynıdır"
+      },
+      {
+        "id": "c",
+        "text": "Düşük enlemlere gidildikçe gereken düşüş küçülür"
+      },
+      {
+        "id": "d",
+        "text": "Yalnızca kara üzerinde enleme bağlıdır"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Ölçüt enleme göre ölçeklenir: 60° enlemde 24 hPa gerekirken New York enleminde yaklaşık 17,8 hPa yeterlidir.",
+    "sourceName": "NOAA National Ocean Service",
+    "sourceURL": "https://oceanservice.noaa.gov/facts/bombogenesis.html"
+  },
+  {
+    "id": "hd-016",
+    "difficultyLevel": "hard",
+    "topic": "Cepheler ve siklonlar",
+    "question": "Hızla derinleşen bazı siklonlarda, kanca biçimli bulutun ucu yakınında alçalarak yere ulaşan dar ve çok şiddetli rüzgâr çekirdeğine ne denir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sting jet"
+      },
+      {
+        "id": "b",
+        "text": "Sıcak taşıma bandı"
+      },
+      {
+        "id": "c",
+        "text": "Gece alçak seviye jeti"
+      },
+      {
+        "id": "d",
+        "text": "Subtropikal jet"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Sting jet birkaç saat süren, dar bir alçalan hava akımıdır; fırtınanın genelinden çok daha kuvvetli hamlelere yol açabilir.",
+    "sourceName": "Met Office",
+    "sourceURL": "https://weather.metoffice.gov.uk/learn-about/weather/types-of-weather/wind/sting-jet"
+  },
+  {
+    "id": "hd-017",
+    "difficultyLevel": "hard",
+    "topic": "Ensemble tahmin",
+    "question": "Bir gün ensemble yayılımı, o tahmin süresi için alışılmıştan belirgin biçimde küçük. İyi kurulmuş bir sistemde istatistiksel olarak ne beklenir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Ensemble ortalamasının hatası normalden büyük olma eğilimindedir"
+      },
+      {
+        "id": "b",
+        "text": "Ensemble ortalamasının hatası normalden küçük olma eğilimindedir"
+      },
+      {
+        "id": "c",
+        "text": "Tahmin kesinlikle hatasız çıkacaktır"
+      },
+      {
+        "id": "d",
+        "text": "Ensemble ortalamasının hatası yayılımdan bağımsız olur"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Yayılım ortalama hatanın göstergesidir: küçük yayılım daha yüksek güven demektir, fakat tek bir tahmin için garanti vermez.",
+    "sourceName": "ECMWF",
+    "sourceURL": "https://confluence.ecmwf.int/display/FUG/Section+8.1.2+ENS+Mean+and+Spread"
+  },
+  {
+    "id": "hd-018",
+    "difficultyLevel": "hard",
+    "topic": "Ensemble tahmin",
+    "question": "Yayılım çok büyük ve ensemble üyeleri birbirinden farklı senaryolara ayrılmışsa ensemble ortalaması için hangisi doğrudur?",
+    "options": [
+      {
+        "id": "a",
+        "text": "En şiddetli senaryoyu bire bir gösterir"
+      },
+      {
+        "id": "b",
+        "text": "Her zaman kontrol tahminiyle aynı çıkar"
+      },
+      {
+        "id": "c",
+        "text": "Zayıf bir desen verip olası durumların hiçbirini yansıtmayabilir"
+      },
+      {
+        "id": "d",
+        "text": "Küçük ölçekli yapıları daha keskin gösterir"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Ortalama alma, üyelerin ayrıştığı yapıları yumuşatır; bu nedenle ensemble ortalaması yayılımla birlikte yorumlanmalıdır.",
+    "sourceName": "ECMWF",
+    "sourceURL": "https://confluence.ecmwf.int/display/FUG/Section+8.1.2+ENS+Mean+and+Spread"
+  },
+  {
+    "id": "hd-019",
+    "difficultyLevel": "hard",
+    "topic": "Ensemble tahmin",
+    "question": "On üyenin 24 saatlik yağış tahmini (mm): 0, 0, 0, 0, 1, 1, 2, 3, 18, 25. Medyan ve aritmetik ortalama için hangisi doğrudur?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Medyan 5 mm, ortalama 1 mm"
+      },
+      {
+        "id": "b",
+        "text": "Medyan 0 mm, ortalama 5 mm"
+      },
+      {
+        "id": "c",
+        "text": "Medyan ve ortalama 5 mm"
+      },
+      {
+        "id": "d",
+        "text": "Medyan 1 mm, ortalama 5 mm"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Sıralı dizide ortadaki iki değer 1 ve 1'dir; toplam 50 mm olduğundan ortalama 5 mm'dir. Çarpık dağılımda birkaç uç üye ortalamayı yükseltir.",
+    "sourceName": "ECMWF",
+    "sourceURL": "https://confluence.ecmwf.int/display/FUG/Section+8.1.2+ENS+Mean+and+Spread"
+  },
+  {
+    "id": "hd-020",
+    "difficultyLevel": "hard",
+    "topic": "Sayısal hava tahmini",
+    "question": "Açık (explicit) Eulerian bir bölgesel modelde ızgara aralığı 12 km'den 3 km'ye indirilirse, CFL kararlılığı için zaman adımı yaklaşık nasıl değişmelidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yaklaşık dörtte birine indirilmelidir"
+      },
+      {
+        "id": "b",
+        "text": "Aynı bırakılmalıdır"
+      },
+      {
+        "id": "c",
+        "text": "Yaklaşık dört katına çıkarılmalıdır"
+      },
+      {
+        "id": "d",
+        "text": "Yaklaşık iki katına çıkarılmalıdır"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Kararlı zaman adımı ızgara aralığıyla orantılıdır; WRF'de pratik kural saniye olarak 5-6 × Δx (km) değeridir.",
+    "sourceName": "UCAR",
+    "sourceURL": "https://www2.mmm.ucar.edu/wrf/users/namelist_best_prac_wrf.html"
+  },
+  {
+    "id": "hd-021",
+    "difficultyLevel": "hard",
+    "topic": "Sayısal hava tahmini",
+    "question": "ECMWF modelinde kullanılan yarı-Lagrangian adveksiyon şemasının zaman adımı açısından temel üstünlüğü nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Kütle korunumunu her koşulda tam olarak sağlaması"
+      },
+      {
+        "id": "b",
+        "text": "Adveksiyonda CFL sınırına takılmadan uzun adım atılabilmesi"
+      },
+      {
+        "id": "c",
+        "text": "Fiziksel parametrizasyon ihtiyacını ortadan kaldırması"
+      },
+      {
+        "id": "d",
+        "text": "Başlangıç koşulu olmadan tahmin yapabilmesi"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Yarı-Lagrangian adveksiyon koşulsuz kararlıdır; zaman adımını kararlılık değil, doğruluk (kesme hatası) sınırlar.",
+    "sourceName": "ECMWF",
+    "sourceURL": "https://confluence.ecmwf.int/spaces/OIFS/pages/85396174/3.1+OpenIFS+Dynamical+Core"
+  },
+  {
+    "id": "hd-022",
+    "difficultyLevel": "hard",
+    "topic": "Sayısal hava tahmini",
+    "question": "Veri asimilasyonunda, tahminin başlangıç durumu olan 'analiz' temel olarak nasıl elde edilir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yalnızca istasyon ölçümleri ızgaraya doğrusal olarak yayılır"
+      },
+      {
+        "id": "b",
+        "text": "Uzun yıllar iklim ortalaması başlangıç alanı olarak alınır"
+      },
+      {
+        "id": "c",
+        "text": "Kısa vadeli tahmin, belirsizlikler gözetilerek gözlemlerle düzeltilir"
+      },
+      {
+        "id": "d",
+        "text": "Önceki günün analizi hiç değiştirilmeden yeniden kullanılır"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Gözlemler seyrek ve hatalıdır; kısa vadeli tahmin boşlukları doldurur, gözlemler de onu fiziksel tutarlılık içinde düzeltir.",
+    "sourceName": "ECMWF",
+    "sourceURL": "https://www.ecmwf.int/en/about/media-centre/focus/2025/fact-sheet-earth-system-data-assimilation"
+  },
+  {
+    "id": "hd-023",
+    "difficultyLevel": "hard",
+    "topic": "Sayısal hava tahmini",
+    "question": "Atmosfer modellerinde hidrostatik olmayan dinamik etkiler yaklaşık hangi yatay ölçeğin altında önem kazanmaya başlar?",
+    "options": [
+      {
+        "id": "a",
+        "text": "100 km"
+      },
+      {
+        "id": "b",
+        "text": "500 km"
+      },
+      {
+        "id": "c",
+        "text": "2000 km"
+      },
+      {
+        "id": "d",
+        "text": "10 km"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Küçük ölçekte düşey ivmeler ihmal edilemez; bu nedenle yaklaşık 10 km'nin altında hidrostatik yaklaşım yetersiz kalmaya başlar.",
+    "sourceName": "ECMWF",
+    "sourceURL": "https://confluence.ecmwf.int/spaces/OIFS/pages/85396174/3.1+OpenIFS+Dynamical+Core"
+  },
+  {
+    "id": "hd-024",
+    "difficultyLevel": "hard",
+    "topic": "Termodinamik",
+    "question": "Yer yakınında hava 3 °C ısınırsa, doyma durumunda havada bulunabilecek su buharı miktarı yaklaşık ne kadar artar?",
+    "options": [
+      {
+        "id": "a",
+        "text": "%3 dolayında"
+      },
+      {
+        "id": "b",
+        "text": "%20 dolayında"
+      },
+      {
+        "id": "c",
+        "text": "%7 dolayında"
+      },
+      {
+        "id": "d",
+        "text": "%60 dolayında"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Clausius-Clapeyron bağıntısına göre artış her 1 °C için yaklaşık %7'dir; 3 °C için kabaca %20 eder.",
+    "sourceName": "NASA",
+    "sourceURL": "https://science.nasa.gov/earth/climate-change/steamy-relationships-how-atmospheric-water-vapor-amplifies-earths-greenhouse-effect/"
+  },
+  {
+    "id": "hd-025",
+    "difficultyLevel": "hard",
+    "topic": "Termodinamik",
+    "question": "700 hPa'daki sıcaklığı 0 °C yerine +10 °C olan doymuş bir parselin, 500 hPa'a yükselirken nemli adyabatik soğuma hızı nasıl olur?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Daha büyük olur; yoğuşmada daha az gizli ısı açığa çıkar"
+      },
+      {
+        "id": "b",
+        "text": "Değişmez; nemli adyabatik hız evrensel bir sabittir"
+      },
+      {
+        "id": "c",
+        "text": "Daha küçük olur; yoğuşmada daha fazla gizli ısı açığa çıkar"
+      },
+      {
+        "id": "d",
+        "text": "Kuru adyabatik hızı aşar; yoğuşma havayı soğutur"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Sıcak doymuş hava daha çok su buharı taşır; yükselirken açığa çıkan gizli ısı soğumayı daha fazla yavaşlatır.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/lmk/indices"
+  }
+]

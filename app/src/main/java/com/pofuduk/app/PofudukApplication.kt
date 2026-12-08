@@ -16,6 +16,7 @@ import com.pofuduk.core.provider.OpenMeteoProvider
 import com.pofuduk.core.provider.UrlConnectionHttpClient
 import com.pofuduk.core.provider.WeatherKitProxyProvider
 import com.pofuduk.core.provider.WeatherRepository
+import com.pofuduk.core.quiz.KeyValueQuizHistoryStore
 import com.pofuduk.core.repository.CachedWeatherRepository
 import com.pofuduk.core.repository.CrossCheckedWeatherRepository
 import com.pofuduk.core.repository.FileWeatherCacheStore
@@ -56,6 +57,7 @@ class AppGraph(context: Context) {
         UrlConnectionHttpClient(), File(app.cacheDir, "long-range"), comparisonModels = OpenMeteoComparisonModel.all,
     )
     val userPreferences = UserPreferencesStore(keyValue)
+    val quizHistory = KeyValueQuizHistoryStore(keyValue)
     val notifications = NotificationCoordinator(app, keyValue)
 }
 

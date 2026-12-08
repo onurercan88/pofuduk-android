@@ -12,9 +12,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.pofuduk.app.home.HomeScreen
 import com.pofuduk.app.home.HomeViewModel
+import com.pofuduk.app.quiz.QuizViewModel
 
 class MainActivity : ComponentActivity() {
     private val viewModel: HomeViewModel by viewModels()
+    private val quiz: QuizViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -22,7 +24,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
-            HomeScreen(state, viewModel)
+            HomeScreen(state, viewModel, quiz)
         }
     }
 
@@ -62,6 +64,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        quiz.appDidReturn()
+    }
+
     override fun onResume() {
         super.onResume()
         viewModel.onResume()
@@ -70,6 +77,9 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         // Never keep talking in the background.
-        if (!isChangingConfigurations) viewModel.stop()
+        if (!isChangingConfigurations) {
+            viewModel.stop()
+            quiz.appDidLeave()
+        }
     }
 }

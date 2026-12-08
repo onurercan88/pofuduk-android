@@ -1,0 +1,422 @@
+[
+  {
+    "id": "fn-001",
+    "difficultyLevel": "final",
+    "topic": "Rossby dalgaları",
+    "question": "Aynı düzgün batılı akışta iki barotropik Rossby dalgası var: biri durağan dalga boyundan kısa, öteki ondan çok daha uzun. Yere göre faz hareketleri nasıl olur?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Kısa dalga batıya, uzun dalga doğuya ilerler"
+      },
+      {
+        "id": "b",
+        "text": "Kısa dalga doğuya, uzun dalga batıya ilerler"
+      },
+      {
+        "id": "c",
+        "text": "İkisi de aynı hızla doğuya ilerler"
+      },
+      {
+        "id": "d",
+        "text": "İkisi de akıştan daha hızlı doğuya ilerler"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Faz, akışa göre daima batıya kayar ve bu kayma dalga uzadıkça hızlanır; çok uzun dalgada akışı yenip yere göre batıya gider.",
+    "sourceName": "NOAA GFDL",
+    "sourceURL": "https://www.gfdl.noaa.gov/blog_held/57-teleconnections-and-stationary-rossby-waves/"
+  },
+  {
+    "id": "fn-002",
+    "difficultyLevel": "final",
+    "topic": "Rossby dalgaları",
+    "question": "Tropikal bir ısı kaynağı orta enlemlere uzanan durağan bir Rossby dalga katarı uyarıyor. Oluk ve sırtlar yere göre sabitken dalga enerjisi zonal yönde nereye taşınır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Batıya; faz akışa göre batıya kaydığı için"
+      },
+      {
+        "id": "b",
+        "text": "Taşınmaz; faz durduğu için enerji kaynakta kalır"
+      },
+      {
+        "id": "c",
+        "text": "Doğuya; durağan dalgaların grup hızı doğu yönlüdür"
+      },
+      {
+        "id": "d",
+        "text": "Yatayda yayılmaz; yalnızca aşağıya, yere doğru iner"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Enerji faz hızıyla değil grup hızıyla taşınır. Durağan Rossby dalgasında grup hızı doğuya olduğundan etkiler akış aşağısında belirir.",
+    "sourceName": "NOAA GFDL",
+    "sourceURL": "https://www.gfdl.noaa.gov/blog_held/57-teleconnections-and-stationary-rossby-waves/"
+  },
+  {
+    "id": "fn-003",
+    "difficultyLevel": "final",
+    "topic": "Rossby dalgaları",
+    "question": "Basit barotropik teoriye göre, ortalama zonal akışın doğudan batıya olduğu bir kuşakta durağan Rossby dalgaları için ne söylenebilir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Kolayca oluşur; doğulu akış dalga fazını yerinde tutar"
+      },
+      {
+        "id": "b",
+        "text": "Yalnızca çok kısa dalga boylarında oluşabilir"
+      },
+      {
+        "id": "c",
+        "text": "Her dalga boyundaki dalga kendiliğinden durağan olur"
+      },
+      {
+        "id": "d",
+        "text": "Oluşamaz; faz akışa göre de batıya kaydığından yere göre duramaz"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Rossby dalgası kendisini taşıyan akışa göre batıya ilerler. Fazın yere göre durması için akışın bunu doğuya doğru dengelemesi, yani batılı olması gerekir.",
+    "sourceName": "NOAA GFDL",
+    "sourceURL": "https://www.gfdl.noaa.gov/blog_held/57-teleconnections-and-stationary-rossby-waves/"
+  },
+  {
+    "id": "fn-004",
+    "difficultyLevel": "final",
+    "topic": "Baroklinik kararsızlık",
+    "question": "Kuzey Yarımküre'de yüzey alçağı, 500 hPa kısa dalga oluğunun yaklaşık çeyrek dalga boyu doğusunda; oluk ekseni yükseklikle batıya, soğuk havaya eğik. Bu yapı neyi gösterir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Gelişmeye elverişli yapı; yüzey alçağı derinleşebilir"
+      },
+      {
+        "id": "b",
+        "text": "Olgunlaşmış yapı; alçak artık yalnızca dolabilir"
+      },
+      {
+        "id": "c",
+        "text": "Barotropik yapı; yüzey basıncı değişemez"
+      },
+      {
+        "id": "d",
+        "text": "Antisiklona dönüşmek üzere olan yapı"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Yükseklikle batıya eğim, üst seviye ıraksamasını yüzey alçağının üzerine getirir ve baroklinik büyümeyi sağlar. Dikey diziliş ise olgunluktur.",
+    "sourceName": "NOAA Mariners Weather Log",
+    "sourceURL": "https://www.vos.noaa.gov/MWL/dec_08/milibar_chart.shtml"
+  },
+  {
+    "id": "fn-005",
+    "difficultyLevel": "final",
+    "topic": "Baroklinik kararsızlık",
+    "question": "Güçlü yatay sıcaklık kontrastı olan bir kuşakta kısa dalga büyüyor: sıcak hava yükselerek kutba, soğuk hava çökerek ekvatora gidiyor. Artan kinetik enerjinin ana kaynağı nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Coriolis kuvvetinin hava parselleri üzerinde yaptığı iş"
+      },
+      {
+        "id": "b",
+        "text": "Sıcaklık kontrastında depolanmış potansiyel enerji"
+      },
+      {
+        "id": "c",
+        "text": "Yer sürtünmesinin rüzgâra kattığı enerji"
+      },
+      {
+        "id": "d",
+        "text": "Stratosfer ozonunun soğurduğu morötesi ışınım"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Ağır soğuk havanın çöküp hafif sıcak havanın yükselmesi potansiyel enerjiyi harekete çevirir. Coriolis kuvveti harekete dik olduğundan iş yapmaz.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/source/zhu/ZHU_Training_Page/Miscellaneous/longwave/longwave_patterns.html"
+  },
+  {
+    "id": "fn-006",
+    "difficultyLevel": "final",
+    "topic": "Potansiyel sıcaklık ve adyabatik süreçler",
+    "question": "500 hPa'da −20 °C olan doymamış bir parsel adyabatik olarak 1000 hPa'a indiriliyor. Sıcaklığı yaklaşık kaç olur? (2 üzeri 0,286 yaklaşık 1,22)",
+    "options": [
+      {
+        "id": "a",
+        "text": "−24 °C"
+      },
+      {
+        "id": "b",
+        "text": "+6 °C"
+      },
+      {
+        "id": "c",
+        "text": "+36 °C"
+      },
+      {
+        "id": "d",
+        "text": "+76 °C"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Poisson denklemi kelvinle uygulanır: 253 K × 1,22 ≈ 309 K, yani yaklaşık +36 °C. Bu değer parselin potansiyel sıcaklığıdır.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://forecast.weather.gov/glossary.php?word=potential+temperature"
+  },
+  {
+    "id": "fn-007",
+    "difficultyLevel": "final",
+    "topic": "Potansiyel sıcaklık ve adyabatik süreçler",
+    "question": "Deniz düzeyinde 15 °C olan hava 2000 m'lik dağı aşıyor, 1000 m'de doyuyor. Adyabatik hız kuruda 10, nemlide 6 °C/km; yoğuşan suyun tümü yamaca yağıyor. Öte yakada deniz düzeyinde kaç °C olur?",
+    "options": [
+      {
+        "id": "a",
+        "text": "11 °C"
+      },
+      {
+        "id": "b",
+        "text": "15 °C"
+      },
+      {
+        "id": "c",
+        "text": "23 °C"
+      },
+      {
+        "id": "d",
+        "text": "19 °C"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Çıkışta 10 + 6 = 16 °C soğuyup zirvede −1 °C olur; kuru inişte 20 °C ısınır. Yoğuşma ısısı havada kaldığı için sonuç 19 °C'dir (föhn).",
+    "sourceName": "Met Office",
+    "sourceURL": "https://weather.metoffice.gov.uk/learn-about/weather/types-of-weather/wind/foehn-effect"
+  },
+  {
+    "id": "fn-008",
+    "difficultyLevel": "final",
+    "topic": "Potansiyel sıcaklık ve adyabatik süreçler",
+    "question": "Nemli güneyli akış, kuzeye gidildikçe yükselen bir izentropik yüzeyi izliyor (doymaya dek adyabatik). Kuzeye ilerleyen havada en olası gelişme nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yükselip soğur; doyarsa yaygın bulut ve yağış oluşabilir"
+      },
+      {
+        "id": "b",
+        "text": "Çöküp ısınır; gökyüzü giderek açılır"
+      },
+      {
+        "id": "c",
+        "text": "Aynı basınçta kalır; sıcaklığı hiç değişmez"
+      },
+      {
+        "id": "d",
+        "text": "Potansiyel sıcaklığı hızla artar; stratosfere fırlar"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Adyabatik hareket eden hava eş potansiyel sıcaklık yüzeyinde kalır; yüzey yükseliyorsa hava da yükselir, genişleyip soğur.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://forecast.weather.gov/glossary.php?word=isentropic+lift"
+  },
+  {
+    "id": "fn-009",
+    "difficultyLevel": "final",
+    "topic": "Vortisite",
+    "question": "Kuzey Yarımküre'de batıdan doğuya akan düz bir jetin kuzey kanadında rüzgâr, güneye, jet eksenine doğru hızlanıyor. Bu kanatta bağıl vortisite nasıldır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sıfır, akışta eğrilik olmadığı için"
+      },
+      {
+        "id": "b",
+        "text": "Pozitif (siklonik), kaymadan dolayı"
+      },
+      {
+        "id": "c",
+        "text": "Negatif (antisiklonik), kaymadan dolayı"
+      },
+      {
+        "id": "d",
+        "text": "Negatif, rüzgâr batıdan estiği için"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Güney yanı daha hızlı akan bir hava sütunu saat yönünün tersine döner; eğrilik olmasa da kayma pozitif vortisite üretir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/source/zhu/ZHU_Training_Page/Miscellaneous/chart_comparison/chart_comparison.htm"
+  },
+  {
+    "id": "fn-010",
+    "difficultyLevel": "final",
+    "topic": "Vortisite",
+    "question": "Kuzey Yarımküre'de ıraksamasız akışta mutlak vortisite korunuyor. Birim 10⁻⁵ s⁻¹: bağıl vortisitesi +2 olan parsel, f = 10 enleminden f = 13 enlemine gidiyor. Yeni bağıl vortisitesi kaçtır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "+5"
+      },
+      {
+        "id": "b",
+        "text": "+2"
+      },
+      {
+        "id": "c",
+        "text": "−1"
+      },
+      {
+        "id": "d",
+        "text": "−3"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Bağıl vortisite + f sabittir: başta 2 + 10 = 12, sonda 12 − 13 = −1. Kutba giden parsel antisiklonik dönüş kazanır; Rossby dalgasının temeli budur.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/source/zhu/ZHU_Training_Page/Miscellaneous/chart_comparison/chart_comparison.htm"
+  },
+  {
+    "id": "fn-011",
+    "difficultyLevel": "final",
+    "topic": "Termodinamik",
+    "question": "Yerde sıcaklık +4 °C, ıslak termometre sıcaklığı −1 °C. Kuru alt katmana sürekli yağış düşmeye başlıyor; adveksiyon ve güneş etkisi yok. Sıcaklık için en olası gelişme nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Buharlaşma ısı verdiği için +9 °C'ye yükselir"
+      },
+      {
+        "id": "b",
+        "text": "Buharlaşmayla −6 °C'nin altına iner"
+      },
+      {
+        "id": "c",
+        "text": "Yağış havayı etkilemez; +4 °C'de kalır"
+      },
+      {
+        "id": "d",
+        "text": "Buharlaşmayla soğuyup −1 °C'ye doğru iner"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Buharlaşan damlalar havadan gizli ısı çeker; bu yolla ulaşılabilecek en düşük sıcaklık ıslak termometre sıcaklığıdır. Yağış türü de değişebilir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://forecast.weather.gov/glossary.php?word=wet-bulb+temperature"
+  },
+  {
+    "id": "fn-012",
+    "difficultyLevel": "final",
+    "topic": "Termodinamik",
+    "question": "1000-500 hPa tabakasında iki hava sütununun sıcaklık profili aynı, ancak A sütunu B'den çok daha nemli. Tabaka kalınlıkları için hangisi doğrudur?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A'nın kalınlığı daha büyüktür"
+      },
+      {
+        "id": "b",
+        "text": "B'nin kalınlığı daha büyüktür"
+      },
+      {
+        "id": "c",
+        "text": "Sıcaklıklar aynı olduğundan kalınlıklar tam eşittir"
+      },
+      {
+        "id": "d",
+        "text": "Kalınlığı nem değil, yalnızca yer basıncı belirler"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Su buharı kuru havadan hafiftir; nem sanal sıcaklığı yükseltir ve hipsometrik bağıntıya göre aynı basınç aralığı daha kalın olur.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/source/zhu/ZHU_Training_Page/Miscellaneous/Heights_Thicknesses/thickness_temperature.htm"
+  },
+  {
+    "id": "fn-013",
+    "difficultyLevel": "final",
+    "topic": "Ensemble istatistiği",
+    "question": "Gözlem hatasının ihmal edildiği uzun bir doğrulamada rank (Talagrand) histogramı belirgin U biçiminde: gerçekleşen değer sıkça tüm üyelerin dışında kalıyor. En doğru yorum nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Ensemble yayılımı gereğinden büyüktür"
+      },
+      {
+        "id": "b",
+        "text": "Ensemble istatistiksel olarak kusursuzdur"
+      },
+      {
+        "id": "c",
+        "text": "Ensemble yayılımı yetersizdir (under-dispersive)"
+      },
+      {
+        "id": "d",
+        "text": "Üyeler gerçekleşen değeri fazlasıyla iyi kapsıyor"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "İdeal histogram düzdür. Uç sınıfların dolması, gerçeğin üye aralığının dışına beklenenden sık çıktığını, yani yayılımın dar olduğunu gösterir.",
+    "sourceName": "ECMWF",
+    "sourceURL": "https://confluence.ecmwf.int/display/FUG/Section+12.B+Statistical+Concepts+-+Probabilistic+Data"
+  },
+  {
+    "id": "fn-014",
+    "difficultyLevel": "final",
+    "topic": "Ensemble istatistiği",
+    "question": "Büyük bir örneklemde %90 olasılık verilen durumlarda olay %70, %10 olasılık verilenlerde ise %30 sıklıkla gerçekleşiyor. Tahmin sistemi için doğru tanı nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Aşırı güvenli: olasılıklar uçlara gereğinden yakın"
+      },
+      {
+        "id": "b",
+        "text": "Güveni eksik: olasılıklar ortaya gereğinden yakın"
+      },
+      {
+        "id": "c",
+        "text": "Tam güvenilir: iki sapma birbirini götürür"
+      },
+      {
+        "id": "d",
+        "text": "Her olasılık düzeyinde olayı az tahmin ediyor"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Güvenilirlik eğrisi 45° çizgisinden daha yatıktır: yüksek riskler abartılıyor, düşük riskler küçümseniyor. Bu, aşırı güvendir.",
+    "sourceName": "ECMWF",
+    "sourceURL": "https://confluence.ecmwf.int/display/FUG/Section+12.B+Statistical+Concepts+-+Probabilistic+Data"
+  },
+  {
+    "id": "fn-015",
+    "difficultyLevel": "final",
+    "topic": "Model yorumu",
+    "question": "Izgara aralığı 9 km, etkin çözünürlüğü ise yaklaşık 36 km olan küresel bir modelde tahminci 10 km çaplı tekil fırtına hücrelerinin yapısını inceliyor. Doğru yorum hangisidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Hücre 9 km'den büyük olduğu için yapısı tam çözülür"
+      },
+      {
+        "id": "b",
+        "text": "Bu ölçekteki yapılar modelde güvenilir biçimde çözülemez"
+      },
+      {
+        "id": "c",
+        "text": "Etkin çözünürlük yalnızca düşey katman aralığını anlatır"
+      },
+      {
+        "id": "d",
+        "text": "36 km'den küçük her yapı modelde dört kat büyütülür"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Bir yapıyı gerçekçi temsil etmek için birkaç ızgara aralığı gerekir; sayısal yumuşatma yüzünden etkin çözünürlük ızgaradan belirgin kabadır.",
+    "sourceName": "ECMWF",
+    "sourceURL": "https://confluence.ecmwf.int/spaces/OIFS/pages/85396174/3.1+OpenIFS+Dynamical+Core"
+  }
+]

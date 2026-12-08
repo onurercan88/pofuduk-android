@@ -50,6 +50,7 @@ import com.pofuduk.core.model.WeatherSnapshot
 import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.provider.WeatherError
 import com.pofuduk.core.provider.WeatherException
+import com.pofuduk.core.quiz.QuizController
 import com.pofuduk.core.speech.PlaybackStatus
 import com.pofuduk.core.speech.SpokenWordCue
 import com.pofuduk.core.speech.SubtitleTrack
@@ -107,6 +108,8 @@ data class HomeUiState(
     val isRefreshing: Boolean = false,
     val showLocationPicker: Boolean = false,
     val showSettings: Boolean = false,
+    /** The quiz covers the screen; the home voice stays quiet while it does. */
+    val showQuiz: Boolean = false,
     val searchResults: List<Place> = emptyList(),
     /** Question being typed or dictated (partial speech results appear here). */
     val inputText: String = "",
@@ -307,6 +310,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun openSettings() = _state.update { it.copy(showSettings = true) }
     fun closeSettings() = _state.update { it.copy(showSettings = false) }
 
+    fun openQuiz() {
+        stop()
+        _state.update { it.copy(showQuiz = true) }
+    }
+
+    fun closeQuiz() = _state.update { it.copy(showQuiz = false) }
+
     fun openLocationPicker() = _state.update { it.copy(showLocationPicker = true, searchResults = emptyList()) }
     fun closeLocationPicker() = _state.update { it.copy(showLocationPicker = false, searchResults = emptyList()) }
 
@@ -331,6 +341,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun onResume() {
         notifications.refreshPermission()
         val current = _state.value
+        if (current.showQuiz) return // nothing starts talking over a quiz
         // A better voice may have been downloaded in the TTS engine meanwhile: re-pick (cheap, no speech).
         if (current.preferences.voiceName == null && !current.isSpeaking) speech.setVoice(null)
         val zone = current.snapshot?.place?.timeZone
@@ -542,7 +553,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                 lastQuestion = question, speechCue = null, isSpeaking = false,
             )
         }
-        val spoken = s.soundOn && speech.speak(message.sentences, preferences.clampedSpeechRate)
+        val spoken = s.soundOn && !s.showQuiz && speech.speak(message.sentences, preferences.clampedSpeechRate)
         if (!spoken) showEverythingWithoutAudio()
     }
 
@@ -567,7 +578,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         question = null,
     )
 
-    /** "Verilerimi sil": location choice, cached forecasts, notification + morning settings, personalization, context. */
+    /**
+     * "Verilerimi sil": location choice, cached forecasts, notification + morning settings, personalization, context,
+     * the quiz history and its voice switches.
+     */
     fun deleteAllData() {
         cancelNarration()
         longRangeJob?.cancel()
@@ -576,6 +590,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         location.reset()
         graph.userPreferences.clear()
         graph.keyValue.remove(SOUND_KEY)
+        graph.quizHistory.clear()
+        graph.keyValue.remove(QuizController.READ_KEY)
+        graph.keyValue.remove(QuizController.FEEDBACK_KEY)
         conversation.reset()
         speech.setVoice(null)
         speech.setPitch(VoiceTone.POFUDUK.pitchMultiplier)

@@ -1,0 +1,982 @@
+[
+  {
+    "id": "md-001",
+    "difficultyLevel": "medium",
+    "topic": "Nem ve çiy noktası",
+    "question": "Havadaki su buharı miktarı değişmeden, sabahtan öğleden sonraya sıcaklık yükselirse bağıl nem ve çiy noktası nasıl değişir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Bağıl nem yükselir, çiy noktası düşer"
+      },
+      {
+        "id": "b",
+        "text": "Bağıl nem düşer, çiy noktası yaklaşık aynı kalır"
+      },
+      {
+        "id": "c",
+        "text": "Bağıl nem aynı kalır, çiy noktası yükselir"
+      },
+      {
+        "id": "d",
+        "text": "Bağıl nem de çiy noktası da belirgin biçimde yükselir"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Çiy noktası havadaki gerçek nem miktarını yansıtır; bu değişmediği için aynı kalır. Isınan hava ise doymaktan uzaklaştığından bağıl nem düşer.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/lmk/humidity"
+  },
+  {
+    "id": "md-002",
+    "difficultyLevel": "medium",
+    "topic": "Nem ve çiy noktası",
+    "question": "A kentinde sıcaklık 2 °C ve bağıl nem %100; B kentinde sıcaklık 30 °C ve çiy noktası 18 °C. Hangisinin havasında daha çok su buharı vardır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A kentinde, çünkü bağıl nemi daha yüksektir"
+      },
+      {
+        "id": "b",
+        "text": "A kentinde, çünkü soğuk hava daha yoğundur"
+      },
+      {
+        "id": "c",
+        "text": "İkisinde de eşittir, fark yalnızca sıcaklıktadır"
+      },
+      {
+        "id": "d",
+        "text": "B kentinde, çünkü çiy noktası daha yüksektir"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Su buharı miktarını çiy noktası gösterir: A'da 2 °C, B'de 18 °C'dir. Bağıl nem yalnızca havanın doymaya ne kadar yakın olduğunu anlatır.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/arx/why_dewpoint_vs_humidity"
+  },
+  {
+    "id": "md-003",
+    "difficultyLevel": "medium",
+    "topic": "Nem ve çiy noktası",
+    "question": "Odadaki havanın sıcaklığı 25 °C, çiy noktası 14 °C. Dış yüzeyi aşağıdaki sıcaklıklardan hangisinde olan bir bardak buğulanır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "10 °C"
+      },
+      {
+        "id": "b",
+        "text": "17 °C"
+      },
+      {
+        "id": "c",
+        "text": "21 °C"
+      },
+      {
+        "id": "d",
+        "text": "25 °C"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Bardağa değen hava çiy noktasının altına soğursa fazla su buharı yoğuşur. Seçeneklerde 14 °C'nin altında olan yalnızca 10 °C'dir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/arx/why_dewpoint_vs_humidity"
+  },
+  {
+    "id": "md-004",
+    "difficultyLevel": "medium",
+    "topic": "Nem ve çiy noktası",
+    "question": "Havanın bağıl nemi %100 olsa bile yağış görülmeyebilir. Yağış oluşması için doymanın yanı sıra özellikle ne gerekir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Hava basıncının hızla artması"
+      },
+      {
+        "id": "b",
+        "text": "Havanın alçalarak ısınması"
+      },
+      {
+        "id": "c",
+        "text": "Havanın yeterli bir hızla yükselmesi"
+      },
+      {
+        "id": "d",
+        "text": "Rüzgârın tamamen dinmesi"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Doyma sis ya da bulut oluşturabilir; yağış için ise yükselen havanın yoğuşmayı sürdürmesi ve damlacık veya kristalleri büyütmesi gerekir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/lmk/humidity"
+  },
+  {
+    "id": "md-005",
+    "difficultyLevel": "medium",
+    "topic": "Coriolis ve atmosfer dolaşımı",
+    "question": "Tropikal siklonlar sıcak denizlerde doğduğu hâlde ekvatorun hemen yakınında neredeyse hiç oluşmaz. Bunun temel nedeni nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Ekvatorda deniz suyunun fazla soğuk olması"
+      },
+      {
+        "id": "b",
+        "text": "Coriolis etkisinin dönüş başlatamayacak kadar zayıf olması"
+      },
+      {
+        "id": "c",
+        "text": "Ekvatorda havanın hiç yükselememesi"
+      },
+      {
+        "id": "d",
+        "text": "Ekvator havasında su buharı bulunmaması"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Coriolis etkisi ekvatorda sıfırdır; bu yüzden alçak basınca akan hava, bir siklonun dönüşünü örgütleyecek sapmayı kazanamaz.",
+    "sourceName": "UCAR",
+    "sourceURL": "https://scied.ucar.edu/learning-zone/storms/how-hurricanes-form"
+  },
+  {
+    "id": "md-006",
+    "difficultyLevel": "medium",
+    "topic": "Coriolis ve atmosfer dolaşımı",
+    "question": "Coriolis etkisi aşağıdakilerden hangisinin hareketini belirgin biçimde saptırır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Binlerce kilometreye yayılan bir rüzgâr sistemini"
+      },
+      {
+        "id": "b",
+        "text": "Lavabodan boşalan suyu"
+      },
+      {
+        "id": "c",
+        "text": "Dar bir hortumun dönüşünü"
+      },
+      {
+        "id": "d",
+        "text": "Bardakta kaşıkla karıştırılan çayı"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Coriolis etkisi geniş alanlı ve uzun süren hareketlerde belirginleşir; lavabo suyu ya da hortum gibi küçük ölçekli dönüşlerde belirleyici değildir.",
+    "sourceName": "UCAR",
+    "sourceURL": "https://scied.ucar.edu/learning-zone/storms/monsoons"
+  },
+  {
+    "id": "md-007",
+    "difficultyLevel": "medium",
+    "topic": "Coriolis ve atmosfer dolaşımı",
+    "question": "Sahra gibi büyük çöllerin 30° enlemleri dolayında yer almasında küresel dolaşımın hangi özelliği etkilidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Alize rüzgârlarının bu kuşakta birleşip yükselmesi"
+      },
+      {
+        "id": "b",
+        "text": "Kutup hücresindeki soğuk havanın burada yükselmesi"
+      },
+      {
+        "id": "c",
+        "text": "Coriolis etkisinin bu enlemlerde sıfıra inmesi"
+      },
+      {
+        "id": "d",
+        "text": "Hadley hücresindeki havanın bu kuşakta alçalması"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Ekvatorda yükselen hava kutuplara doğru akıp subtropiklerde alçalır. Alçalan hava yüksek basınç oluşturur ve yağışı baskılar.",
+    "sourceName": "Met Office",
+    "sourceURL": "https://weather.metoffice.gov.uk/learn-about/weather/atmosphere/global-circulation-patterns"
+  },
+  {
+    "id": "md-008",
+    "difficultyLevel": "medium",
+    "topic": "Coriolis ve atmosfer dolaşımı",
+    "question": "İki yarım kürenin alize rüzgârlarının birleştiği, sık gök gürültülü sağanakların görüldüğü kuşak hangisidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Kutup cephesi kuşağı"
+      },
+      {
+        "id": "b",
+        "text": "Kutup altı alçak basınç kuşağı"
+      },
+      {
+        "id": "c",
+        "text": "Tropikler Arası Yakınsama Kuşağı (ITCZ)"
+      },
+      {
+        "id": "d",
+        "text": "Subtropikal yüksek basınç kuşağı"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Ekvator yakınında alizeler yakınsayınca hava yükselmek zorunda kalır; yükselirken soğuyup yoğuşarak güçlü sağanaklar oluşturur.",
+    "sourceName": "Met Office",
+    "sourceURL": "https://weather.metoffice.gov.uk/learn-about/weather/how-weather-works/high-and-low-pressure"
+  },
+  {
+    "id": "md-009",
+    "difficultyLevel": "medium",
+    "topic": "Coriolis ve atmosfer dolaşımı",
+    "question": "Üç hücreli dolaşım modeline göre Kuzey Yarım Küre'nin orta enlemlerinde (Ferrel hücresi) yer rüzgârları genellikle nereden eser?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Doğu ve kuzeydoğudan"
+      },
+      {
+        "id": "b",
+        "text": "Batı ve güneybatıdan"
+      },
+      {
+        "id": "c",
+        "text": "Doğu ve güneydoğudan"
+      },
+      {
+        "id": "d",
+        "text": "Tam kuzeyden"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Ferrel hücresinde yer yakınında kutba yönelen hava Coriolis etkisiyle sağa sapar; böylece batılı ve güneybatılı rüzgârlar hâkim olur.",
+    "sourceName": "Met Office",
+    "sourceURL": "https://weather.metoffice.gov.uk/learn-about/weather/atmosphere/global-circulation-patterns"
+  },
+  {
+    "id": "md-010",
+    "difficultyLevel": "medium",
+    "topic": "Cepheler",
+    "question": "Bir soğuk cephe bulunduğunuz yerden geçerken hava basıncında tipik olarak ne gözlenir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yükselmekte olan basınç düşmeye başlar"
+      },
+      {
+        "id": "b",
+        "text": "Basınç geçiş boyunca hiç değişmez"
+      },
+      {
+        "id": "c",
+        "text": "Basınç düşüşü geçişten sonra daha da hızlanır"
+      },
+      {
+        "id": "d",
+        "text": "Düşmekte olan basınç yükselmeye başlar"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Cephe bir basınç oluğu boyunca ilerler; geçtikten sonra yerini daha yoğun soğuk hava aldığından düşen basınç yükselişe döner.",
+    "sourceName": "UCAR",
+    "sourceURL": "https://scied.ucar.edu/learning-zone/how-weather-works/weather-fronts"
+  },
+  {
+    "id": "md-011",
+    "difficultyLevel": "medium",
+    "topic": "Cepheler",
+    "question": "Yaklaşmakta olan bir sıcak cephenin genellikle ilk habercisi hangi bulutlardır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sirüs gibi yüksek ve ince bulutlar"
+      },
+      {
+        "id": "b",
+        "text": "Kümülonimbus gibi dev fırtına bulutları"
+      },
+      {
+        "id": "c",
+        "text": "Nimbostratüs gibi kalın yağış bulutları"
+      },
+      {
+        "id": "d",
+        "text": "Stratüs gibi yere çok yakın bulutlar"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Sıcak hava soğuk havanın üzerine eğik biçimde tırmanır; cephenin en ileri ucu yüksektedir ve cephe yaklaştıkça bulutlar alçalır.",
+    "sourceName": "UCAR",
+    "sourceURL": "https://scied.ucar.edu/learning-zone/how-weather-works/weather-fronts"
+  },
+  {
+    "id": "md-012",
+    "difficultyLevel": "medium",
+    "topic": "Cepheler",
+    "question": "Sıcak cepheler neden genellikle soğuk cephelerden daha yavaş ilerler?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Soğuk hava sıcak havadan daha hafif olduğu için"
+      },
+      {
+        "id": "b",
+        "text": "Sıcak cephe boyunca hiç rüzgâr esmediği için"
+      },
+      {
+        "id": "c",
+        "text": "Sıcak hava, yoğun soğuk havayı yer boyunca güçlükle sürer"
+      },
+      {
+        "id": "d",
+        "text": "Coriolis yalnızca soğuk cepheleri hızlandırdığı için"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Daha az yoğun olan sıcak hava, önündeki ağır soğuk havayı kolayca itemez; çoğunlukla onun üzerine tırmanır.",
+    "sourceName": "UCAR",
+    "sourceURL": "https://scied.ucar.edu/learning-zone/how-weather-works/weather-fronts"
+  },
+  {
+    "id": "md-013",
+    "difficultyLevel": "medium",
+    "topic": "Cepheler",
+    "question": "Soğuk cephe boyunca dikine gelişen bulutlar ve gök gürültülü sağanaklar neden sık görülür?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Hafif soğuk hava, sıcak havanın üzerine yavaşça tırmanır"
+      },
+      {
+        "id": "b",
+        "text": "Sıcak hava, soğuk havanın altına girip onu yere bastırır"
+      },
+      {
+        "id": "c",
+        "text": "Yoğun soğuk hava, sıcak havanın altına sokulup onu yükseltir"
+      },
+      {
+        "id": "d",
+        "text": "İki hava kütlesi hiç hareket etmeden yan yana bekler"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Ağır soğuk hava kama gibi ilerleyip sıcak havayı yukarı zorlar; yükselen nemli hava kümülüs ve kümülonimbus bulutları oluşturur.",
+    "sourceName": "UCAR",
+    "sourceURL": "https://scied.ucar.edu/learning-zone/how-weather-works/weather-fronts"
+  },
+  {
+    "id": "md-014",
+    "difficultyLevel": "medium",
+    "topic": "Cepheler",
+    "question": "İki hava kütlesinden hiçbiri ötekini itemiyor ve rüzgârlar aradaki cepheye paralel esiyor. Bu durum için hangisi doğrudur?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Soğuk cephedir; hızla ilerleyip gökyüzünü açar"
+      },
+      {
+        "id": "b",
+        "text": "Durağan cephedir; günlerce aynı bölgede kalabilir"
+      },
+      {
+        "id": "c",
+        "text": "Sıcak cephedir; soğuk havanın yerini giderek alır"
+      },
+      {
+        "id": "d",
+        "text": "Tropikal dalgadır; saatler içinde kasırgaya döner"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Hiçbir hava kütlesi üstünlük sağlayamayınca sınır yerinde kalır; rüzgâr yönü değişene kadar bulutlu ve yağışlı hava sürebilir.",
+    "sourceName": "UCAR",
+    "sourceURL": "https://scied.ucar.edu/learning-zone/how-weather-works/weather-fronts"
+  },
+  {
+    "id": "md-015",
+    "difficultyLevel": "medium",
+    "topic": "El Niño, La Niña ve muson",
+    "question": "La Niña sırasında Pasifik'te alize rüzgârları ve sıcak yüzey suyu nasıl davranır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Alizeler zayıflar, sıcak su Güney Amerika'ya yayılır"
+      },
+      {
+        "id": "b",
+        "text": "Alizeler güçlenir, sıcak su Güney Amerika'da birikir"
+      },
+      {
+        "id": "c",
+        "text": "Alizeler zayıflar, sıcak su daha çok Asya'ya yığılır"
+      },
+      {
+        "id": "d",
+        "text": "Alizeler güçlenir, sıcak su daha çok Asya'ya itilir"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "La Niña'da normal düzen güçlenir: kuvvetli alizeler sıcak suyu batıya sürer, doğuda ise soğuk dip suyu daha çok yükselir.",
+    "sourceName": "NOAA National Ocean Service",
+    "sourceURL": "https://oceanservice.noaa.gov/facts/ninonina.html"
+  },
+  {
+    "id": "md-016",
+    "difficultyLevel": "medium",
+    "topic": "El Niño, La Niña ve muson",
+    "question": "El Niño dönemlerinde Peru açıklarında balıkların azalmasının temel nedeni nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Besince zengin soğuk dip suyunun yükselişinin zayıflaması"
+      },
+      {
+        "id": "b",
+        "text": "Soğuk dip suyunun yükselişinin aşırı güçlenmesi"
+      },
+      {
+        "id": "c",
+        "text": "Alizelerin güçlenip deniz yüzeyini hızla soğutması"
+      },
+      {
+        "id": "d",
+        "text": "Kıyı sularının donup geniş alanda buzla kaplanması"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Alizeler zayıflayınca dip suyu yükselişi azalır; besin gelmeyince fitoplankton, ardından da onunla beslenen balıklar azalır.",
+    "sourceName": "NOAA National Ocean Service",
+    "sourceURL": "https://oceanservice.noaa.gov/facts/ninonina.html"
+  },
+  {
+    "id": "md-017",
+    "difficultyLevel": "medium",
+    "topic": "El Niño, La Niña ve muson",
+    "question": "ENSO (El Niño-Güney Salınımı) adındaki \"Güney Salınımı\" neyin değişimini anlatır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Güney Kutbu çevresindeki deniz buzunun"
+      },
+      {
+        "id": "b",
+        "text": "Ekvatoral Pasifik üzerindeki hava basıncının"
+      },
+      {
+        "id": "c",
+        "text": "Güney Amerika'daki yıllık nehir debilerinin"
+      },
+      {
+        "id": "d",
+        "text": "Güney Okyanusu'ndaki deniz suyu tuzluluğunun"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "El Niño deniz yüzeyi sıcaklığındaki değişimi, Güney Salınımı ise onunla bağlantılı atmosfer basıncı değişimini anlatır.",
+    "sourceName": "UCAR",
+    "sourceURL": "https://scied.ucar.edu/learning-zone/how-climate-works/el-nino-southern-oscillation"
+  },
+  {
+    "id": "md-018",
+    "difficultyLevel": "medium",
+    "topic": "El Niño, La Niña ve muson",
+    "question": "El Niño sırasında yağış kuşağı daha sıcak suları izlediğinde tipik olarak hangisi beklenir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Peru'da kuraklık, Endonezya ve Avustralya'da seller"
+      },
+      {
+        "id": "b",
+        "text": "Pasifik'in hem doğusunda hem batısında kuraklık"
+      },
+      {
+        "id": "c",
+        "text": "Peru'da seller, Endonezya ve Avustralya'da kuraklık"
+      },
+      {
+        "id": "d",
+        "text": "Pasifik'in hem doğusunda hem batısında seller"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Sıcak su Pasifik'in doğusuna kayınca yükselici hava ve yağış da doğuya taşınır; batıdaki Endonezya ve Avustralya kurak kalır.",
+    "sourceName": "NOAA National Ocean Service",
+    "sourceURL": "https://oceanservice.noaa.gov/education/dyw-el-nino.html"
+  },
+  {
+    "id": "md-019",
+    "difficultyLevel": "medium",
+    "topic": "El Niño, La Niña ve muson",
+    "question": "Hindistan'daki yaz musonu yağışlarını en iyi hangisi açıklar?",
+    "options": [
+      {
+        "id": "a",
+        "text": "ITCZ kuzeye kayar; rüzgârlar okyanustan karaya nem taşır"
+      },
+      {
+        "id": "b",
+        "text": "ITCZ güneye kayar; dağlardan inen kuru hava yağış bırakır"
+      },
+      {
+        "id": "c",
+        "text": "Rüzgârlar karadan okyanusa esip kıyıya yağış bırakır"
+      },
+      {
+        "id": "d",
+        "text": "Kutup havası Hint Okyanusu'na inip Hindistan'ı soğutur"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Kuzey Yarım Küre yazında ITCZ ekvatorun kuzeyine geçer; tropikal okyanustan karaya yönelen nemli rüzgârlar bol yağış getirir.",
+    "sourceName": "UCAR",
+    "sourceURL": "https://scied.ucar.edu/learning-zone/storms/monsoons"
+  },
+  {
+    "id": "md-020",
+    "difficultyLevel": "medium",
+    "topic": "Basınç sistemleri",
+    "question": "Yer haritasında A bölgesinde izobarlar çok sık, B bölgesinde seyrek çizilmiş. Rüzgâr için ne beklenir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A'da B'ye göre daha kuvvetli olması"
+      },
+      {
+        "id": "b",
+        "text": "B'de A'ya göre daha kuvvetli olması"
+      },
+      {
+        "id": "c",
+        "text": "İki bölgede de aynı hızda olması"
+      },
+      {
+        "id": "d",
+        "text": "A'da hiç rüzgâr olmaması"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "İzobarların sık olması kısa mesafede büyük basınç farkı demektir; bu fark havayı daha hızlı hareket ettirir.",
+    "sourceName": "Met Office",
+    "sourceURL": "https://weather.metoffice.gov.uk/learn-about/weather/how-weather-works/synoptic-weather-chart"
+  },
+  {
+    "id": "md-021",
+    "difficultyLevel": "medium",
+    "topic": "Basınç sistemleri",
+    "question": "Güney Yarım Küre'de bir alçak basınç merkezi çevresinde yer rüzgârları nasıl hareket eder?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Saat yönünün tersine dönerek"
+      },
+      {
+        "id": "b",
+        "text": "Hiç dönmeden, doğrudan merkeze akarak"
+      },
+      {
+        "id": "c",
+        "text": "Saat yönünde dönerek"
+      },
+      {
+        "id": "d",
+        "text": "Hiç dönmeden, merkezden dışarıya akarak"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Hava alçak basınca doğru akarken Coriolis etkisiyle Güney Yarım Küre'de sola sapar; bu da saat yönünde bir dönüş oluşturur.",
+    "sourceName": "UCAR",
+    "sourceURL": "https://scied.ucar.edu/learning-zone/how-weather-works/highs-and-lows-air-pressure"
+  },
+  {
+    "id": "md-022",
+    "difficultyLevel": "medium",
+    "topic": "Basınç sistemleri",
+    "question": "Yer yakınında rüzgârın izobarlara paralel esmeyip alçak basınca doğru açı yapmasının başlıca nedeni nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yer yüzeyinin yarattığı sürtünme"
+      },
+      {
+        "id": "b",
+        "text": "Coriolis etkisinin yerde ters yöne dönmesi"
+      },
+      {
+        "id": "c",
+        "text": "Güneş ışınlarının havayı yatay olarak itmesi"
+      },
+      {
+        "id": "d",
+        "text": "Yere yakın havada basınç farkı kalmaması"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Sürtünme rüzgârı yavaşlatır, hıza bağlı Coriolis sapması da zayıflar; basınç farkı böylece havayı alçak basınca doğru çevirir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/source/zhu/ZHU_Training_Page/Miscellaneous/chart_comparison/chart_comparison.htm"
+  },
+  {
+    "id": "md-023",
+    "difficultyLevel": "medium",
+    "topic": "Basınç sistemleri",
+    "question": "Yer haritası hazırlanırken yüksekteki istasyonların basıncı neden deniz seviyesine indirgenir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Basınç ölçerler dağlarda doğru çalışamadığı için"
+      },
+      {
+        "id": "b",
+        "text": "Rakım farkını giderip istasyonları karşılaştırabilmek için"
+      },
+      {
+        "id": "c",
+        "text": "Bütün istasyonların sıcaklığını eşitlemek için"
+      },
+      {
+        "id": "d",
+        "text": "Rüzgâr yönünü gerçek kuzeye göre düzeltmek için"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Basınç yükseklikle hızla azalır; indirgeme yapılmazsa harita hava sistemlerinden çok arazinin yüksekliğini gösterirdi.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/source/zhu/ZHU_Training_Page/Miscellaneous/chart_comparison/chart_comparison.htm"
+  },
+  {
+    "id": "md-024",
+    "difficultyLevel": "medium",
+    "topic": "Üst seviye haritaları",
+    "question": "Hava kütleleri karşılaştırılırken yer sıcaklığı yerine sıkça 850 hPa sıcaklığına bakılmasının nedeni nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Bu seviyede sıcaklık yıl boyunca 0 °C'de sabit kalır"
+      },
+      {
+        "id": "b",
+        "text": "Bu seviye stratosferde olduğu için hiç bulut bulunmaz"
+      },
+      {
+        "id": "c",
+        "text": "Bu seviyede rüzgâr esmediği için hava hiç taşınmaz"
+      },
+      {
+        "id": "d",
+        "text": "Bu seviyede gece-gündüz sıcaklık farkı genelde çok küçüktür"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "850 hPa çoğunlukla sınır tabakanın hemen üstündedir; yerin gündüz ısınıp gece soğuması buraya pek yansımaz.",
+    "sourceName": "ECMWF",
+    "sourceURL": "https://www.ecmwf.int/en/forecasts/datasets/500-hpa-geopotential-height-and-850-hpa-temperature"
+  },
+  {
+    "id": "md-025",
+    "difficultyLevel": "medium",
+    "topic": "Üst seviye haritaları",
+    "question": "850 hPa haritasında rüzgâr, bulunduğunuz noktaya oradakinden daha soğuk izotermleri taşıyor. Bu sürece ne ad verilir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sıcak hava adveksiyonu"
+      },
+      {
+        "id": "b",
+        "text": "Soğuk hava adveksiyonu"
+      },
+      {
+        "id": "c",
+        "text": "Radyasyonel soğuma"
+      },
+      {
+        "id": "d",
+        "text": "Buharlaşma soğuması"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Adveksiyon, bir özelliğin rüzgârla yatay olarak taşınmasıdır; daha soğuk hava taşındığı için buna soğuk hava adveksiyonu denir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/source/zhu/ZHU_Training_Page/Miscellaneous/chart_comparison/chart_comparison.htm"
+  },
+  {
+    "id": "md-026",
+    "difficultyLevel": "medium",
+    "topic": "Üst seviye haritaları",
+    "question": "500 hPa haritasındaki kontur (izohips) çizgileri neyi gösterir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Deniz seviyesine indirgenmiş hava basıncını"
+      },
+      {
+        "id": "b",
+        "text": "500 metre yükseklikteki hava sıcaklığını"
+      },
+      {
+        "id": "c",
+        "text": "500 hPa basıncının bulunduğu yüksekliği"
+      },
+      {
+        "id": "d",
+        "text": "Son 12 saatte düşen yağış miktarını"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Bu haritada basınç sabittir; çizgiler o basınca hangi yükseklikte ulaşıldığını gösterir. Çizgilerin sıklaştığı yerde rüzgâr kuvvetlidir.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojisozlugu.aspx?m=K&k=aa165"
+  },
+  {
+    "id": "md-027",
+    "difficultyLevel": "medium",
+    "topic": "Üst seviye haritaları",
+    "question": "Üst seviye haritasında bir oluğun (trofun) altında kalan bölgede hava sıcaklığı için genellikle ne beklenir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Mevsim normallerinden daha serin olması"
+      },
+      {
+        "id": "b",
+        "text": "Mevsim normallerinden daha sıcak olması"
+      },
+      {
+        "id": "c",
+        "text": "Gece ve gündüz hiç değişmemesi"
+      },
+      {
+        "id": "d",
+        "text": "Her mevsimde 0 °C'nin altında olması"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Oluk, çoğunlukla daha soğuk havanın sokulduğu bir alçak yükseklik uzantısıdır; sırtın altında ise genellikle daha sıcak hava bulunur.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/source/zhu/ZHU_Training_Page/Miscellaneous/chart_comparison/chart_comparison.htm"
+  },
+  {
+    "id": "md-028",
+    "difficultyLevel": "medium",
+    "topic": "Atmosfer katmanları",
+    "question": "Troposferde yükseldikçe hava soğurken stratosferde sıcaklığın artmasının nedeni nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yerden yükselen konvektif akımların ısı taşıması"
+      },
+      {
+        "id": "b",
+        "text": "Yükseldikçe havanın giderek daha çok sıkışması"
+      },
+      {
+        "id": "c",
+        "text": "Meteorların sürtünmeyle havayı sürekli ısıtması"
+      },
+      {
+        "id": "d",
+        "text": "Ozonun morötesi ışınları soğurup ısıya dönüştürmesi"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Stratosferdeki ozon, Güneş'in yüksek enerjili morötesi ışınlarını tutar; soğurulan enerji bu katmanı ısıtır.",
+    "sourceName": "UCAR",
+    "sourceURL": "https://scied.ucar.edu/learning-zone/atmosphere/layers-earths-atmosphere"
+  },
+  {
+    "id": "md-029",
+    "difficultyLevel": "medium",
+    "topic": "Atmosfer katmanları",
+    "question": "Dünya atmosferindeki en düşük sıcaklıklar nerede görülür?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Troposferin üst sınırı yakınında"
+      },
+      {
+        "id": "b",
+        "text": "Mezosferin üst sınırı yakınında"
+      },
+      {
+        "id": "c",
+        "text": "Stratosferin üst sınırı yakınında"
+      },
+      {
+        "id": "d",
+        "text": "Termosferin üst kesimlerinde"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Mezosferde sıcaklık yükseklikle yeniden azalır; en düşük değerlere termosfer başlamadan hemen önce, mezopoz yakınında ulaşılır.",
+    "sourceName": "UCAR",
+    "sourceURL": "https://scied.ucar.edu/learning-zone/atmosphere/layers-earths-atmosphere"
+  },
+  {
+    "id": "md-030",
+    "difficultyLevel": "medium",
+    "topic": "Atmosfer katmanları",
+    "question": "Kutup ışıkları (aurora) atmosferin hangi katmanında oluşur?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Troposfer"
+      },
+      {
+        "id": "b",
+        "text": "Stratosfer"
+      },
+      {
+        "id": "c",
+        "text": "Termosfer"
+      },
+      {
+        "id": "d",
+        "text": "Mezosfer"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Güneş'ten gelen yüklü parçacıklar termosferdeki gazlarla etkileşince ışıma olur; bu bölge iyonosferle örtüşür.",
+    "sourceName": "UCAR",
+    "sourceURL": "https://scied.ucar.edu/learning-zone/atmosphere/layers-earths-atmosphere"
+  },
+  {
+    "id": "md-031",
+    "difficultyLevel": "medium",
+    "topic": "Jet akımları",
+    "question": "Kuzey Yarım Küre'de jet akımı kışın neden genellikle daha güçlüdür?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Ekvator ile kutup sıcaklıkları neredeyse eşitlendiği için"
+      },
+      {
+        "id": "b",
+        "text": "Dünya kışın kendi ekseninde daha hızlı döndüğü için"
+      },
+      {
+        "id": "c",
+        "text": "Ekvator ile kutup arasındaki sıcaklık farkı büyüdüğü için"
+      },
+      {
+        "id": "d",
+        "text": "Güneş ışınları kutup bölgesine daha dik geldiği için"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Jet akımını yatay sıcaklık farkından doğan basınç farkı besler; kışın bu fark büyüyünce üst seviye rüzgârları hızlanır.",
+    "sourceName": "Met Office",
+    "sourceURL": "https://www.metoffice.gov.uk/blog/2025/what-is-the-jet-stream-and-how-does-it-affect-our-weather"
+  },
+  {
+    "id": "md-032",
+    "difficultyLevel": "medium",
+    "topic": "Jet akımları",
+    "question": "Orta enlemlerde doğuya yapılan uzun uçuşlar çoğu zaman batıya dönüşten daha kısa sürer. Bunun başlıca nedeni nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Dünya döndükçe varış noktasının uçağa doğru yaklaşması"
+      },
+      {
+        "id": "b",
+        "text": "Doğuya giden uçağa yer çekiminin daha az etki etmesi"
+      },
+      {
+        "id": "c",
+        "text": "Doğuya giderken hava direncinin tümüyle ortadan kalkması"
+      },
+      {
+        "id": "d",
+        "text": "Batıdan doğuya esen jet akımının uçağı arkadan desteklemesi"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Jet akımı yolcu uçaklarının uçtuğu yüksekliklerde batıdan doğuya hızla eser; arkadan alınan rüzgâr yere göre hızı artırır.",
+    "sourceName": "Met Office",
+    "sourceURL": "https://www.metoffice.gov.uk/blog/2025/what-is-the-jet-stream-and-how-does-it-affect-our-weather"
+  },
+  {
+    "id": "md-033",
+    "difficultyLevel": "medium",
+    "topic": "Yağış oluşumu",
+    "question": "Aşırı soğumuş su damlacıkları ile buz kristallerinin birlikte bulunduğu bir bulutta Bergeron sürecine göre ne olur?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Buz kristalleri, damlacıkların aleyhine büyür"
+      },
+      {
+        "id": "b",
+        "text": "Damlacıklar, buz kristallerinin aleyhine büyür"
+      },
+      {
+        "id": "c",
+        "text": "İkisi de aynı hızla büyüyüp yan yana kalır"
+      },
+      {
+        "id": "d",
+        "text": "Kristaller hemen eriyip damlacıklara katılır"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Buz üzerindeki doyma buhar basıncı sıvı su üzerindekinden düşüktür; damlacıklardan buharlaşan su kristallerde birikir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://forecast.weather.gov/glossary.php?word=Bergeron+process"
+  },
+  {
+    "id": "md-034",
+    "difficultyLevel": "medium",
+    "topic": "Yağış oluşumu",
+    "question": "Yükseklerde buz kristali olarak başlayan yağışın yere donan yağmur biçiminde ulaşması için sıcaklık yapısı nasıl olmalıdır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Buluttan yere kadar her yerde 0 °C üstü hava"
+      },
+      {
+        "id": "b",
+        "text": "Üstte eritici sıcak tabaka, yer yakınında 0 °C altı hava"
+      },
+      {
+        "id": "c",
+        "text": "Buluttan yere kadar her yerde 0 °C altı hava"
+      },
+      {
+        "id": "d",
+        "text": "Üstte 0 °C altı hava, yalnız yer yakınında sıcak tabaka"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Kristaller sıcak tabakada tümüyle erir; yere yakın soğuk havada aşırı soğuyan damlalar donma altındaki yüzeylere değince buz tutar.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/lmk/winter-precip"
+  },
+  {
+    "id": "md-035",
+    "difficultyLevel": "medium",
+    "topic": "Türkiye'nin iklimi",
+    "question": "Güney ve batı kıyılarımızda görülen Akdeniz ikliminde kış mevsiminin yağışlı geçmesinde başlıca ne etkilidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Bölgeye yerleşip kalan subtropikal yüksek basınç"
+      },
+      {
+        "id": "b",
+        "text": "Hint Okyanusu'ndan gelen yaz musonu"
+      },
+      {
+        "id": "c",
+        "text": "Batılı rüzgârlar ve bölgeden geçen siklonlar"
+      },
+      {
+        "id": "d",
+        "text": "Yalnızca öğleden sonra esen deniz meltemleri"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Kışın batılı akışla gelen gezici alçak basınç sistemleri yağış bırakır; yazın ise uzun süreli kuraklık görülür.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojisozlugu.aspx?m=A&k=aa27"
+  }
+]

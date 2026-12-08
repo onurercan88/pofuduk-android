@@ -55,7 +55,13 @@ fun rememberReduceMotion(): Boolean {
  * can be replaced (e.g. by a Rive state machine) without touching features.
  */
 @Composable
-fun CharacterView(appearance: CharacterAppearance, modifier: Modifier = Modifier, size: Dp = 220.dp) {
+fun CharacterView(
+    appearance: CharacterAppearance,
+    modifier: Modifier = Modifier,
+    size: Dp = 220.dp,
+    /** false = only the figure, in a tight box (the quiz). */
+    showsEffects: Boolean = true,
+) {
     val reduceMotion = rememberReduceMotion()
     var wallClock by remember { mutableDoubleStateOf(System.currentTimeMillis() / 1000.0) }
     LaunchedEffect(reduceMotion) {
@@ -68,12 +74,11 @@ fun CharacterView(appearance: CharacterAppearance, modifier: Modifier = Modifier
 
     Box(
         modifier
-            .size(size * 1.7f, size * 1.35f)
-            .clipToBounds()
+            .then(if (showsEffects) Modifier.size(size * 1.7f, size * 1.35f).clipToBounds() else Modifier.size(size, size * 1.1f))
             .semantics { contentDescription = description; role = Role.Image },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize()) { drawWeatherEffects(appearance.theme, time) }
+        if (showsEffects) Canvas(Modifier.fillMaxSize()) { drawWeatherEffects(appearance.theme, time) }
         Canvas(Modifier.requiredSize(size)) {
             val k = min(this.size.width, this.size.height) / 200f
             scale(k, k, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawPofuduk(appearance, time, cloud) }

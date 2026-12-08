@@ -1,0 +1,1122 @@
+[
+  {
+    "id": "ea-001",
+    "difficultyLevel": "easy",
+    "topic": "Ölçüm araçları",
+    "question": "Atmosfer basıncını ölçmek için kullanılan alet hangisidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Higrometre"
+      },
+      {
+        "id": "b",
+        "text": "Barometre"
+      },
+      {
+        "id": "c",
+        "text": "Anemometre"
+      },
+      {
+        "id": "d",
+        "text": "Helyograf"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Barometre, üzerimizdeki hava sütununun yaptığı basıncı ölçer. Higrometre nemi, anemometre rüzgârı, helyograf güneşlenme süresini ölçer.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojikaletler.aspx?s=1"
+  },
+  {
+    "id": "ea-002",
+    "difficultyLevel": "easy",
+    "topic": "Ölçüm araçları",
+    "question": "Saçlı higrometredeki insan saçı, havanın nemi arttıkça nasıl davranır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Kısalır"
+      },
+      {
+        "id": "b",
+        "text": "Boyu hiç değişmez"
+      },
+      {
+        "id": "c",
+        "text": "Kendi kendine kopar"
+      },
+      {
+        "id": "d",
+        "text": "Uzar"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Saç teli nem arttıkça uzar, hava kurudukça kısalır. Saçlı higrometre bu boy değişimini kullanarak bağıl nemi gösterir.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojikaletler.aspx?s=3"
+  },
+  {
+    "id": "ea-003",
+    "difficultyLevel": "easy",
+    "topic": "Ölçüm araçları",
+    "question": "Meteoroloji istasyonlarında rüzgârın hızını ölçen, çoğu zaman dönen kepçeleri olan alet hangisidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Anemometre"
+      },
+      {
+        "id": "b",
+        "text": "Barometre"
+      },
+      {
+        "id": "c",
+        "text": "Higrometre"
+      },
+      {
+        "id": "d",
+        "text": "Psikrometre"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Anemometrenin kepçeleri rüzgâr hızlandıkça daha hızlı döner; böylece rüzgâr hızı ölçülür.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojikaletler.aspx?s=4"
+  },
+  {
+    "id": "ea-004",
+    "difficultyLevel": "easy",
+    "topic": "Ölçüm araçları",
+    "question": "Cam küresiyle güneş ışınlarını bir kâğıda odaklayıp iz yakan helyograf neyi ölçer?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Havanın nemini"
+      },
+      {
+        "id": "b",
+        "text": "Yağış miktarını"
+      },
+      {
+        "id": "c",
+        "text": "Güneşlenme süresini"
+      },
+      {
+        "id": "d",
+        "text": "Atmosfer basıncını"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Güneş açık olduğu sürece cam küre kâğıtta yanık izi bırakır; izin uzunluğu günün kaç saat güneşli geçtiğini gösterir.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojikaletler.aspx?s=8"
+  },
+  {
+    "id": "ea-005",
+    "difficultyLevel": "easy",
+    "topic": "Ölçüm araçları",
+    "question": "Meteoroloji balonuna takılarak yükselen, üst atmosferde sıcaklık, nem ve basınç ölçen cihaz hangisidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Helyograf"
+      },
+      {
+        "id": "b",
+        "text": "Radyosonda"
+      },
+      {
+        "id": "c",
+        "text": "Barograf"
+      },
+      {
+        "id": "d",
+        "text": "Plüviyograf"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Radyosonda, balonla yükselirken ölçtüğü değerleri radyo vericisiyle yere gönderir ve atmosferin dikey profilini çıkarır.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojikaletler.aspx?s=10"
+  },
+  {
+    "id": "ea-006",
+    "difficultyLevel": "easy",
+    "topic": "Ölçüm araçları",
+    "question": "Meteoroloji radarı yağış alanlarını nasıl tespit eder?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yağan damlaların çıkardığı sesi hassas mikrofonlarla dinleyerek"
+      },
+      {
+        "id": "b",
+        "text": "Yerdeki bir kapta biriken suyun ağırlığını sürekli tartarak"
+      },
+      {
+        "id": "c",
+        "text": "Güneş ışığının özel bir kâğıtta bıraktığı yanık izini okuyarak"
+      },
+      {
+        "id": "d",
+        "text": "Gönderdiği dalgaların damlalardan saçılıp geri gelen kısmını ölçerek"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Radarın yolladığı elektromanyetik sinyal damlalara ve buz parçacıklarına çarpınca saçılır; geri dönen yankı yağışın yerini ve şiddetini verir.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojiradarlari.aspx"
+  },
+  {
+    "id": "ea-007",
+    "difficultyLevel": "easy",
+    "topic": "Bulutlar",
+    "question": "Gökyüzünde ince beyaz lifler gibi görünen sirrus bulutları temel olarak neden oluşur?",
+    "options": [
+      {
+        "id": "a",
+        "text": "İri yağmur damlalarından"
+      },
+      {
+        "id": "b",
+        "text": "Yalnızca toz ve dumandan"
+      },
+      {
+        "id": "c",
+        "text": "Çok küçük buz kristallerinden"
+      },
+      {
+        "id": "d",
+        "text": "Dolu tanelerinden"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Sirrus yüksek bir buluttur; bulunduğu seviyede hava çok soğuk olduğu için küçük buz kristallerinden oluşur.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=bulutlar"
+  },
+  {
+    "id": "ea-008",
+    "difficultyLevel": "easy",
+    "topic": "Bulutlar",
+    "question": "Güneş ya da Ay'ın çevresinde hale denen ışık halkasını genellikle hangi bulut oluşturur?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sirrostratüs"
+      },
+      {
+        "id": "b",
+        "text": "Kümülüs"
+      },
+      {
+        "id": "c",
+        "text": "Nimbostratüs"
+      },
+      {
+        "id": "d",
+        "text": "Stratokümülüs"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Sirrostratüs, ışığı geçiren ince bir buz kristali tabakasıdır; kristallerde kırılan ışık hale oluşturur.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=bulutlar"
+  },
+  {
+    "id": "ea-009",
+    "difficultyLevel": "easy",
+    "topic": "Bulutlar",
+    "question": "Güneş'i buzlu cam arkasındaymış gibi gösteren, grimsi ya da mavimsi orta bulut tabakası hangisidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sirrus"
+      },
+      {
+        "id": "b",
+        "text": "Kümülüs"
+      },
+      {
+        "id": "c",
+        "text": "Kümülonimbüs"
+      },
+      {
+        "id": "d",
+        "text": "Altostratüs"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Altostratüsün ince kısımlarından Güneş ancak bulanık bir disk olarak seçilir; bu bulut hale oluşturmaz.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=bulutlar"
+  },
+  {
+    "id": "ea-010",
+    "difficultyLevel": "easy",
+    "topic": "Bulutlar",
+    "question": "Uzun süren, kesintisiz yağmur ya da kar yağışı getiren kalın, koyu gri bulut tabakası hangisidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sirrus"
+      },
+      {
+        "id": "b",
+        "text": "Nimbostratüs"
+      },
+      {
+        "id": "c",
+        "text": "Sirrokümülüs"
+      },
+      {
+        "id": "d",
+        "text": "Altokümülüs"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Nimbostratüs çok kalın ve geniş bir tabakadır; Güneş'i tamamen kapatır ve sürekli yağış bırakır.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=bulutlar"
+  },
+  {
+    "id": "ea-011",
+    "difficultyLevel": "easy",
+    "topic": "Bulutlar",
+    "question": "Düzgün gri bir tabaka halindeki alçak stratüs bulutunun karakteristik yağışı hangisidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Çisenti"
+      },
+      {
+        "id": "b",
+        "text": "Dolu"
+      },
+      {
+        "id": "c",
+        "text": "Gök gürültülü sağanak"
+      },
+      {
+        "id": "d",
+        "text": "İri damlalı kuvvetli yağmur"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Stratüs ince ve yükselici hareketi zayıf bir buluttur; bu yüzden damlalar büyüyemez ve çisenti halinde düşer.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=bulutlar"
+  },
+  {
+    "id": "ea-012",
+    "difficultyLevel": "easy",
+    "topic": "Bulutlar",
+    "question": "Tabanı düz, tepesi karnabaharı andıran, ayrı kümeler ya da kubbeler halinde yükselen bulut hangisidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Stratüs"
+      },
+      {
+        "id": "b",
+        "text": "Sirrus"
+      },
+      {
+        "id": "c",
+        "text": "Kümülüs"
+      },
+      {
+        "id": "d",
+        "text": "Altostratüs"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Kümülüs, ısınıp yükselen havanın dikey olarak geliştirdiği buluttur; adı da yığın, küme anlamına gelir.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=bulutlar"
+  },
+  {
+    "id": "ea-013",
+    "difficultyLevel": "easy",
+    "topic": "Bulutlar",
+    "question": "Tepesi örs biçiminde yayılan; şimşek, gök gürültüsü ve dolu getirebilen dev bulut hangisidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Stratüs"
+      },
+      {
+        "id": "b",
+        "text": "Sirrokümülüs"
+      },
+      {
+        "id": "c",
+        "text": "Altostratüs"
+      },
+      {
+        "id": "d",
+        "text": "Kümülonimbüs"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Kümülonimbüs çok büyük dikey gelişim gösterir; güçlü yükselici hava akımları dolu ve elektrik yüklenmesine yol açar.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=bulutlar"
+  },
+  {
+    "id": "ea-014",
+    "difficultyLevel": "easy",
+    "topic": "Sis, çiy ve kırağı",
+    "question": "Meteorolojide bir olaya sis denmesi için yatay görüş mesafesi kaç metrenin altına inmelidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "100 metre"
+      },
+      {
+        "id": "b",
+        "text": "1.000 metre"
+      },
+      {
+        "id": "c",
+        "text": "5.000 metre"
+      },
+      {
+        "id": "d",
+        "text": "10.000 metre"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Havada asılı damlacıklar görüşü 1 kilometrenin altına düşürüyorsa olay sis olarak adlandırılır.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojiyegir.aspx?s=12"
+  },
+  {
+    "id": "ea-015",
+    "difficultyLevel": "easy",
+    "topic": "Sis, çiy ve kırağı",
+    "question": "Sis, aslında hangi bulut türünün yerde ya da yere çok yakın oluşmuş hali sayılır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Sirrus"
+      },
+      {
+        "id": "b",
+        "text": "Kümülonimbüs"
+      },
+      {
+        "id": "c",
+        "text": "Stratüs"
+      },
+      {
+        "id": "d",
+        "text": "Altokümülüs"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Sis de alçak stratüs bulutu gibi tabaka halindeki küçük damlacıklardan oluşur; farkı yerle temas etmesidir.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=sisnedir"
+  },
+  {
+    "id": "ea-016",
+    "difficultyLevel": "easy",
+    "topic": "Sis, çiy ve kırağı",
+    "question": "Sıcak ve nemli havanın soğuk bir yüzeyin üzerine gelip soğumasıyla oluşan sise ne ad verilir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Adveksiyon sisi"
+      },
+      {
+        "id": "b",
+        "text": "Radyasyon sisi"
+      },
+      {
+        "id": "c",
+        "text": "Yamaç (orografik) sisi"
+      },
+      {
+        "id": "d",
+        "text": "Cephe sisi"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Adveksiyon yatay taşınma demektir: nemli hava soğuk yüzeye doğru ilerler, alttan soğur ve su buharı yoğunlaşır.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=sisnedir"
+  },
+  {
+    "id": "ea-017",
+    "difficultyLevel": "easy",
+    "topic": "Sis, çiy ve kırağı",
+    "question": "Çiyle benzer şekilde oluşan kırağının buz kristalleri halinde görünmesinin nedeni nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Havada hiç nem bulunmaması"
+      },
+      {
+        "id": "b",
+        "text": "Güneş ışınlarının yüzeyi hızla ısıtması"
+      },
+      {
+        "id": "c",
+        "text": "Damlaların yüksek bulutlardan donmuş halde düşmesi"
+      },
+      {
+        "id": "d",
+        "text": "Yüzey sıcaklığının donma noktasının altında olması"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Su buharı soğuk yüzeyde birikir: yüzey 0 °C'nin üstündeyse çiy damlası, altındaysa doğrudan buz kristali, yani kırağı oluşur.",
+    "sourceName": "Met Office",
+    "sourceURL": "https://weather.metoffice.gov.uk/learn-about/weather/types-of-weather/frost-and-ice"
+  },
+  {
+    "id": "ea-018",
+    "difficultyLevel": "easy",
+    "topic": "Sis, çiy ve kırağı",
+    "question": "Soğuk ama bulutlu gecelerde kırağı neden pek oluşmaz?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Bulutlar yerin ısı yayarak soğumasını engeller"
+      },
+      {
+        "id": "b",
+        "text": "Bulutlar havadaki bütün su buharını emer"
+      },
+      {
+        "id": "c",
+        "text": "Bulutlar gece güneş ışığını yere yansıtır"
+      },
+      {
+        "id": "d",
+        "text": "Bulutlu havada su 0 °C'de donamaz"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Açık gecede yer ısısını uzaya yayıp hızla soğur. Bulut tabakası ise örtü gibi davranıp yüzeyin soğumasını sınırlar.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojisozlugu.aspx?m=K&k=aa126"
+  },
+  {
+    "id": "ea-019",
+    "difficultyLevel": "easy",
+    "topic": "Hissedilen sıcaklık",
+    "question": "Soğuk havada rüzgâr bizi neden daha çok üşütür?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Hava sıcaklığını termometrede düşürdüğü için"
+      },
+      {
+        "id": "b",
+        "text": "Derimizdeki kan akışını hızlandırdığı için"
+      },
+      {
+        "id": "c",
+        "text": "Vücuttaki ısıyı daha hızlı çekip götürdüğü için"
+      },
+      {
+        "id": "d",
+        "text": "Havadaki oksijeni azalttığı için"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Rüzgâr, derinin çevresinde ısınan havayı sürekli uzaklaştırır; ısı kaybı artınca hava olduğundan soğuk hissedilir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/safety/cold-wind-chill-chart"
+  },
+  {
+    "id": "ea-020",
+    "difficultyLevel": "easy",
+    "topic": "Hissedilen sıcaklık",
+    "question": "Sıcak bir günde nem yüksekse neden daha çok bunalırız?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Nemli hava vücudun terlemesini tamamen durdurur"
+      },
+      {
+        "id": "b",
+        "text": "Ter yavaş buharlaştığı için vücut kolay serinleyemez"
+      },
+      {
+        "id": "c",
+        "text": "Nem, termometredeki hava sıcaklığını ikiye katlar"
+      },
+      {
+        "id": "d",
+        "text": "Nemli havada Güneş daha fazla enerji yayar"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Vücut, terin buharlaşmasıyla serinler. Hava zaten nemliyse buharlaşma yavaşlar ve hissedilen sıcaklık yükselir.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/ama/heatindex"
+  },
+  {
+    "id": "ea-021",
+    "difficultyLevel": "easy",
+    "topic": "Hissedilen sıcaklık",
+    "question": "Hava −5 °C, rüzgârla hissedilen sıcaklık −15 °C. Rüzgâr, dışarıdaki bir su borusunu en fazla kaç dereceye kadar soğutabilir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "−5 °C"
+      },
+      {
+        "id": "b",
+        "text": "−10 °C"
+      },
+      {
+        "id": "c",
+        "text": "−15 °C"
+      },
+      {
+        "id": "d",
+        "text": "−20 °C"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Hissedilen sıcaklık canlıların ısı kaybıyla ilgilidir. Rüzgâr cansız bir cismi daha çabuk soğutur ama hava sıcaklığının altına indirmez.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/safety/cold-wind-chill-chart"
+  },
+  {
+    "id": "ea-022",
+    "difficultyLevel": "easy",
+    "topic": "Rüzgâr",
+    "question": "Rüzgârın kuvvetini gözleme dayanarak sınıflandıran Bofor ölçeğinde 0 kuvveti neyi anlatır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "En şiddetli fırtınayı"
+      },
+      {
+        "id": "b",
+        "text": "Görüş mesafesinin sıfıra indiğini"
+      },
+      {
+        "id": "c",
+        "text": "Havanın donma noktasında olduğunu"
+      },
+      {
+        "id": "d",
+        "text": "Sakin havayı; duman dik yükselir"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Bofor ölçeği 0'dan 12'ye uzanır. 0 kuvvetinde hava sakindir: duman dik yükselir, deniz ayna gibi görünür.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/mfl/beaufort"
+  },
+  {
+    "id": "ea-023",
+    "difficultyLevel": "easy",
+    "topic": "Rüzgâr",
+    "question": "Poyraz hangi yönden esen rüzgârdır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Güneybatı"
+      },
+      {
+        "id": "b",
+        "text": "Kuzeybatı"
+      },
+      {
+        "id": "c",
+        "text": "Kuzeydoğu"
+      },
+      {
+        "id": "d",
+        "text": "Güneydoğu"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Rüzgârlar estikleri yöne göre adlandırılır. Poyraz kuzeydoğudan eser ve çoğunlukla serin ya da soğuk hava getirir.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=mahalliruzgarisimleri"
+  },
+  {
+    "id": "ea-024",
+    "difficultyLevel": "easy",
+    "topic": "Rüzgâr",
+    "question": "Türkiye'nin batısında güneybatıdan esen, sıcak ve kimi zaman fırtınaya dönüşen rüzgârın adı nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Poyraz"
+      },
+      {
+        "id": "b",
+        "text": "Karayel"
+      },
+      {
+        "id": "c",
+        "text": "Yıldız"
+      },
+      {
+        "id": "d",
+        "text": "Lodos"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Lodos güneybatıdan sıcak hava taşır; kışın kar örtüsünün hızla erimesine ve denizde ulaşım aksamalarına yol açabilir.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=mahalliruzgarisimleri"
+  },
+  {
+    "id": "ea-025",
+    "difficultyLevel": "easy",
+    "topic": "Rüzgâr",
+    "question": "Kuzeybatıdan esen rüzgâra ne ad verilir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Lodos"
+      },
+      {
+        "id": "b",
+        "text": "Karayel"
+      },
+      {
+        "id": "c",
+        "text": "Keşişleme"
+      },
+      {
+        "id": "d",
+        "text": "Poyraz"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Rüzgârlar estikleri yöne göre adlandırılır; kuzeybatıdan esen rüzgârın adı karayeldir.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=denizicilikteruzgarisimleri"
+  },
+  {
+    "id": "ea-026",
+    "difficultyLevel": "easy",
+    "topic": "Rüzgâr",
+    "question": "Balıkçıların “yıldız” adını verdiği soğuk rüzgâr hangi yönden eser?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Kuzey"
+      },
+      {
+        "id": "b",
+        "text": "Güney"
+      },
+      {
+        "id": "c",
+        "text": "Doğu"
+      },
+      {
+        "id": "d",
+        "text": "Batı"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Denizcilikte yıldız, kuzey yönünün adıdır. Kuzeyden esen bu rüzgâr yazın serin, kışın ise soğuk hava taşır.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=mahalliruzgarisimleri"
+  },
+  {
+    "id": "ea-027",
+    "difficultyLevel": "easy",
+    "topic": "Rüzgâr",
+    "question": "Güneydoğudan esen, havayı ısıtıp kurutan rüzgâra denizciler ne ad verir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Karayel"
+      },
+      {
+        "id": "b",
+        "text": "Keşişleme"
+      },
+      {
+        "id": "c",
+        "text": "Yıldız"
+      },
+      {
+        "id": "d",
+        "text": "Günbatısı"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Keşişleme güneydoğudan eser; sıcak ve oldukça kuru bir hava getirir.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=mahalliruzgarisimleri"
+  },
+  {
+    "id": "ea-028",
+    "difficultyLevel": "easy",
+    "topic": "Rüzgâr",
+    "question": "Kıyılarda geceleri oluşan kara meltemi hangi yöne, neden eser?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Karadan denize; çünkü kara denizden sıcaktır"
+      },
+      {
+        "id": "b",
+        "text": "Karadan denize; çünkü deniz karadan sıcaktır"
+      },
+      {
+        "id": "c",
+        "text": "Denizden karaya; çünkü kara denizden sıcaktır"
+      },
+      {
+        "id": "d",
+        "text": "Denizden karaya; çünkü deniz karadan sıcaktır"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Gece kara denizden hızlı soğur. Görece sıcak deniz üzerinde hava yükselirken karadaki serin hava denize doğru akar.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojisozlugu.aspx?m=K&k=aa62"
+  },
+  {
+    "id": "ea-029",
+    "difficultyLevel": "easy",
+    "topic": "Rüzgâr",
+    "question": "Yaz aylarında Ege'de düzenli esen, meltem özelliği taşıyan rüzgârın yerel adı nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Samyeli"
+      },
+      {
+        "id": "b",
+        "text": "Gündoğusu"
+      },
+      {
+        "id": "c",
+        "text": "Keşişleme"
+      },
+      {
+        "id": "d",
+        "text": "İmbat"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Yaz boyunca düzenli esen meltemle aynı özellikleri taşıyan Ege rüzgârına yerel olarak imbat denir.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/sss.aspx?s=mahalliruzgarisimleri"
+  },
+  {
+    "id": "ea-030",
+    "difficultyLevel": "easy",
+    "topic": "Basınç",
+    "question": "Deniz kıyısından yüksek bir dağın tepesine çıkarken atmosfer basıncı nasıl değişir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Azalır"
+      },
+      {
+        "id": "b",
+        "text": "Artar"
+      },
+      {
+        "id": "c",
+        "text": "Hiç değişmez"
+      },
+      {
+        "id": "d",
+        "text": "Önce azalır, sonra deniz kıyısındaki değerine döner"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Basınç, üstümüzdeki havanın ağırlığından kaynaklanır. Yükseldikçe üstte daha az hava kaldığı için basınç düşer.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojiyegir.aspx?s=2"
+  },
+  {
+    "id": "ea-031",
+    "difficultyLevel": "easy",
+    "topic": "Basınç",
+    "question": "Hava haritasında basıncı eşit olan noktaları birleştiren çizgilere ne ad verilir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "İzoterm"
+      },
+      {
+        "id": "b",
+        "text": "İzohyet"
+      },
+      {
+        "id": "c",
+        "text": "İzobar"
+      },
+      {
+        "id": "d",
+        "text": "İzotak"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "İzobar eş basınç eğrisidir. İzoterm eş sıcaklık, izohyet eş yağış, izotak ise eş rüzgâr hızı noktalarını birleştirir.",
+    "sourceName": "Met Office",
+    "sourceURL": "https://weather.metoffice.gov.uk/learn-about/weather/how-weather-works/high-and-low-pressure"
+  },
+  {
+    "id": "ea-032",
+    "difficultyLevel": "easy",
+    "topic": "Basınç",
+    "question": "Yüksek basınç alanlarında hava neden çoğunlukla sakin ve az bulutlu olur?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yükselen hava bol miktarda bulut ürettiği için"
+      },
+      {
+        "id": "b",
+        "text": "Alçalan hava bulut oluşumunu zayıflattığı için"
+      },
+      {
+        "id": "c",
+        "text": "Yüksek basınç alanında su buharı hiç bulunmadığı için"
+      },
+      {
+        "id": "d",
+        "text": "Güneş bu alanlara daha yakın olduğu için"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Yüksek basınçta hava alçalır; alçalan hava ısındıkça damlacık oluşumu zorlaşır ve gökyüzü genellikle açılır.",
+    "sourceName": "Met Office",
+    "sourceURL": "https://weather.metoffice.gov.uk/learn-about/weather/how-weather-works/high-and-low-pressure"
+  },
+  {
+    "id": "ea-033",
+    "difficultyLevel": "easy",
+    "topic": "Nem",
+    "question": "Bağıl nemin %100 olması ne anlama gelir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Havanın tamamı sudan oluşmaktadır"
+      },
+      {
+        "id": "b",
+        "text": "O anda mutlaka yağmur yağmaktadır"
+      },
+      {
+        "id": "c",
+        "text": "Havada hiç su buharı kalmamıştır"
+      },
+      {
+        "id": "d",
+        "text": "Hava o sıcaklıkta su buharına doymuştur"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Bağıl nem, havadaki su buharının o sıcaklıkta bulunabilecek en yüksek miktara oranıdır. %100 doyma demektir; tek başına yağış getirmez.",
+    "sourceName": "NOAA National Weather Service",
+    "sourceURL": "https://www.weather.gov/lmk/humidity"
+  },
+  {
+    "id": "ea-034",
+    "difficultyLevel": "easy",
+    "topic": "Nem",
+    "question": "Psikrometredeki ıslak termometre, hava neme doymamışken kuru termometreden neden daha düşük değer gösterir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Su, güneş ışığını geri yansıttığı için"
+      },
+      {
+        "id": "b",
+        "text": "Buharlaşan su, termometrenin haznesini soğuttuğu için"
+      },
+      {
+        "id": "c",
+        "text": "Islak sargı havanın basıncını düşürdüğü için"
+      },
+      {
+        "id": "d",
+        "text": "Su, havadan her zaman daha soğuk olduğu için"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Hava ne kadar kuruysa buharlaşma ve soğuma o kadar fazla olur; iki termometrenin farkından bağıl nem hesaplanır.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojikaletler.aspx?s=3"
+  },
+  {
+    "id": "ea-035",
+    "difficultyLevel": "easy",
+    "topic": "Nem",
+    "question": "Birim hacimdeki havada bulunan su buharı miktarına ne ad verilir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Mutlak nem"
+      },
+      {
+        "id": "b",
+        "text": "Bağıl nem"
+      },
+      {
+        "id": "c",
+        "text": "Doyma noktası"
+      },
+      {
+        "id": "d",
+        "text": "Yağış miktarı"
+      }
+    ],
+    "correctOptionId": "a",
+    "explanation": "Mutlak nem, genellikle bir metreküp havadaki su buharının gram cinsinden miktarıdır. Bağıl nem ise yüzde olarak bir orandır.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojisozlugu.aspx?m=M&k=aa99"
+  },
+  {
+    "id": "ea-036",
+    "difficultyLevel": "easy",
+    "topic": "Atmosfer katmanları",
+    "question": "Bulut ve yağış gibi hava olaylarının neredeyse tamamı atmosferin hangi katmanında yaşanır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Stratosfer"
+      },
+      {
+        "id": "b",
+        "text": "Mezosfer"
+      },
+      {
+        "id": "c",
+        "text": "Troposfer"
+      },
+      {
+        "id": "d",
+        "text": "Termosfer"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Troposfer yere en yakın katmandır; su buharının büyük bölümü ve dikey hava hareketleri buradadır.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojiyegir.aspx?s=2"
+  },
+  {
+    "id": "ea-037",
+    "difficultyLevel": "easy",
+    "topic": "Atmosfer katmanları",
+    "question": "Güneş'in zararlı morötesi ışınlarını süzen ozon tabakası hangi atmosfer katmanındadır?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Troposfer"
+      },
+      {
+        "id": "b",
+        "text": "Mezosfer"
+      },
+      {
+        "id": "c",
+        "text": "Termosfer"
+      },
+      {
+        "id": "d",
+        "text": "Stratosfer"
+      }
+    ],
+    "correctOptionId": "d",
+    "explanation": "Ozonun yoğunlaştığı tabaka stratosferdedir; morötesi ışınları soğurarak yeryüzündeki canlıları korur.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojiyegir.aspx?s=2"
+  },
+  {
+    "id": "ea-038",
+    "difficultyLevel": "easy",
+    "topic": "Atmosfer katmanları",
+    "question": "“Kayan yıldız” olarak gördüğümüz meteorlar çoğunlukla atmosferin hangi katmanında yanar?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Troposfer"
+      },
+      {
+        "id": "b",
+        "text": "Stratosfer"
+      },
+      {
+        "id": "c",
+        "text": "Mezosfer"
+      },
+      {
+        "id": "d",
+        "text": "Ekzosfer"
+      }
+    ],
+    "correctOptionId": "c",
+    "explanation": "Uzaydan hızla gelen parçacıklar mezosferdeki hava molekülleriyle çarpışırken ısınıp yanar; çoğu yere ulaşmadan yok olur.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/genel/meteorolojiyegir.aspx?s=2"
+  },
+  {
+    "id": "ea-039",
+    "difficultyLevel": "easy",
+    "topic": "Türkiye'nin iklimi",
+    "question": "Türkiye'nin iç kesimlerinde karasal iklim görülmesinin başlıca nedeni nedir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "İç kesimlerin Ekvator'a kıyılardan çok daha yakın olması"
+      },
+      {
+        "id": "b",
+        "text": "Kuzey Anadolu Dağları ve Torosların deniz etkisini engellemesi"
+      },
+      {
+        "id": "c",
+        "text": "İç kesimlerde yıl boyunca neredeyse hiç rüzgâr esmemesi"
+      },
+      {
+        "id": "d",
+        "text": "Türkiye'yi çevreleyen denizlerin her kış baştan başa donması"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Kıyıya paralel uzanan dağlar denizin ılıman ve nemli etkisini keser; iç kesimlerde sıcaklık farkları büyür.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/iklim/iklim.aspx?key=C"
+  },
+  {
+    "id": "ea-040",
+    "difficultyLevel": "easy",
+    "topic": "Türkiye'nin iklimi",
+    "question": "Türkiye'nin iklim tipleri sayılırken “geçiş iklimi” olarak anılan hangisidir?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Karasal iklim"
+      },
+      {
+        "id": "b",
+        "text": "Marmara iklimi"
+      },
+      {
+        "id": "c",
+        "text": "Akdeniz iklimi"
+      },
+      {
+        "id": "d",
+        "text": "Karadeniz iklimi"
+      }
+    ],
+    "correctOptionId": "b",
+    "explanation": "Marmara çevresinde Akdeniz, Karadeniz ve karasal iklimlerin özellikleri bir arada görüldüğü için geçiş iklimi sayılır.",
+    "sourceName": "MGM",
+    "sourceURL": "https://www.mgm.gov.tr/iklim/iklim.aspx?key=C"
+  }
+]

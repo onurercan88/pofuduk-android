@@ -82,6 +82,8 @@ import com.pofuduk.app.character.CharacterView
 import com.pofuduk.app.settings.SettingsDialog
 import com.pofuduk.app.settings.subtitleFontSize
 import com.pofuduk.app.longrange.LongRangeDialog
+import com.pofuduk.app.quiz.QuizDialog
+import com.pofuduk.app.quiz.QuizViewModel
 import com.pofuduk.app.travel.TravelDialog
 import com.pofuduk.core.alert.ConfiguredMGMWarningProvider
 import com.pofuduk.core.alert.MGMOfficialPage
@@ -92,6 +94,7 @@ import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.mock.MockWeatherData.Scenario
 import com.pofuduk.core.model.WeatherDataSource
 import com.pofuduk.core.model.WeatherTheme
+import com.pofuduk.core.quiz.QuizTexts
 import com.pofuduk.core.speech.PlaybackStatus
 import com.pofuduk.core.util.capitalizedFirstTurkish
 import com.pofuduk.core.util.startOfHour
@@ -110,7 +113,7 @@ private val Scenario.turkishName: String
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel) {
+fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel) {
     val context = LocalContext.current
     // The system prompt is shown only from Pofuduk's own explanation (or the picker's "Konumumu kullan").
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.onPermissionResult() }
@@ -129,6 +132,14 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel) {
         try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: ActivityNotFoundException) {
+        }
+    }
+
+    // Needs no weather, place or network, so it is always there.
+    val quizCard = @Composable {
+        EntryCard("🧠", QuizTexts.CARD_TITLE, QuizTexts.CARD_SUBTITLE) {
+            viewModel.openQuiz()
+            quiz.open(state.soundOn)
         }
     }
 
@@ -181,9 +192,11 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel) {
                                 "Gelecek günleri farklı senaryolarla birlikte inceleyelim.", viewModel::openLongRange,
                             )
                             EntryCard("🧳", "Seyahat Hava Durumu", "Gideceğin yerin havasını öğren", viewModel::openTravel)
+                            quizCard()
                             MGMStatusCard()
                         }
                     }
+                    if (!loaded) quizCard()
                     state.demoScenario?.let { ScenarioPicker(it, viewModel::setDemo) }
                     Footer(state, onDemo = viewModel::setDemo)
                 }
@@ -212,6 +225,9 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel) {
                 onChangePlace = { viewModel.closeSettings(); viewModel.openLocationPicker() },
                 onDismiss = viewModel::closeSettings,
             )
+        }
+        quiz.controller?.let { controller ->
+            QuizDialog(controller, onClose = { quiz.close(); viewModel.closeQuiz() })
         }
         if (state.showTravel) {
             TravelDialog(state.travel, viewModel, onDismiss = viewModel::closeTravel)
