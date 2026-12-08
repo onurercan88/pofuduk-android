@@ -180,7 +180,8 @@ Updated: 2026-11-20
       2026-12-07 15:31 (same settings and warning)
 - [x] 1.0.9 (code 10; iOS 2c1c1fe, 1c16aad: "Yarın" card, layered clothing wording) approved and live on the closed
       track 2026-12-07 21:33 (same settings and warning)
-- [ ] 1.0.10 (code 11; meteorology quiz): signed bundle built 2026-12-08, not uploaded yet
+- [ ] 1.0.10 (code 11; meteorology quiz, snow pronunciation) sent for review on the closed track 2026-12-08
+      (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols)
 - [ ] (you) Keep ≥ 12 opted in, apply for production once the dashboard shows 14 days (13 days, 12 testers on 2026-12-08)
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
