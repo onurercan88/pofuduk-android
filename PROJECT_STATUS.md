@@ -119,7 +119,7 @@ Updated: 2026-11-20
       "kar örtüsü"; no quiz sentence changes. core tests: 460 (4 skipped), 0 failures
 - [ ] (you) Listen on an Android phone: whether its voice reads "kar" as "kâr" has not been heard, only on iOS
 
-## Done (mini game, 2026-12-08 — iOS 2ca1e9c = build 58; 1.0.11 (code 12), not released yet)
+## Done (mini game, 2026-12-08 — iOS 2ca1e9c = build 58; 1.0.11 (code 12), sent for review 2026-12-08)
 - [x] "Pofuduk'un Hava Macerası": tap Pofuduk → invitation → three lanes, 45 s, 3 lives, stars/suns, umbrella shield,
       best score on device (cleared by "Verilerimi sil"); rules and flow in core `minigame/` (`WeatherAdventureController`
       = iOS view model), drawn on Compose Canvas, sounds computed in the app, no new library or permission
@@ -195,8 +195,9 @@ Updated: 2026-11-20
 - [x] 1.0.10 (code 11; meteorology quiz, snow pronunciation) approved and live on the closed track 2026-12-08 17:00
       (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols)
 - [ ] (you) Apply for production: all three closed-test criteria were met on 2026-12-08 (keep ≥ 12 opted in meanwhile)
-- [ ] 1.0.11 (code 12; mini game): signed bundle built locally, not uploaded; the privacy page
-      row goes live with the push; new store description bullets (quiz, mini game) not entered in Play Console
+- [ ] 1.0.11 (code 12; mini game) sent for review on the closed track 2026-12-08 (100 %, tr-TR notes from
+      `PLAY_STORE.md`; only warning: native debug symbols); privacy page row live
+- [ ] Store description bullets (quiz, mini game) from `PLAY_STORE.md` not entered in Play Console yet
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost
