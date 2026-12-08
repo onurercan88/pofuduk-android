@@ -107,6 +107,16 @@ Updated: 2026-11-20
 - [x] Layered clothing advice starts with "Katmanlı giyin;", so "iyi olur" is not said twice
 - [ ] Not ported: "Yarın Ne Giysem?", the days-after-tomorrow columns (iOS 8281b60)
 
+## Done (meteorology quiz, 2026-12-08 — iOS c191bde = build 55; in 1.0.10 (code 11))
+- [x] "Bilgi Yarışması" card → full-screen quiz; rules and flow in core `quiz/` (`QuizController` = iOS view model),
+      165 questions copied byte for byte into `core/src/main/resources/quiz/`, quiz speech rules in the normalizer
+- [x] Same behaviour as iOS: countdown waits for the reading (not with sound off / TalkBack), spoken words marked in
+      place, statistics only on device (reset there or by "Verilerimi sil"), no "furthest question" record
+- [x] core tests: 458 (4 skipped), 0 failures. Emulator: full 15-question round, joker, leave dialog, time-out while
+      away, statistics reset, "Verilerimi sil", large text, dark mode; minified release APK plays and keeps history
+- [ ] Not checked on a real phone or with TalkBack
+- [ ] Not ported (found on the way): snow speech rules, "kar" read as "kâr" (iOS 0ef9863)
+
 ## Done (long range, 2026-12-02 — iOS up to 63858f4)
 - [x] "Önümüzdeki Günlerde Hava Nasıl?": core `longrange/` ported from iOS PofudukCore/LongRange (Open-Meteo GEFS
       ensemble as the main source, ECMWF IFS ensemble as second model for snow + model comparison, analysis,
@@ -166,9 +176,10 @@ Updated: 2026-11-20
       on the closed track 2026-12-06 12:18 (same settings and warning)
 - [x] 1.0.8 (code 9; iOS 54e4067, 070b0fe: snow wording, long-range day names) approved and live on the closed track
       2026-12-07 15:31 (same settings and warning)
-- [ ] 1.0.9 (code 10; iOS 2c1c1fe, 1c16aad: "Yarın" card, layered clothing wording) sent for review on the closed
-      track 2026-12-07 (same settings and warning)
-- [ ] (you) Keep ≥ 12 opted in until 2026-12-08, then apply for production access
+- [x] 1.0.9 (code 10; iOS 2c1c1fe, 1c16aad: "Yarın" card, layered clothing wording) approved and live on the closed
+      track 2026-12-07 21:33 (same settings and warning)
+- [ ] 1.0.10 (code 11; meteorology quiz): signed bundle built 2026-12-08, not uploaded yet
+- [ ] (you) Keep ≥ 12 opted in, apply for production once the dashboard shows 14 days (13 days, 12 testers on 2026-12-08)
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost

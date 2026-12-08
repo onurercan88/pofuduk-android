@@ -25,6 +25,7 @@ Pofuduk, hava durumunu sana Türkçe anlatan sevimli bir bulut arkadaş.
 • "Yağmur Başlamadan Haber Ver" bildirimleriyle şemsiyeni unutmazsın (isteğe bağlı)
 • "Pofuduk Günaydın" ile güne hava özetiyle başlarsın
 • Sorularını yazarak ya da sesli sorabilirsin: "Yarın hava nasıl?", "Akşam yağmur var mı?"
+• "Bilgi Yarışması" ile meteoroloji bilgini 15 soruluk turlarda sına; her sorunun açıklaması ve kaynağı var
 • Güneşte gözlük takar, yağmurda şemsiyesini açar, karda atkısını sarar — dokununca da güler
 • Sesi kapalıyken her şey yazılı görünür; TalkBack, büyük yazı ve karanlık tema desteklenir
 • Hesap yok, reklam yok; tercihlerin yalnızca cihazında saklanır
@@ -34,6 +35,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0).
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.10**
+Yeni: Pofuduk Meteoroloji Bilgi Yarışması! 15 soruluk bir turda bildiklerini sına; sorular giderek zorlaşır, 15. soru finaldir. Her soruda geri sayım, her turda bir 50/50 jokeri var. Yanlış cevapta ya da süre dolunca tur biter; doğru cevabı açıklaması ve kaynağıyla öğrenirsin. Pofuduk soruyu sesli okur ve okuduğu kelimeyi işaretler; süre okuma bitince başlar.
+
 **1.0.9**
 Yeni "Yarın" kartı: yarını gece, sabah, öğle ve akşam olarak ayrı ayrı gösteriyor; yağışın ne zaman beklendiği başlıkta yazıyor, altında rüzgârın gücü var. Katmanlı giyim önerisinde aynı sözün iki kez geçmesi de düzeldi.
 
