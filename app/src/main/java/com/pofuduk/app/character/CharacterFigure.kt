@@ -72,7 +72,7 @@ private class Motion(mood: CharacterMood, theme: WeatherTheme, t: Double) {
  * Draws Pofuduk in a 200×200 design space (callers scale the DrawScope). Port of the iOS SwiftUI figure;
  * consumes only [CharacterAppearance] so the renderer stays replaceable.
  */
-fun DrawScope.drawPofuduk(appearance: CharacterAppearance, time: Double, cloudPath: Path) {
+fun DrawScope.drawPofuduk(appearance: CharacterAppearance, time: Double, cloudPath: Path, showsShadow: Boolean = true) {
     val mood = appearance.mood
     val theme = appearance.theme
     val reaction = appearance.reactionAt(time)
@@ -87,7 +87,10 @@ fun DrawScope.drawPofuduk(appearance: CharacterAppearance, time: Double, cloudPa
 
     // Ground shadow
     val shadowWidth = 130f - motion.bob
-    drawOval(Color.Black.copy(alpha = 0.08f), topLeft = Offset(100 - shadowWidth / 2, 184f), size = Size(shadowWidth, 16f))
+    // No ground under him in the mini game's sky.
+    if (showsShadow) {
+        drawOval(Color.Black.copy(alpha = 0.08f), topLeft = Offset(100 - shadowWidth / 2, 184f), size = Size(shadowWidth, 16f))
+    }
 
     val bottom = Offset(100f, 200f)
     withTransform({
@@ -254,7 +257,7 @@ private fun canopy(r: Rect): Path = Path().apply {
 }
 
 /** Held umbrella; frame 100×96 centred at [center]. Twirl = spin on its handle + a little hop. */
-private fun DrawScope.drawUmbrella(time: Double, center: Offset, twirl: Double?) {
+internal fun DrawScope.drawUmbrella(time: Double, center: Offset, twirl: Double?) {
     val origin = Offset(center.x - 50, center.y - 48)
     val pivot = Offset(center.x, center.y + 48)
     val p = twirl ?: 0.0

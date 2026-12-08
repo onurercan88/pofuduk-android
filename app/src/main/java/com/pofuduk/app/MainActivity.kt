@@ -35,6 +35,12 @@ class MainActivity : ComponentActivity() {
      *   --ez art true                  export store art to files/store-art
      */
     private fun applyDebugExtras() {
+        // Read before the view model below is made: --ei gameSeconds 12   --ez gameForgiving true
+        val gameSeconds = intent.getIntExtra("gameSeconds", 0)
+        var game = com.pofuduk.core.minigame.WeatherAdventureConfiguration()
+        if (gameSeconds > 0) game = game.copy(duration = gameSeconds.toDouble())
+        if (intent.getBooleanExtra("gameForgiving", false)) game = game.copy(invulnerability = 3600.0)
+        com.pofuduk.app.minigame.AdventureDebug.configuration = game
         intent.getStringExtra("clock")?.let { text ->
             runCatching { java.time.LocalDateTime.parse(text).atZone(java.time.ZoneId.of("Europe/Istanbul")).toInstant() }
                 .getOrNull()?.let { fixed -> AppClock.now = { fixed } }
@@ -72,6 +78,17 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.onResume()
+    }
+
+    /** The game waits whenever something else is in front: another app, the notification shade, a system dialog. */
+    override fun onPause() {
+        super.onPause()
+        if (!isChangingConfigurations) viewModel.adventure.appBecameInactive()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && !isChangingConfigurations) viewModel.adventure.appBecameInactive()
     }
 
     override fun onStop() {

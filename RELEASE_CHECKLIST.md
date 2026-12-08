@@ -57,7 +57,8 @@ Release 10 (1.0.9, "Yarın" card + clothing wording, iOS 1c16aad) on the closed 
 (same settings and warning); approved and live 2026-12-07 21:33.
 Release 11 (1.0.10, meteorology quiz iOS c191bde + snow pronunciation iOS 0ef9863) on the closed track sent for
 review 2026-12-08 (same settings and warning). Releases during the test have not reset the day counter so far (it
-showed 13 days with 12 testers on 2026-12-08).
+showed 13 days with 12 testers on 2026-12-08). Approved and live 2026-12-08 17:00; later that evening the
+dashboard showed all three closed-test criteria met and "Apply for production" offered (not clicked).
 1. Developer account (personal accounts: identity verification; new personal accounts must run a **closed test with ≥ 12
    testers for 14 days** before production access).
 2. Create app: name, default language Türkçe, App, Free.

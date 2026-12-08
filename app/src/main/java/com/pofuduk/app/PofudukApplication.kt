@@ -11,6 +11,7 @@ import com.pofuduk.app.notifications.NotificationCoordinator
 import com.pofuduk.core.engine.WeatherProviderFallbackEngine
 import com.pofuduk.core.longrange.LongRangeForecastService
 import com.pofuduk.core.longrange.OpenMeteoComparisonModel
+import com.pofuduk.core.minigame.KeyValueWeatherAdventureScoreStore
 import com.pofuduk.core.model.UserPreferencesStore
 import com.pofuduk.core.provider.OpenMeteoProvider
 import com.pofuduk.core.provider.UrlConnectionHttpClient
@@ -58,6 +59,7 @@ class AppGraph(context: Context) {
     )
     val userPreferences = UserPreferencesStore(keyValue)
     val quizHistory = KeyValueQuizHistoryStore(keyValue)
+    val adventureScores = KeyValueWeatherAdventureScoreStore(keyValue)
     val notifications = NotificationCoordinator(app, keyValue)
 }
 

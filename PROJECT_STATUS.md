@@ -119,6 +119,18 @@ Updated: 2026-11-20
       "kar örtüsü"; no quiz sentence changes. core tests: 460 (4 skipped), 0 failures
 - [ ] (you) Listen on an Android phone: whether its voice reads "kar" as "kâr" has not been heard, only on iOS
 
+## Done (mini game, 2026-12-08 — iOS 2ca1e9c = build 58; 1.0.11 (code 12), not released yet)
+- [x] "Pofuduk'un Hava Macerası": tap Pofuduk → invitation → three lanes, 45 s, 3 lives, stars/suns, umbrella shield,
+      best score on device (cleared by "Verilerimi sil"); rules and flow in core `minigame/` (`WeatherAdventureController`
+      = iOS view model), drawn on Compose Canvas, sounds computed in the app, no new library or permission
+- [x] Android only: Back pauses / closes, lane swipes excluded from the edge back gesture, no audio focus (other
+      apps' sound untouched), portrait while the game is open; sounds follow the media volume (iOS: silent switch);
+      the random sky differs from iOS for the same seed
+- [x] core tests: 507 (4 skipped), 0 failures. Emulator: minified release APK from invitation to game over, replay and
+      home, best score kept over a restart and cleared by "Verilerimi sil"; debug build: victory, pause via button/Back/
+      Home/edge swipe, night + dark mode, large text, sound off
+- [ ] (you) Play on a real phone: how the sounds and vibration feel, swipes near the screen edge, TalkBack
+
 ## Done (long range, 2026-12-02 — iOS up to 63858f4)
 - [x] "Önümüzdeki Günlerde Hava Nasıl?": core `longrange/` ported from iOS PofudukCore/LongRange (Open-Meteo GEFS
       ensemble as the main source, ECMWF IFS ensemble as second model for snow + model comparison, analysis,
@@ -180,9 +192,11 @@ Updated: 2026-11-20
       2026-12-07 15:31 (same settings and warning)
 - [x] 1.0.9 (code 10; iOS 2c1c1fe, 1c16aad: "Yarın" card, layered clothing wording) approved and live on the closed
       track 2026-12-07 21:33 (same settings and warning)
-- [ ] 1.0.10 (code 11; meteorology quiz, snow pronunciation) sent for review on the closed track 2026-12-08
+- [x] 1.0.10 (code 11; meteorology quiz, snow pronunciation) approved and live on the closed track 2026-12-08 17:00
       (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols)
-- [ ] (you) Keep ≥ 12 opted in, apply for production once the dashboard shows 14 days (13 days, 12 testers on 2026-12-08)
+- [ ] (you) Apply for production: all three closed-test criteria were met on 2026-12-08 (keep ≥ 12 opted in meanwhile)
+- [ ] 1.0.11 (code 12; mini game): signed bundle built locally, not uploaded; the privacy page
+      row goes live with the push; new store description bullets (quiz, mini game) not entered in Play Console
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost

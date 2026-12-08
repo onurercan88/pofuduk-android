@@ -78,6 +78,10 @@ data class SubtitleTrack(
         return copy(currentIndex = sentences.size - 1, wordRange = null, status = PlaybackStatus.FINISHED)
     }
 
+    /** The message from its start, nothing being said ("Tekrar dinle" tells it). */
+    fun showBeginningWithoutAudio(): SubtitleTrack =
+        if (sentences.isEmpty()) this else copy(currentIndex = 0, wordRange = null, status = PlaybackStatus.STOPPED)
+
     companion object {
         fun load(sentences: List<String>) = SubtitleTrack(sentences)
     }

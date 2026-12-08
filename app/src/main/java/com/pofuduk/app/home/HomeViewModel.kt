@@ -2,10 +2,14 @@ package com.pofuduk.app.home
 
 import android.app.Application
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pofuduk.app.AppClock
 import com.pofuduk.app.graph
+import com.pofuduk.app.minigame.AdventureDebug
+import com.pofuduk.app.minigame.AdventureFeedback
+import com.pofuduk.app.speech.ScreenVoice
 import com.pofuduk.core.notification.MorningBriefingEngine
 import com.pofuduk.app.speech.SpeechListener
 import com.pofuduk.app.speech.SpeechRecognitionService
@@ -33,6 +37,9 @@ import com.pofuduk.core.engine.ClothingRecommendationEngine
 import com.pofuduk.core.engine.LastKnownLocationRetry
 import com.pofuduk.core.engine.WeatherAnalysis
 import com.pofuduk.core.engine.WeatherSummaryEngine
+import com.pofuduk.core.minigame.WeatherAdventureController
+import com.pofuduk.core.minigame.WeatherAdventureStage
+import com.pofuduk.core.minigame.WeatherAdventureTexts
 import com.pofuduk.core.mock.MockWeatherData
 import com.pofuduk.core.model.Briefing
 import com.pofuduk.core.model.CharacterAppearance
@@ -175,6 +182,26 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     private val speech = SpeechService(
         application, this, _state.value.preferences.voiceName, _state.value.preferences.voiceTone.pitchMultiplier,
     )
+
+    /** The mini game's sounds and vibration; the screen tells it which view it is on. */
+    val adventureFeedback = AdventureFeedback(application)
+
+    /** "Pofuduk'un Hava Macerası". It speaks with a synthesizer of its own, made only when it is opened. */
+    val adventure = WeatherAdventureController(
+        scoreStore = graph.adventureScores,
+        makeVoice = { ScreenVoice(application).start(preferences.voiceName, preferences.voiceTone.pitchMultiplier) },
+        feedback = adventureFeedback,
+        scope = viewModelScope,
+        isSoundOn = { _state.value.soundOn },
+        isScreenReaderOn = {
+            application.getSystemService(AccessibilityManager::class.java)
+                ?.let { it.isEnabled && it.isTouchExplorationEnabled } == true
+        },
+        configuration = AdventureDebug.configuration,
+    )
+
+    /** The weather as it was last told on this screen: the speech card goes back to it after the game. */
+    private var weatherBriefing: Briefing? = null
     private val travelService get() = TravelWeatherService(_state.value.demoScenario?.let { DemoWeatherRepository(it, AppClock.now) } ?: repository, AppClock.now)
     private var travelSearchJob: Job? = null
     private var longRangeJob: Job? = null
@@ -207,6 +234,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         locationRetry.cancel()
         cancelNarration()
         speech.stop()
+        adventure.decline()
         loadJob = viewModelScope.launch {
             _state.update { it.copy(loadState = LoadState.Loading, isSpeaking = false, speechCue = null, track = SubtitleTrack()) }
             val demo = _state.value.demoScenario
@@ -228,6 +256,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             } catch (e: Exception) {
                 val reason = ((e as? WeatherException)?.error ?: WeatherError.NETWORK).turkishExplanation
                 val briefing = personality.unavailableBriefing(reason)
+                weatherBriefing = briefing
                 _state.update {
                     it.copy(
                         loadState = LoadState.Failed(reason), snapshot = null, analysis = null, clothing = null, advice = emptyList(),
@@ -249,6 +278,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             } else {
                 personality.briefing(analysis, clothing = clothing)
             }
+            weatherBriefing = briefing
             if (demo == null) notifications.refresh(snapshot) // notifications are planned only from real forecasts
             _state.update {
                 it.copy(
@@ -267,6 +297,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     /** No weather is shown or spoken until the user decides how to share their location. */
     private fun enterNeedsLocation(prompt: LocationPrompt) {
         val briefing = personality.locationNeededBriefing()
+        weatherBriefing = briefing
         _state.update {
             it.copy(
                 loadState = LoadState.NeedsLocation(prompt), snapshot = null, analysis = null, clothing = null, advice = emptyList(),
@@ -341,7 +372,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun onResume() {
         notifications.refreshPermission()
         val current = _state.value
-        if (current.showQuiz) return // nothing starts talking over a quiz
+        if (current.showQuiz || adventure.stage.isPanelOpen) return // nothing starts talking over a quiz or the game
         // A better voice may have been downloaded in the TTS engine meanwhile: re-pick (cheap, no speech).
         if (current.preferences.voiceName == null && !current.isSpeaking) speech.setVoice(null)
         val zone = current.snapshot?.place?.timeZone
@@ -485,9 +516,50 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         if (sendQuestion && _state.value.inputText.isNotBlank()) send()
     }
 
+    /**
+     * Tapping Pofuduk: he invites you to a game, also in the middle of what he is saying. Tapped again while the
+     * invitation is up (or while he is busy), he just has fun.
+     */
     fun onCharacterTap() {
         val s = _state.value
-        if (s.isSpeaking || s.loadState != LoadState.Loaded) return
+        val isBusy = s.loadState == LoadState.Loading || s.isListening || s.isThinking
+        if (adventure.stage == WeatherAdventureStage.NORMAL_HOME && !isBusy) inviteToPlay() else reactToTap()
+    }
+
+    private fun inviteToPlay() {
+        _state.update { it.copy(tapReaction = null) }
+        say(Briefing(WeatherAdventureTexts.invitation, CharacterMood.HAPPY, _state.value.theme), question = null)
+        adventure.invite()
+    }
+
+    /** "Şimdi değil." */
+    fun declineGame() {
+        if (adventure.stage != WeatherAdventureStage.INVITATION) return
+        say(Briefing(WeatherAdventureTexts.declined, CharacterMood.HAPPY, _state.value.theme), question = null)
+    }
+
+    /** "Hadi oynayalım!": the home voice stops and the speech card goes back to the start of the weather. */
+    fun acceptGame() {
+        if (adventure.stage != WeatherAdventureStage.INVITATION) return
+        stop()
+        val weather = weatherBriefing
+        _state.update {
+            val still = it.copy(tapReaction = null, isSpeaking = false, speechCue = null)
+            if (weather == null) {
+                still
+            } else {
+                still.copy(
+                    message = weather, track = SubtitleTrack.load(weather.sentences).showBeginningWithoutAudio(),
+                    restingMood = weather.restingMood, lastQuestion = null,
+                )
+            }
+        }
+        adventure.accept(preferences.clampedSpeechRate)
+    }
+
+    /** A just-for-fun reaction with a giggle (spoken when sound is on and he is quiet; subtitles untouched). */
+    private fun reactToTap() {
+        val s = _state.value
         val reaction = TapReaction.choose(s.theme, s.restingMood)
         val laugh = TapReaction.laugh(tapCount++)
         _state.update { it.copy(tapReaction = TapReactionPlayback(reaction, laugh, Instant.now())) }
@@ -545,6 +617,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     private fun speakNow(message: Briefing, question: String?) {
         pendingAutoSpeak = false // anything said now replaces a briefing still waiting for TTS
+        adventure.decline() // and takes the place of an invitation to play
         val s = _state.value
         _state.update {
             it.copy(
@@ -553,7 +626,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                 lastQuestion = question, speechCue = null, isSpeaking = false,
             )
         }
-        val spoken = s.soundOn && !s.showQuiz && speech.speak(message.sentences, preferences.clampedSpeechRate)
+        val spoken = s.soundOn && !s.showQuiz && !adventure.stage.isPanelOpen &&
+            speech.speak(message.sentences, preferences.clampedSpeechRate)
         if (!spoken) showEverythingWithoutAudio()
     }
 
@@ -580,7 +654,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     /**
      * "Verilerimi sil": location choice, cached forecasts, notification + morning settings, personalization, context,
-     * the quiz history and its voice switches.
+     * the quiz history and its voice switches, and the mini game's best score.
      */
     fun deleteAllData() {
         cancelNarration()
@@ -591,6 +665,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         graph.userPreferences.clear()
         graph.keyValue.remove(SOUND_KEY)
         graph.quizHistory.clear()
+        adventure.quit()
+        graph.adventureScores.clear()
+        adventure.reloadBestScore()
         graph.keyValue.remove(QuizController.READ_KEY)
         graph.keyValue.remove(QuizController.FEEDBACK_KEY)
         conversation.reset()
@@ -784,6 +861,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     }
 
     override fun onCleared() {
+        adventure.quit()
         recognizer.stop()
         speech.shutdown()
     }

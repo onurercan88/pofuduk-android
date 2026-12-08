@@ -354,7 +354,7 @@ fun SettingsDialog(
             title = { Text("Tüm verilerin silinsin mi?") },
             text = {
                 Text(
-                    "Kayıtlı konum, önbellekteki tahminler (uzun vadeli veri dahil), bildirim ve günaydın ayarları, kişiselleştirme ve sohbet geçmişi silinir. " +
+                    "Kayıtlı konum, önbellekteki tahminler (uzun vadeli veri dahil), bildirim ve günaydın ayarları, kişiselleştirme, sohbet geçmişi ve oyun rekoru silinir. " +
                         "Bekleyen bildirimler iptal edilir.",
                 )
             },

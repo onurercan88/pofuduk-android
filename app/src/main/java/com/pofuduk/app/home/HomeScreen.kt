@@ -90,6 +90,16 @@ import com.pofuduk.core.alert.MGMOfficialPage
 import com.pofuduk.app.ui.theme.LocalPalette
 import com.pofuduk.app.ui.theme.PofudukTheme
 import com.pofuduk.app.ui.theme.backgroundGradient
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import com.pofuduk.app.minigame.AdventureInvitationCard
+import com.pofuduk.app.minigame.AdventureScreen
+import com.pofuduk.core.minigame.WeatherAdventureStage
+import kotlinx.coroutines.delay
 import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.mock.MockWeatherData.Scenario
 import com.pofuduk.core.model.WeatherDataSource
@@ -144,9 +154,20 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
     }
 
     val theme = state.theme
+    val adventure by viewModel.adventure.state.collectAsStateWithLifecycle()
     PofudukTheme(forceDark = theme == WeatherTheme.NIGHT) {
         val palette = LocalPalette.current
-        PullToRefreshBox(
+        // The mini game takes the character's place (and the room of the cards below) on this screen.
+        if (adventure.isPanelOpen) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(backgroundGradient(theme, palette.isDark)))
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
+            ) {
+                AdventureScreen(viewModel.adventure, adventure, viewModel.adventureFeedback, Modifier.fillMaxSize())
+            }
+        } else PullToRefreshBox(
             isRefreshing = state.isRefreshing,
             onRefresh = viewModel::refresh,
             modifier = Modifier
@@ -175,13 +196,14 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                     )
                     // The weather now sits right under the character, above the fold.
                     if (loaded) NowCard(state)
-                    SubtitleCard(state)
+                    val invited = adventure.stage == WeatherAdventureStage.INVITATION
+                    if (invited) Invitation(state, viewModel::acceptGame, viewModel::declineGame) else SubtitleCard(state)
                     when (val load = state.loadState) {
                         is LoadState.NeedsLocation -> LocationPromptCard(load.prompt, askLocation, openSettings, viewModel::openLocationPicker)
                         is LoadState.Failed -> FailedCard(load.reason, viewModel::refresh, viewModel::openLocationPicker)
                         LoadState.Loading -> Text("Hava durumuna bakıyorum…", color = palette.inkSecondary)
                         LoadState.Loaded -> {
-                            SpeechControls(state, onPlay = viewModel::playBriefing, onStop = viewModel::stop)
+                            if (!invited) SpeechControls(state, onPlay = viewModel::playBriefing, onStop = viewModel::stop)
                             if (state.inputText.isEmpty() && !state.isListening) Suggestions(onSuggestion = viewModel::ask)
                             if (state.advice.isNotEmpty()) AdviceCard(state.advice)
                             state.clothing?.let { ClothingCard(it.items.map { i -> "${i.symbol} ${i.name}" }, it.summary) }
@@ -307,6 +329,21 @@ fun HomeCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
     }
+}
+
+/** Pofuduk's invitation to the game, scrolled into view: the answers must not stay below the screen. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Invitation(state: HomeUiState, onAccept: () -> Unit, onDecline: () -> Unit) {
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) {
+        delay(150)
+        requester.bringIntoView()
+    }
+    AdventureInvitationCard(
+        state.track, subtitleFontSize(state.preferences.subtitleSize), Modifier.bringIntoViewRequester(requester),
+        onAccept = onAccept, onDecline = onDecline,
+    )
 }
 
 /** The sentence being spoken, with the current word highlighted (subtitles = the spoken strings). */

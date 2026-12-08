@@ -16,12 +16,14 @@ core/      Pure Kotlin/JVM library (no Android imports). Port of iOS PofudukCore
   datetime/       TurkishFormatting/Grammar, LocalTimeParser, ForecastDateResolver
   store/          KeyValueStore (Android: SharedPreferences adapter, tests: in memory)
   mock/           MockWeatherData — previews, tests, labelled demo mode only
+  minigame/       "Pofuduk'un Hava Macerası": rules, engine, spawner, score, controller, synthesized sounds
 app/       Android app (Jetpack Compose, single activity, MVVM)
   speech/         SpeechService — TextToSpeech tr-TR adapter
   location/       DeviceLocationProvider (LocationManager + Geocoder, coarse only) + LocationService (core policy)
   data/           SharedPreferencesStore (KeyValueStore)
   home/           HomeViewModel (load state machine, StateFlow) + HomeScreen + LocationViews
   character/      CharacterView, CharacterFigure, WeatherEffects (Compose Canvas)
+  minigame/       Game screen, scene and drawings (Compose Canvas), sound/haptic feedback
   ui/theme/       Palette (light/dark/night), gradients
 ```
 
@@ -35,6 +37,8 @@ app/       Android app (Jetpack Compose, single activity, MVVM)
 | No third-party networking/JSON libs beyond kotlinx.serialization; HTTP via `java.net` | Smaller APK, fewer dependencies; works on JVM tests and Android. |
 | One TTS utterance per sentence, ids `session:index` | `onStart` = exact sentence sync, `onRangeStart` = word highlight + lip sync. Subtitles are the spoken strings — no timing estimates. Stale sessions are ignored. |
 | Character drawn with Compose Canvas in a 200×200 design space | Port of the iOS SwiftUI shapes; no assets; respects "Remove animations" (frozen still frame). Swap point: `CharacterView(appearance)`. |
+| Mini game on Compose Canvas with a `withFrameNanos` loop; no game engine or library | iOS uses SpriteKit; three lanes and a few shapes do not need one. All rules stay in `core` with a fixed-step engine, so they are tested on the JVM. |
+| Game sounds are computed at run time and played with AudioTrack, no audio focus | No audio files to ship or license; other apps' music is never ducked or stopped. |
 | `SubtitleTrack` is immutable (returns new values) | Safe as Compose state; TTS callbacks update a `StateFlow` atomically. |
 | No cloud backup (`allowBackup=false`, data extraction rules exclude all) | Privacy: nothing leaves the device. |
 | Permissions added per phase | Phase 1 (demo) requests none. |

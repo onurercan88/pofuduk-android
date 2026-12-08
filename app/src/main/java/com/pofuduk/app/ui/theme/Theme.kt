@@ -80,10 +80,13 @@ fun backgroundGradient(theme: WeatherTheme, dark: Boolean): List<Color> = when (
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
 
-/** Night theme always uses the dark palette (light text on the night sky), like iOS. */
+/**
+ * Night theme always uses the dark palette (light text on the night sky), like iOS; the mini game's sky is always
+ * light ([forceLight]).
+ */
 @Composable
-fun PofudukTheme(forceDark: Boolean = false, content: @Composable () -> Unit) {
-    val dark = forceDark || isSystemInDarkTheme()
+fun PofudukTheme(forceDark: Boolean = false, forceLight: Boolean = false, content: @Composable () -> Unit) {
+    val dark = !forceLight && (forceDark || isSystemInDarkTheme())
     val palette = if (dark) DarkPalette else LightPalette
     val scheme = if (dark) {
         darkColorScheme(primary = palette.accent, onPrimary = palette.inkInverse, surface = palette.surfaceStrong, onSurface = palette.ink)

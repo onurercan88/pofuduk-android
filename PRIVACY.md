@@ -11,6 +11,7 @@ Same principles as iOS: **no accounts, no ads, no analytics, no data collection,
 | Notifications | Only if enabled (permission asked then) | Rain/warning/morning alerts | Preferences + delivery log on device | None (local notifications, no push server) |
 | Background refresh | Hourly, only while notifications are on | Plan notifications | Forecast cache | Coarsened (~1 km) last/chosen place to the weather services (proxy/Apple, plus Open-Meteo as precipitation check or fallback); location is never requested in the background |
 | Quiz history (game counts, scores, joker use, last play date, ids of asked and missed questions) | Only if the quiz is played | Statistics; unseen questions first | On device (SharedPreferences); erased from the quiz's statistics screen or "Verilerimi sil" | None |
+| Mini game ("Pofuduk'un Hava Macerası"): the best score | When a game ends with a better score | Show the record | On device (SharedPreferences); erased with "Verilerimi sil" | None. The game needs no weather, place or network |
 | Preferences, cached forecasts | Always | App function | On device (SharedPreferences, cache dir) | None |
 
 - Permissions today: `INTERNET`, `ACCESS_COARSE_LOCATION` (asked only after the explanation; picking a city works without it),
