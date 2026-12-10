@@ -63,7 +63,8 @@ Release 12 (1.0.11, mini game, iOS 2ca1e9c) on the closed track sent for review 
 warning); the review was restarted minutes later to add the new store description. Published 2026-12-08.
 Release 13 (1.0.12, iOS-order home screen) sent for review 2026-12-10 (closed track, 100 %), published the same day.
 Release 14 (1.0.13, long-range screen, mini game follows the finger) sent for review 2026-12-10 (closed track, 100 %), published the same day.
-Release 15 (1.0.14, a number ending a sentence is read right) sent for review 2026-12-10 (closed track).
+Release 15 (1.0.14, a number ending a sentence is read right) sent for review 2026-12-10 (closed track), published the same day.
+Release 16 (1.0.15, look closer to iOS: rounded font, own icons, softer buttons) sent for review 2026-12-10 (closed track, 100 %).
 1. Developer account (personal accounts: identity verification; new personal accounts must run a **closed test with ≥ 12
    testers for 14 days** before production access).
 2. Create app: name, default language Türkçe, App, Free.

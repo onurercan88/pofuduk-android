@@ -36,6 +36,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0).
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.15**
+Görünüm yenilendi: yuvarlak hatlı yeni yazı tipi, yeni simgeler ve düğmeler, kuyruklu konuşma balonu ve daha yumuşak bir Pofuduk. Özellikler aynı.
+
 **1.0.14**
 Sesli okuma düzeltmesi: Pofuduk cümle sonundaki sayıları artık sıra sayısı gibi söylemiyor; "yüzde 96" artık "yüzde doksan altıncı" diye okunmuyor.
 

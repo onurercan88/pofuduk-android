@@ -199,7 +199,7 @@ Updated: 2026-11-20
       "15. soru" and "8. günden" stay ordinals. 525 core tests green (4 opt-in skipped)
 - [ ] (you) Not heard on an Android voice
 
-## Done (look closer to iOS, 2026-12-10 — no version bump yet, not on Play)
+## Done (look closer to iOS, 2026-12-10 — in 1.0.15, in review on the closed track)
 - [x] Own vector symbols (`ui/Icons.kt`) instead of emoji; shared buttons, badge and speech bubble (`ui/Components.kt`):
       round header buttons, capsule ask field, gradient + shadow main buttons, press spring; soft halo and cheeks on Pofuduk.
       Clothing item symbols and the 🔭 🧳 🧠 home cards stay emoji (as on iOS; owner's wish). Behaviour unchanged
@@ -241,8 +241,10 @@ Updated: 2026-11-20
       only warning: native debug symbols); release APK checked on the emulator only
 - [x] 1.0.13 (code 14; long-range screen, mini game follows the finger) published on the closed track 2026-12-10
       (100 %; only warning: native debug symbols); release APK checked on the emulator only
-- [ ] 1.0.14 (code 15; number-ending sentences read right) sent for review on the closed track 2026-12-10 (tr-TR
-      notes from `PLAY_STORE.md`; only warning: native debug symbols); release APK speaks on the emulator, not heard
+- [x] 1.0.14 (code 15; number-ending sentences read right) published on the closed track 2026-12-10 (only warning:
+      native debug symbols); release APK speaks on the emulator, not heard
+- [ ] 1.0.15 (code 16; look closer to iOS) sent for review on the closed track 2026-12-10 (100 %, tr-TR notes from
+      `PLAY_STORE.md`; only warning: native debug symbols); release APK checked on the emulator only
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost
