@@ -61,8 +61,12 @@ class WeatherAdventureFlowTest {
         assertEquals(countdown("BAŞLA!"), session.advance(0.8))
         assertEquals(0.0, session.engine?.elapsed, "the clock waits for the countdown")
         assertFalse(session.move(1), "no moving during the countdown")
+        assertFalse(session.drag(acrossFieldBy = 0.1), "nor with a finger")
         assertEquals(listOf<WeatherAdventureEvent>(Started), session.advance(0.6))
         assertEquals(WeatherAdventureStage.PLAYING, session.stage)
+        // A tenth of the field is 0.3 lanes of finger, a little more for Pofuduk.
+        assertTrue(session.drag(acrossFieldBy = -0.1))
+        assertEquals(0.625, session.engine?.target ?: 0.0, 1e-9)
         assertTrue(session.move(1))
     }
 

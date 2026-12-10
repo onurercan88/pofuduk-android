@@ -123,13 +123,13 @@ Updated: 2026-11-20
 - [x] "Pofuduk'un Hava Macerası": tap Pofuduk → invitation → three lanes, 45 s, 3 lives, stars/suns, umbrella shield,
       best score on device (cleared by "Verilerimi sil"); rules and flow in core `minigame/` (`WeatherAdventureController`
       = iOS view model), drawn on Compose Canvas, sounds computed in the app, no new library or permission
-- [x] Android only: Back pauses / closes, lane swipes excluded from the edge back gesture, no audio focus (other
+- [x] Android only: Back pauses / closes, drags excluded from the edge back gesture, no audio focus (other
       apps' sound untouched), portrait while the game is open; sounds follow the media volume (iOS: silent switch);
       the random sky differs from iOS for the same seed
 - [x] core tests: 507 (4 skipped), 0 failures. Emulator: minified release APK from invitation to game over, replay and
       home, best score kept over a restart and cleared by "Verilerimi sil"; debug build: victory, pause via button/Back/
       Home/edge swipe, night + dark mode, large text, sound off
-- [ ] (you) Play on a real phone: how the sounds and vibration feel, swipes near the screen edge, TalkBack
+- [ ] (you) Play on a real phone: how the sounds and vibration feel, dragging (also near the screen edge), TalkBack
 
 ## Done (long range, 2026-12-02 — iOS up to 63858f4)
 - [x] "Önümüzdeki Günlerde Hava Nasıl?": core `longrange/` ported from iOS PofudukCore/LongRange (Open-Meteo GEFS
@@ -181,6 +181,10 @@ Updated: 2026-11-20
 - [x] Checked on the emulator (411x914 and 360x640 dp, font 1.0 / 1.3 / 2.0). With large text on a small screen,
       or at 2.0, the play button is one scroll down
 - [ ] (you) Not checked on a real phone or with TalkBack
+
+## Done (mini game: Pofuduk follows the finger, 2026-12-10 — iOS b8efeb6; in no release yet)
+- [x] Relative drag from anywhere on the field (x1.25), he stays where the finger leaves him; arrows and gusts still
+      move whole lanes; nothing is skipped over; 4 core tests; tried on the emulator, not on a real phone
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)

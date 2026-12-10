@@ -2,7 +2,8 @@ package com.pofuduk.core.minigame
 
 import kotlin.math.abs
 import kotlin.math.ceil
-import kotlin.math.sign
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /**
  * The game itself: three lanes, falling things, lives, shield and score. It moves only when [advance] is called, so a
@@ -25,11 +26,14 @@ class WeatherAdventureEngine(
         private set
     val score = WeatherAdventureScore(configuration)
 
-    /** The lane Pofuduk is heading for (0 left, 1 middle, 2 right). */
-    var lane = 1
+    /**
+     * Where Pofuduk is heading, in lanes (0 left, 1 middle, 2 right). Buttons and gusts move it a whole lane; a
+     * finger moves it exactly as far as it goes, so it can lie between lanes.
+     */
+    var target = 1.0
         private set
 
-    /** Where he is right now, in lanes: slides towards [lane]. */
+    /** Where he is right now, in lanes: slides towards [target]. */
     var playerX = 1.0
         private set
 
@@ -52,6 +56,11 @@ class WeatherAdventureEngine(
     private var hitUntil = -1.0
     private var happyUntil = -1.0
     private var dodgeUntil = -1.0
+    private var followsFinger = false
+
+    /** The way the finger last went, and for how long that still shows. */
+    private var drift = 0.0
+    private var driftUntil = -1.0
 
     init {
         planAhead()
@@ -66,6 +75,12 @@ class WeatherAdventureEngine(
     val level: WeatherAdventureLevel get() = configuration.level(elapsed)
     val visibleObjects: List<WeatherAdventureObject> get() = sky.filter { it.appearsAt <= elapsed }
 
+    /** The lane nearest to where he is heading. */
+    val lane: Int get() = target.roundToInt()
+
+    /** -1...1: which way and how far he leans, for the drawing. */
+    val lean: Double get() = if (elapsed < driftUntil) drift * 0.5 else (target - playerX).coerceIn(-1.0, 1.0)
+
     val characterState: WeatherAdventureCharacterState
         get() {
             outcome?.let {
@@ -76,8 +91,8 @@ class WeatherAdventureEngine(
                 elapsed < hitUntil -> WeatherAdventureCharacterState.HIT
                 elapsed < happyUntil -> WeatherAdventureCharacterState.HAPPY
                 elapsed < dodgeUntil -> WeatherAdventureCharacterState.DODGING
-                abs(lane - playerX) > 0.01 ->
-                    if (lane > playerX) WeatherAdventureCharacterState.MOVING_RIGHT
+                abs(lean) > 0.01 ->
+                    if (lean > 0) WeatherAdventureCharacterState.MOVING_RIGHT
                     else WeatherAdventureCharacterState.MOVING_LEFT
                 hasShield -> WeatherAdventureCharacterState.SHIELDED
                 else -> WeatherAdventureCharacterState.IDLE
@@ -94,18 +109,45 @@ class WeatherAdventureEngine(
 
     // Control
 
-    /** One lane to the left (-1) or right (1). False at the edge. */
+    /** To the middle of the next lane to the left (-1) or right (1). False at the edge. */
     fun move(direction: Int): Boolean {
         if (outcome != null || direction == 0) return false
-        val target = (lane + direction.sign).coerceIn(0, WEATHER_ADVENTURE_LANES - 1)
-        if (target == lane) return false
-        val leavingDanger = sky.any {
-            it.kind.isHazard && it.lane == lane && it.arrival - elapsed > -0.1 && it.arrival - elapsed < 0.7
-        }
-        if (leavingDanger) dodgeUntil = elapsed + 0.45
-        lane = target
+        val next = if (direction > 0) floor(target + 1e-6) + 1 else ceil(target - 1e-6) - 1
+        return slideTo(next)
+    }
+
+    /** The finger went this far across, in lanes (negative = left): Pofuduk goes with it. False when he can't. */
+    fun drag(lanes: Double): Boolean {
+        if (outcome != null || !lanes.isFinite() || !headTo(target + lanes)) return false
+        followsFinger = true
+        drift = if (lanes > 0) 1.0 else -1.0
+        driftUntil = elapsed + 0.12
         return true
     }
+
+    /** A button or a gust: he takes the usual time to get there. */
+    private fun slideTo(position: Double): Boolean {
+        if (!headTo(position)) return false
+        followsFinger = false
+        driftUntil = -1.0
+        return true
+    }
+
+    /** A new heading, kept inside the field. False when it changes nothing. */
+    private fun headTo(position: Double): Boolean {
+        val goal = position.coerceIn(0.0, (WEATHER_ADVENTURE_LANES - 1).toDouble())
+        if (abs(goal - target) <= 1e-6) return false
+        val leavingDanger = sky.any {
+            it.kind.isHazard && inReach(it, target) && !inReach(it, goal) &&
+                it.arrival - elapsed > -0.1 && it.arrival - elapsed < 0.7
+        }
+        if (leavingDanger) dodgeUntil = elapsed + 0.45
+        target = goal
+        return true
+    }
+
+    private fun inReach(thing: WeatherAdventureObject, position: Double): Boolean =
+        abs(thing.lane - position) < (thing.size.width + WeatherAdventureCollision.playerSize.width) / 2
 
     // Time
 
@@ -126,15 +168,16 @@ class WeatherAdventureEngine(
         if (configuration.duration - elapsed < 1e-6) elapsed = configuration.duration
         planAhead()
 
-        val slide = seconds / maxOf(configuration.laneChangeDuration, 0.01)
-        val target = lane.toDouble()
-        playerX = if (abs(target - playerX) <= slide) target else playerX + if (target > playerX) slide else -slide
+        // Fast behind a finger, but never a jump: nothing can be skipped over between two ticks.
+        val perLane = if (followsFinger) configuration.dragFollowDuration else configuration.laneChangeDuration
+        val reach = seconds / maxOf(perLane, 0.01)
+        playerX = if (abs(target - playerX) <= reach) target else playerX + if (target > playerX) reach else -reach
 
         for (wind in gusts) {
             val warning = wind.time - configuration.windWarning
             if (before < warning && elapsed >= warning) events += WeatherAdventureEvent.WindWarning(wind.direction)
             if (before < wind.time && elapsed >= wind.time) {
-                move(wind.direction)
+                slideTo(target + wind.direction)
                 events += WeatherAdventureEvent.WindPushed(wind.direction)
             }
         }

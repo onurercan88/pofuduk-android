@@ -13,6 +13,7 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -183,6 +184,52 @@ class WeatherAdventureRulesTest {
         }
         assertEquals(1.0, engine.playerX)
         assertEquals(WeatherAdventureCharacterState.IDLE, engine.characterState)
+    }
+
+    @Test fun aFingerMovesPofudukExactlyAsFarAsItGoes() {
+        val engine = emptyGame()
+        assertTrue(engine.drag(-0.3))
+        assertEquals(0.7, engine.target, 1e-9)
+        engine.advance(0.02)
+        assertEquals(0.7, engine.playerX, 1e-9, "he stays on the finger")
+        assertEquals(WeatherAdventureCharacterState.MOVING_LEFT, engine.characterState)
+        engine.advance(0.2)
+        assertEquals(0.7, engine.playerX, 1e-9, "no snapping into a lane afterwards")
+        assertEquals(WeatherAdventureCharacterState.IDLE, engine.characterState)
+        assertTrue(engine.drag(-5.0))
+        assertEquals(0.0, engine.target)
+        assertFalse(engine.drag(-0.1), "already at the left edge")
+        assertFalse(engine.drag(Double.NaN))
+    }
+
+    @Test fun theFastestFingerGoesThroughAThingNotOverIt() {
+        val engine = emptyGame()
+        engine.place(thing(WeatherAdventureKind.HAIL, 1, 1.0))
+        assertTrue(engine.drag(1.0))
+        engine.advance(1.0)
+        assertEquals(3, engine.lives)
+        assertTrue(engine.drag(-2.0))
+        engine.advance(0.1)
+        assertEquals(2, engine.lives)
+    }
+
+    @Test fun theArrowsGoToTheNextLaneFromBetweenTwo() {
+        val engine = emptyGame()
+        engine.drag(0.4)
+        assertTrue(engine.move(1))
+        assertEquals(2.0, engine.target)
+        engine.drag(-0.6)
+        assertTrue(engine.move(-1))
+        assertEquals(1.0, engine.target)
+    }
+
+    @Test fun draggingOutOfTheWayOfAnObstacleIsADodge() {
+        val engine = emptyGame()
+        engine.place(thing(WeatherAdventureKind.HAIL, 1, 0.5))
+        engine.drag(0.3)
+        assertNotEquals(WeatherAdventureCharacterState.DODGING, engine.characterState, "still under it")
+        engine.drag(0.3)
+        assertEquals(WeatherAdventureCharacterState.DODGING, engine.characterState)
     }
 
     @Test fun leavingTheLaneOfAnIncomingObstacleIsADodge() {

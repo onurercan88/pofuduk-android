@@ -219,30 +219,25 @@ private fun Field(controller: WeatherAdventureController, state: WeatherAdventur
             frame // read, so every frame is drawn
             with(scene) { draw(controller, state.isSpeaking, reducesMotion) }
         }
-        // Swipes: one swipe, one lane.
+        // Pofuduk goes as the finger goes, from wherever it is put down, so the finger never has to cover him.
         Box(
             Modifier
                 .fillMaxSize()
                 .pointerInput(controller) {
-                    val threshold = 22.dp.toPx()
                     awaitEachGesture {
                         val down = awaitFirstDown()
-                        var handled = false
-                        while (true) {
+                        var across = down.position.x
+                        do {
                             val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
-                            val moved = change.position - down.position
-                            if (!handled && abs(moved.x) > threshold && abs(moved.x) > abs(moved.y)) {
-                                handled = true
-                                controller.move(if (moved.x < 0) -1 else 1)
-                            }
-                            if (handled) change.consume()
-                        }
+                            controller.drag((change.position.x - across).toDouble())
+                            across = change.position.x
+                            change.consume()
+                        } while (change.pressed)
                     }
                 }
                 .semantics { contentDescription = WeatherAdventureTexts.FIELD_DESCRIPTION },
         )
-        // Around Pofuduk a swipe that starts at the screen's edge is a lane change, not the system's "back" (the
+        // Around Pofuduk a drag that starts at the screen's edge moves him, it is not the system's "back" (the
         // system lets an app keep at most 200 dp of each edge). Higher up, "back" still pauses the game.
         if (state.stage == WeatherAdventureStage.PLAYING) {
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(200.dp).systemGestureExclusion())

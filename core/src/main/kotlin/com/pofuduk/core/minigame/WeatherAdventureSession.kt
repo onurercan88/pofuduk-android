@@ -69,6 +69,13 @@ class WeatherAdventureSession(
     fun move(direction: Int): Boolean =
         stage == WeatherAdventureStage.PLAYING && engine?.move(direction) == true
 
+    /** The finger moved across the field by this share of its width (negative = left). */
+    fun drag(acrossFieldBy: Double): Boolean {
+        if (stage != WeatherAdventureStage.PLAYING) return false
+        val lanes = acrossFieldBy * WEATHER_ADVENTURE_LANES * configuration.dragSensitivity
+        return engine?.drag(lanes) == true
+    }
+
     fun pause(): Boolean =
         go(setOf(WeatherAdventureStage.COUNTDOWN, WeatherAdventureStage.PLAYING), WeatherAdventureStage.PAUSED)
 

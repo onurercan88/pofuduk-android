@@ -145,6 +145,11 @@ class WeatherAdventureController(
         if (session.move(direction)) sync()
     }
 
+    /** A finger on the field went [points] further across. The scene draws it on its next frame. */
+    fun drag(points: Double) {
+        if (fieldWidth > 0) session.drag(acrossFieldBy = points / fieldWidth)
+    }
+
     fun pause() {
         if (!session.pause()) return
         lastFrameTime = null

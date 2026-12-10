@@ -74,6 +74,10 @@ data class WeatherAdventureConfiguration(
     val pointsPerSecond: Int = 5,
     /** Time to slide from one lane to the next. */
     val laneChangeDuration: Double = 0.12,
+    /** The same behind a finger, which has to feel attached. */
+    val dragFollowDuration: Double = 0.04,
+    /** How far Pofuduk goes for the finger's way: a little more than 1, so a thumb reaches both edges. */
+    val dragSensitivity: Double = 1.25,
     /** Fairness: after one row of obstacles has passed, this much time to react stays before the next. */
     val reactionTime: Double = 0.4,
     val countdownStepDuration: Double = 0.8,

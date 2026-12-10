@@ -172,8 +172,8 @@ internal class AdventureScene {
         val excited = state == WeatherAdventureCharacterState.READY || state == WeatherAdventureCharacterState.VICTORY
         val bob = if (reducesMotion) 0f else (sin(clock * if (excited) 7 else 3) * 4).toFloat() * density
         val center = Offset(layout.x(position).toFloat(), layout.y(controller.playerLine).toFloat() - bob)
-        // Leans into the lane he is sliding to.
-        val lean = if (reducesMotion) 0.0 else (engine?.lane ?: 1) - position
+        // Leans the way he is going.
+        val lean = if (reducesMotion) 0.0 else engine?.lean ?: 0.0
 
         // The face of what he is doing; the time inside the figure only drives blinking and the mouth.
         val mood: CharacterMood

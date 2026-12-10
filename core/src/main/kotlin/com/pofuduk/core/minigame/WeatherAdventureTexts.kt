@@ -19,7 +19,7 @@ object WeatherAdventureTexts {
     data class Rule(val icon: RuleIcon, val text: String)
 
     val rules = listOf(
-        Rule(RuleIcon.SWIPE, "Sağa veya sola kaydır."),
+        Rule(RuleIcon.SWIPE, "Parmağınla sağa sola sürükle."),
         Rule(RuleIcon.BOLT, "Yıldırım, dolu ve buzdan kaç."),
         Rule(RuleIcon.STAR, "Yıldız topla."),
         Rule(RuleIcon.UMBRELLA, "Şemsiye kalkanını kullan."),
@@ -36,7 +36,7 @@ object WeatherAdventureTexts {
     const val PLAY_AGAIN_BUTTON = "Tekrar Oyna"
     const val HOME_BUTTON = "Ana Ekrana Dön"
     const val NEW_RECORD = "Yeni rekor!"
-    const val FIELD_DESCRIPTION = "Oyun alanı. Şerit değiştirmek için kaydır veya ok düğmelerini kullan."
+    const val FIELD_DESCRIPTION = "Oyun alanı. Pofuduk'u parmağınla sürükle veya ok düğmelerini kullan."
 
     fun resultMessage(outcome: WeatherAdventureOutcome): List<String> =
         if (outcome == WeatherAdventureOutcome.VICTORY) victory else gameOver
