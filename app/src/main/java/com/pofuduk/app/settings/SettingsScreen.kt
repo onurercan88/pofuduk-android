@@ -1,5 +1,13 @@
 package com.pofuduk.app.settings
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import com.pofuduk.app.ui.PillButton
+import com.pofuduk.app.ui.CloseButton
 import android.Manifest
 import android.app.TimePickerDialog
 import android.content.ActivityNotFoundException
@@ -84,7 +92,7 @@ private val configurable = listOf(
 private fun hhmm(minute: Int) = String.format(Locale.ROOT, "%02d.%02d", minute / 60, minute % 60)
 
 /** Central settings: personalization, voice, subtitles, morning briefing, notifications, sources, privacy. On device only. */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsDialog(
     home: HomeUiState,
@@ -160,7 +168,7 @@ fun SettingsDialog(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Ayarlar", color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
-                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Kapat", color = palette.accent) }
+                CloseButton(onDismiss)
             }
 
             Section("Pofuduk") {
@@ -206,12 +214,18 @@ fun SettingsDialog(
                     valueRange = UserPreferences.SPEECH_RATE_MIN.toFloat()..UserPreferences.SPEECH_RATE_MAX.toFloat(),
                     steps = 8,
                     colors = SliderDefaults.colors(thumbColor = palette.accent, activeTrackColor = palette.accent),
+                    thumb = {
+                        Box(
+                            Modifier
+                                .size(28.dp)
+                                .shadow(4.dp, CircleShape)
+                                .background(Color.White, CircleShape)
+                                .border(1.dp, palette.accent.copy(alpha = 0.35f), CircleShape),
+                        )
+                    },
                     modifier = Modifier.semantics { contentDescription = "Konuşma hızı" },
                 )
-                OutlinedButton(
-                    onClick = viewModel::previewVoice, enabled = home.soundOn && home.speechAvailable == true,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Sesi dene", color = palette.ink) }
+                PillButton("Sesi dene", viewModel::previewVoice, enabled = home.soundOn && home.speechAvailable == true, primary = false)
             }
 
             Section("Altyazılar") {
@@ -264,9 +278,7 @@ fun SettingsDialog(
                 }
                 if (!state.permissionGranted && state.askedBefore) {
                     Note("Bildirim izni kapalı. Açmak için Android ayarlarını kullanabilirsin.")
-                    OutlinedButton(onClick = openNotificationSettings, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Bildirim ayarlarını aç", color = palette.ink)
-                    }
+                    PillButton("Bildirim ayarlarını aç", openNotificationSettings, primary = false)
                 }
                 Note("Pofuduk yalnızca senin açtığın bildirim türlerini gönderir.")
                 if (prefs.isEnabled) {
@@ -430,6 +442,7 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = selected, onClick = onClick, label = { Text(label) },
         modifier = Modifier.heightIn(min = 48.dp),
+        shape = CircleShape,
         colors = FilterChipDefaults.filterChipColors(
             labelColor = palette.ink, selectedLabelColor = palette.inkInverse, selectedContainerColor = palette.accent,
         ),

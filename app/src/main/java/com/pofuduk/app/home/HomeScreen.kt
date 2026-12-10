@@ -1,5 +1,8 @@
 package com.pofuduk.app.home
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.shape.CircleShape
+import com.pofuduk.app.ui.InfoBadge
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -9,6 +12,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import com.pofuduk.core.model.LocationSource
+import com.pofuduk.app.ui.squish
+import com.pofuduk.app.ui.RoundIconButton
+import com.pofuduk.app.ui.PofudukIcons
+import com.pofuduk.app.ui.IconLabel
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.ripple
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -37,11 +49,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -65,7 +75,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -109,7 +118,6 @@ import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.quiz.QuizTexts
 import com.pofuduk.core.util.capitalizedFirstTurkish
 import com.pofuduk.core.util.startOfHour
-import java.time.Instant
 import java.time.ZoneId
 
 private val Scenario.turkishName: String
@@ -291,52 +299,80 @@ private fun Header(state: HomeUiState, onToggleSound: () -> Unit, onChangePlace:
     val place = state.snapshot?.place
     val zone = place?.timeZone ?: ZoneId.systemDefault()
     val canChange = state.demoScenario == null
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val info = @Composable { modifier: Modifier ->
         Column(
-            Modifier
-                .weight(1f)
-                .then(if (canChange) Modifier.clickable(onClickLabel = "Konumu değiştir", onClick = onChangePlace) else Modifier),
+            modifier.then(if (canChange) Modifier.clickable(onClickLabel = "Konumu değiştir", onClick = onChangePlace) else Modifier),
         ) {
-            Text(
-                (place?.displayName ?: "Pofuduk") + if (canChange) " ▾" else "",
-                color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (place != null) {
+                    val pin = if (place.source == LocationSource.GPS) PofudukIcons.LocationArrow else PofudukIcons.Pin
+                    Icon(pin, contentDescription = null, tint = palette.ink, modifier = Modifier.size(22.dp))
+                }
+                Text(
+                    place?.displayName ?: "Pofuduk", color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+                )
+                // Tapping the name changes the place.
+                if (canChange) {
+                    Icon(PofudukIcons.ChevronDown, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(14.dp))
+                }
+            }
             Text(TurkishFormatting.longDate(AppClock.now(), zone), color = palette.inkSecondary, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-                if (state.demoScenario != null) Badge("Örnek veri")
-                if (state.isStale) Badge("Güncel olmayabilir")
+                if (state.demoScenario != null) InfoBadge("Örnek veri")
+                if (state.isStale) InfoBadge("Güncel olmayabilir")
             }
             if (state.isLastKnownLocation) {
-                Row(Modifier.padding(top = 4.dp)) { Badge("Son bilinen konum · yenilemek için aşağı çek") }
+                Row(Modifier.padding(top = 4.dp)) { InfoBadge("Son bilinen konum · yenilemek için aşağı çek") }
             }
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedButton(onClick = onToggleSound, modifier = Modifier.heightIn(min = 48.dp), border = BorderStroke(1.dp, palette.accent)) {
-                Text(if (state.soundOn) "🔊 Ses açık" else "🔇 Ses kapalı", color = palette.ink)
-            }
-            TextButton(onClick = onSettings, modifier = Modifier.heightIn(min = 48.dp)) { Text("⚙️ Ayarlar", color = palette.ink) }
+    }
+    val buttons = @Composable {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RoundIconButton(PofudukIcons.Gear, "Ayarlar", onClick = onSettings)
+            RoundIconButton(
+                if (state.soundOn) PofudukIcons.SpeakerOn else PofudukIcons.SpeakerOff,
+                if (state.soundOn) "Ses açık" else "Ses kapalı",
+                onClick = onToggleSound,
+            )
+        }
+    }
+    // At large text the buttons get a row of their own, so the place name has the whole width.
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { buttons() }
+            info(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            info(Modifier.weight(1f))
+            buttons()
         }
     }
 }
 
 @Composable
-private fun Badge(text: String) {
+fun HomeCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val palette = LocalPalette.current
-    Text(
-        text, color = palette.inkInverse, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier
-            .background(palette.accent, RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 3.dp),
-    )
-}
-
-@Composable
-fun HomeCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val palette = LocalPalette.current
+    val shape = RoundedCornerShape(24.dp)
+    // A card that opens something springs under the finger, like the buttons.
+    val tap = if (onClick == null) {
+        Modifier
+    } else {
+        val interaction = remember { MutableInteractionSource() }
+        Modifier
+            .squish(interaction, pressedScale = 0.97f)
+            .clip(shape)
+            .clickable(interaction, ripple(), onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
+    }
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        modifier = modifier.fillMaxWidth().then(tap),
+        shape = shape,
         color = palette.surface,
         border = BorderStroke(1.dp, palette.surfaceStroke),
     ) {
@@ -417,45 +453,39 @@ private fun AskBar(
         if (focused && text.isEmpty() && !state.isListening) {
             Suggestions { focus.clearFocus(); onSuggestion(it) }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val line = palette.inkSecondary.copy(alpha = 0.45f)
             OutlinedTextField(
                 value = text,
                 onValueChange = onInput,
                 modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused },
                 maxLines = 3,
-                placeholder = { Text(if (state.isListening) "Dinliyorum…" else "Örn. “Akşam yağmur var mı?”") },
-                label = { Text(if (state.isListening) "Dinliyorum…" else "Pofuduk'a sor") },
+                shape = RoundedCornerShape(28.dp),
+                placeholder = {
+                    Text(
+                        when {
+                            state.isListening -> "Dinliyorum…"
+                            focused -> "Örn. “Akşam yağmur var mı?”"
+                            else -> "Pofuduk'a sor"
+                        },
+                    )
+                },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { onSend() }),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = palette.ink, unfocusedTextColor = palette.ink,
-                    focusedContainerColor = palette.surfaceStrong, unfocusedContainerColor = palette.surface,
-                    focusedBorderColor = palette.accent, unfocusedBorderColor = if (state.isListening) palette.accent else palette.inkSecondary,
-                    focusedLabelColor = palette.accent,
-                    unfocusedLabelColor = palette.inkSecondary, unfocusedPlaceholderColor = palette.inkSecondary,
-                    focusedPlaceholderColor = palette.inkSecondary,
+                    focusedContainerColor = palette.surfaceStrong, unfocusedContainerColor = palette.surfaceStrong,
+                    focusedBorderColor = palette.accent, unfocusedBorderColor = if (state.isListening) palette.accent else line,
+                    unfocusedPlaceholderColor = palette.inkSecondary, focusedPlaceholderColor = palette.inkSecondary,
                 ),
             )
-            val micColors = if (state.isListening) {
-                ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.inkInverse)
-            } else {
-                ButtonDefaults.buttonColors(containerColor = palette.surfaceStrong, contentColor = palette.ink)
-            }
-            Button(
-                onClick = onMic, colors = micColors,
-                // Outlined like the text field, so it stays visible on the pinned bar's surface.
-                border = if (state.isListening) null else BorderStroke(1.dp, palette.inkSecondary),
-                modifier = Modifier.heightIn(min = 48.dp).semantics {
-                    contentDescription = if (state.isListening) "Dinlemeyi bitir" else "Sesli sor"
-                },
-            ) { Text(if (state.isListening) "⏹" else "🎤", fontSize = 18.sp) }
+            RoundIconButton(
+                if (state.isListening) PofudukIcons.Stop else PofudukIcons.Mic,
+                if (state.isListening) "Dinlemeyi bitir" else "Sesli sor",
+                prominent = state.isListening, compact = !state.isListening, onClick = onMic,
+            )
             if (text.isNotBlank() && !state.isListening) {
-                Button(
-                    onClick = onSend,
-                    enabled = !state.isThinking,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.inkInverse),
-                ) { Text("Sor") }
+                RoundIconButton(PofudukIcons.Send, "Sor", prominent = true, enabled = !state.isThinking, onClick = onSend)
             }
         }
     }
@@ -503,7 +533,7 @@ private fun TemperatureHero(state: HomeUiState) {
 private fun AdviceCard(advice: List<String>) {
     val palette = LocalPalette.current
     HomeCard {
-        Text("Pofuduk'un önerileri", color = palette.ink, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+        IconLabel(PofudukIcons.Sparkles, "Pofuduk'un önerileri", palette.ink, Modifier.semantics { heading() }, iconColor = palette.accent)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             advice.forEach {
                 Text(
@@ -586,6 +616,7 @@ private fun ScenarioPicker(selected: Scenario, onSelect: (Scenario?) -> Unit) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Scenario.entries.forEach { s ->
                 FilterChip(
+                    shape = CircleShape,
                     selected = s == selected,
                     onClick = { onSelect(s) },
                     label = { Text(s.turkishName) },
@@ -649,14 +680,14 @@ private fun OpenMeteoLink(text: String) {
 @Composable
 private fun EntryCard(emoji: String, title: String, subtitle: String, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    HomeCard(Modifier.clickable(role = Role.Button, onClick = onClick)) {
+    HomeCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(emoji, fontSize = 28.sp, modifier = Modifier.clearAndSetSemantics {}) // decorative
+            Text(emoji, fontSize = 28.sp, modifier = Modifier.clearAndSetSemantics {}) // decorative, as on iOS
             Column(Modifier.weight(1f)) {
                 Text(title, color = palette.ink, fontWeight = FontWeight.Bold)
                 Text(subtitle, color = palette.inkSecondary, fontSize = 13.sp)
             }
-            Text("›", color = palette.inkSecondary, fontSize = 24.sp)
+            Icon(PofudukIcons.ChevronRight, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -667,11 +698,12 @@ private fun MGMStatusCard() {
     val palette = LocalPalette.current
     val uri = LocalUriHandler.current
     HomeCard {
-        Text("🛡️ Resmi MGM uyarıları", color = palette.ink, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+        IconLabel(PofudukIcons.ShieldCheck, "Resmi MGM uyarıları", palette.ink, Modifier.semantics { heading() }, iconColor = palette.accent)
         Text(ConfiguredMGMWarningProvider.UNAVAILABLE_REASON, color = palette.inkSecondary, fontSize = 14.sp)
-        Text(
-            "Resmi uyarıları mgm.gov.tr'de kontrol et ↗", color = palette.accent, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { uri.openUri(MGMOfficialPage.WARNINGS) }.padding(vertical = 14.dp),
+        IconLabel(
+            PofudukIcons.External, "Resmi uyarıları mgm.gov.tr'de kontrol et", palette.accent,
+            Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { uri.openUri(MGMOfficialPage.WARNINGS) }.padding(vertical = 14.dp),
+            fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
         )
     }
 }

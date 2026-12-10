@@ -1,5 +1,11 @@
 package com.pofuduk.app.quiz
 
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import com.pofuduk.app.ui.IconLabel
+import com.pofuduk.app.ui.PofudukIcons
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -59,6 +65,22 @@ fun QuizPage(content: @Composable ColumnScope.() -> Unit) {
     )
 }
 
+/** The big line of a result screen, led by its symbol. */
+@Composable
+private fun QuizTitle(icon: ImageVector, text: String, color: Color, fontSize: TextUnit) {
+    Row(
+        Modifier.semantics(mergeDescendants = true) { heading() },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(28.dp))
+        Text(
+            text, color = color, fontSize = fontSize, lineHeight = fontSize * 1.2f, fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false),
+        )
+    }
+}
+
 /** A question being asked: Pofuduk, the countdown, the four options and the joker. */
 @Composable
 fun QuizQuestionScreen(controller: QuizController, state: QuizUiState, session: QuizSession) {
@@ -105,7 +127,8 @@ fun QuizQuestionScreen(controller: QuizController, state: QuizUiState, session: 
         }
 
         QuizSecondaryButton(
-            if (session.jokerUsed) "✓ ${QuizTexts.JOKER_SPENT}" else "◐ ${QuizTexts.JOKER_AVAILABLE}",
+            if (session.jokerUsed) QuizTexts.JOKER_SPENT else QuizTexts.JOKER_AVAILABLE,
+            icon = if (session.jokerUsed) PofudukIcons.Check else PofudukIcons.HalfCircle,
             onClick = controller::useJoker,
             enabled = session.canUseJoker,
             modifier = Modifier.alpha(if (session.jokerUsed) 0.65f else 1f),
@@ -135,10 +158,12 @@ private fun QuizHeader(session: QuizSession) {
                 Text(score, color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Text(
-            "${if (session.isFinalQuestion) "★" else "📊"} ${level.turkishName} · ${QuizTexts.number(QuizScoringEngine.points(level))} puan",
-            color = palette.inkInverse, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-            modifier = Modifier.background(palette.accent, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 4.dp),
+        IconLabel(
+            if (session.isFinalQuestion) PofudukIcons.Star else PofudukIcons.BarChart,
+            "${level.turkishName} · ${QuizTexts.number(QuizScoringEngine.points(level))} puan",
+            palette.inkInverse,
+            Modifier.background(palette.accent, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 4.dp),
+            fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
         )
     }
 }
@@ -155,15 +180,20 @@ private fun QuizFinalBanner() {
         )
         value
     }
-    Text(
-        "✨ FİNAL ✨",
-        color = Color(0.14f, 0.10f, 0.02f), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold,
-        modifier = Modifier
+    val gold = Color(0.14f, 0.10f, 0.02f)
+    Row(
+        Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .background(Color(1.0f, 0.84f, 0.36f), RoundedCornerShape(22.dp))
             .padding(horizontal = 26.dp, vertical = 8.dp)
             .clearAndSetSemantics { contentDescription = "Final sorusu"; heading() },
-    )
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(PofudukIcons.Sparkles, contentDescription = null, tint = gold, modifier = Modifier.size(24.dp))
+        Text("FİNAL", color = gold, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        Icon(PofudukIcons.Sparkles, contentDescription = null, tint = gold, modifier = Modifier.size(24.dp))
+    }
 }
 
 /** After a right answer: the points, the explanation and the way on. */
@@ -175,11 +205,7 @@ fun QuizCorrectScreen(controller: QuizController, state: QuizUiState, session: Q
         QuizPage {
             QuizHeader(session)
             QuizMascot(state.appearance, size = if (session.isFinalQuestion) 160.dp else 120.dp, description = "Pofuduk seviniyor")
-            Text(
-                if (session.isFinalQuestion) "✓ Final doğru!" else "✓ Doğru!",
-                color = QuizColors.success, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() },
-            )
+            QuizTitle(PofudukIcons.Check, if (session.isFinalQuestion) "Final doğru!" else "Doğru!", QuizColors.success, 32.sp)
             Text("+${QuizTexts.number(points)} puan", color = palette.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
 
             if (session.result?.isSuccess == true) {
@@ -205,11 +231,7 @@ fun QuizFailureScreen(controller: QuizController, state: QuizUiState, session: Q
     val timedOut = result.outcome == QuizResult.Outcome.TIMED_OUT
     QuizPage {
         QuizMascot(state.appearance, size = 130.dp, description = if (timedOut) "Pofuduk şaşırdı" else "Pofuduk üzüldü")
-        Text(
-            "${if (timedOut) "⏰" else "✗"} ${text.title}",
-            color = QuizColors.danger, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() },
-        )
+        QuizTitle(if (timedOut) PofudukIcons.Stopwatch else PofudukIcons.Cross, text.title, QuizColors.danger, 28.sp)
         HomeCard {
             val center = Modifier.fillMaxWidth()
             Text(
@@ -259,10 +281,7 @@ fun QuizSuccessScreen(controller: QuizController, state: QuizUiState, session: Q
     Box(Modifier.fillMaxSize()) {
         QuizPage {
             QuizMascot(state.appearance, size = 170.dp, description = "Pofuduk kutlama yapıyor")
-            Text(
-                "🏆 ${text.title}", color = palette.ink, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() },
-            )
+            QuizTitle(PofudukIcons.Trophy, text.title, palette.ink, 28.sp)
             Text(text.message, color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             QuizStatRows(text.rows)
             QuizPrimaryButton("Yeniden Oyna", controller::startGame)

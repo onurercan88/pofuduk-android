@@ -1,5 +1,9 @@
 package com.pofuduk.app.minigame
 
+import com.pofuduk.app.R
+import com.pofuduk.app.ui.IconLabel
+import com.pofuduk.app.ui.PofudukIcons
+import com.pofuduk.app.ui.PillButton
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -8,7 +12,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,7 +23,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -38,7 +40,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -177,7 +178,8 @@ private tailrec fun Context.activity(): Activity? = when (this) {
 @Composable
 private fun Field(controller: WeatherAdventureController, state: WeatherAdventureUiState, modifier: Modifier) {
     val reducesMotion = rememberReduceMotion()
-    val scene = remember(controller) { AdventureScene() }
+    val resources = LocalContext.current.resources
+    val scene = remember(controller) { AdventureScene(resources.getFont(R.font.nunito)) }
     DisposableEffect(controller, scene) {
         controller.onReset = scene::reset
         controller.onEvents = { scene.show(it, controller.engine?.playerX ?: 1.0, reducesMotion) }
@@ -307,16 +309,8 @@ private fun AdventureCard(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 internal fun AdventureButton(title: String, modifier: Modifier = Modifier, prominent: Boolean = true, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    Button(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), // two fit side by side without wrapping
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (prominent) palette.accent else palette.accent.copy(alpha = 0.14f),
-            contentColor = if (prominent) palette.inkInverse else palette.accent,
-        ),
-    ) { Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+    // Narrow sides: two fit side by side without wrapping.
+    PillButton(title, onClick, modifier, primary = prominent, horizontalPadding = 12.dp)
 }
 
 /** All sentences at once with the spoken word marked, so nothing moves or changes size while Pofuduk reads. */
@@ -410,9 +404,10 @@ private fun ResultCard(controller: WeatherAdventureController, state: WeatherAdv
             Text("Toplam puan", color = palette.inkSecondary, fontSize = 13.sp)
         }
         if (result.isNewRecord) {
-            Text(
-                "🏆 ${WeatherAdventureTexts.NEW_RECORD}", color = palette.inkInverse, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.background(palette.accent, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
+            IconLabel(
+                PofudukIcons.Trophy, WeatherAdventureTexts.NEW_RECORD, palette.inkInverse,
+                Modifier.background(palette.accent, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             )
         }
         val figures = listOf(

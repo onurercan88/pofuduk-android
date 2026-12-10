@@ -94,6 +94,6 @@ fun PofudukTheme(forceDark: Boolean = false, forceLight: Boolean = false, conten
         lightColorScheme(primary = palette.accent, onPrimary = palette.inkInverse, surface = palette.surfaceStrong, onSurface = palette.ink)
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides palette) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme, typography = PofudukTypography, content = content)
     }
 }

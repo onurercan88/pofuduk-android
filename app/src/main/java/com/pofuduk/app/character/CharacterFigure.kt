@@ -1,5 +1,9 @@
 package com.pofuduk.app.character
 
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Canvas
+import android.graphics.BlurMaskFilter
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -86,10 +90,9 @@ fun DrawScope.drawPofuduk(appearance: CharacterAppearance, time: Double, cloudPa
     val tossing = reaction?.kind == TapReaction.TOSS_GLASSES
 
     // Ground shadow
-    val shadowWidth = 130f - motion.bob
     // No ground under him in the mini game's sky.
     if (showsShadow) {
-        drawOval(Color.Black.copy(alpha = 0.08f), topLeft = Offset(100 - shadowWidth / 2, 184f), size = Size(shadowWidth, 16f))
+        drawSoftOval(Color.Black.copy(alpha = 0.12f), Offset(100f, 192f), width = 142f - motion.bob, height = 22f)
     }
 
     val bottom = Offset(100f, 200f)
@@ -103,8 +106,8 @@ fun DrawScope.drawPofuduk(appearance: CharacterAppearance, time: Double, cloudPa
         }
         if (theme == WeatherTheme.WINDY && mood != CharacterMood.SLEEPING) drawKite(time)
 
-        // Body: soft shadow, gradient fill, highlight, outline.
-        translate(0f, 6f) { drawPath(cloudPath, CharacterColors.cloudShade.copy(alpha = 0.35f)) }
+        // Body: soft halo, gradient fill, highlight, outline.
+        drawImage(haloOf(cloudPath), Offset(-HALO_MARGIN, 6f - HALO_MARGIN))
         drawPath(cloudPath, Brush.verticalGradient(listOf(CharacterColors.cloudTop, CharacterColors.cloudBottom), 0f, 200f))
         drawPath(cloudPath, Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f), Color.Transparent), Offset(80f, 50f), 70f))
         drawPath(cloudPath, CharacterColors.cloudShade.copy(alpha = 0.55f), style = Stroke(1.5f))
@@ -117,6 +120,34 @@ fun DrawScope.drawPofuduk(appearance: CharacterAppearance, time: Double, cloudPa
             drawUmbrellaHat(time, Offset(106f, 6f), if (reaction?.kind == TapReaction.SPIN_UMBRELLA_HAT) reaction.progress else null)
         }
         drawMoodDecorations(mood, time)
+    }
+}
+
+private const val HALO_MARGIN = 30f
+private var haloImage: ImageBitmap? = null
+
+/**
+ * The soft glow around the body, blurred once into a small picture (one pixel per design unit; stretching a blur
+ * costs nothing in looks). Off screen a blur works on every Android version and is not redone every frame.
+ */
+private fun haloOf(cloudPath: Path): ImageBitmap = haloImage ?: ImageBitmap(
+    (200 + 2 * HALO_MARGIN).toInt(), (200 + 2 * HALO_MARGIN).toInt(),
+).also { image ->
+    val paint = Paint()
+    paint.color = CharacterColors.cloudShade.copy(alpha = 0.6f)
+    paint.asFrameworkPaint().maskFilter = BlurMaskFilter(12f, BlurMaskFilter.Blur.NORMAL)
+    Canvas(image).apply {
+        translate(HALO_MARGIN, HALO_MARGIN)
+        drawPath(cloudPath, paint)
+    }
+    haloImage = image
+}
+
+/** An oval that fades out towards its edge (cheeks, the shadow on the ground), without a blur effect. */
+private fun DrawScope.drawSoftOval(color: Color, center: Offset, width: Float, height: Float) {
+    scale(1f, height / width, center) {
+        val brush = Brush.radialGradient(0f to color, 0.6f to color.copy(alpha = color.alpha * 0.85f), 1f to color.copy(alpha = 0f), center = center, radius = width / 2)
+        drawCircle(brush, width / 2, center)
     }
 }
 
@@ -163,7 +194,7 @@ private fun DrawScope.drawFace(appearance: CharacterAppearance, time: Double, we
     }
 
     // Cheeks
-    for (x in listOf(54f, 146f)) drawOval(CharacterColors.cheek.copy(alpha = 0.45f), Offset(x - 12, 131.5f), Size(24f, 13f))
+    for (x in listOf(54f, 146f)) drawSoftOval(CharacterColors.cheek.copy(alpha = 0.6f), Offset(x, 138f), width = 29f, height = 17f)
 
     if (!wearsSunglasses) {
         for (x in listOf(75f, 125f)) drawEye(eyeStyle, Offset(x, 116f), blink, look)

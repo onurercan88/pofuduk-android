@@ -1,5 +1,10 @@
 package com.pofuduk.app.longrange
 
+import androidx.compose.material3.Icon
+import com.pofuduk.app.ui.InfoBadge
+import com.pofuduk.app.ui.PofudukIcons
+import com.pofuduk.app.ui.PillButton
+import com.pofuduk.app.ui.CloseButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,14 +32,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -111,7 +113,7 @@ fun LongRangeDialog(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Önümüzdeki Günler", color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f).semantics { heading() })
-                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Kapat", color = palette.accent) }
+                CloseButton(onDismiss)
             }
             when (state) {
                 LongRangeUiState.Loading -> HomeCard {
@@ -122,16 +124,16 @@ fun LongRangeDialog(
                 }
                 is LongRangeUiState.Failed -> HomeCard {
                     Text(state.message, color = palette.ink)
-                    OutlinedButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) { Text("Tekrar dene", color = palette.ink) }
+                    PillButton("Tekrar dene", onRetry, primary = false)
                 }
                 is LongRangeUiState.Loaded -> {
                     // The subtitles are on the home screen, so this closes the screen, like the travel screen does.
-                    Button(
-                        onClick = onNarrate,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    PillButton(
+                        "Pofuduk anlatsın", onNarrate,
+                        Modifier.fillMaxWidth()
                             .semantics { contentDescription = "Pofuduk anlatsın. Raporu bölüm bölüm anlatır; altyazı ana ekranda görünür." },
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.inkInverse),
-                    ) { Text("🔊 Pofuduk anlatsın", fontWeight = FontWeight.SemiBold) }
+                        icon = PofudukIcons.SpeakerOn,
+                    )
                     Report(state.analysis, nextDays)
                 }
             }
@@ -172,7 +174,7 @@ private fun Header(analysis: LongRangeAnalysis) {
                 Text(analysis.placeName, color = palette.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("Analiz: ${stamp(report.generatedAt)}", color = palette.ink, fontSize = 13.sp)
                 if (analysis.isDemo) {
-                    Badge("Örnek veri — gerçek tahmin değil")
+                    InfoBadge("Örnek veri — gerçek tahmin değil")
                 } else {
                     // Each model has its own run: they start at different hours and one may be a day behind.
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -183,19 +185,10 @@ private fun Header(analysis: LongRangeAnalysis) {
                         }
                     }
                 }
-                if (report.isStale || report.isCachedFallback) Badge("Güncel olmayan veri")
+                if (report.isStale || report.isCachedFallback) InfoBadge("Güncel olmayan veri")
             }
         }
     }
-}
-
-@Composable
-private fun Badge(text: String) {
-    val palette = LocalPalette.current
-    Text(
-        text, color = palette.inkInverse, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.background(palette.accent, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
-    )
 }
 
 @Composable
@@ -254,7 +247,10 @@ private fun CollapsibleCard(title: String, content: @Composable ColumnScope.() -
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f)) { CardTitle(title) }
-            Text(if (expanded) "▴" else "▾", color = palette.accent, fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics {})
+            Icon(
+                if (expanded) PofudukIcons.ChevronUp else PofudukIcons.ChevronDown,
+                contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp),
+            )
         }
         if (expanded) content()
     }
@@ -450,7 +446,7 @@ private fun AgreementList(confidence: ForecastConfidence, note: String) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // Shape and text, so the meaning never depends on colour.
-            Text(symbol(item.agreement), color = palette.accent, fontSize = 18.sp, modifier = Modifier.clearAndSetSemantics {})
+            Icon(symbol(item.agreement), contentDescription = null, tint = palette.accent, modifier = Modifier.padding(top = 2.dp).size(18.dp))
             Column {
                 Text(periodTitle(item.period), color = palette.ink, fontWeight = FontWeight.Bold)
                 Text(item.agreement.turkishName, color = palette.ink)
@@ -467,10 +463,10 @@ private fun periodTitle(period: ForecastPeriod) = when (period) {
 }
 
 private fun symbol(agreement: ForecastAgreement) = when (agreement) {
-    ForecastAgreement.HIGH -> "✓"
-    ForecastAgreement.PARTIAL -> "◐"
-    ForecastAgreement.LOW -> "⚠"
-    ForecastAgreement.INSUFFICIENT -> "?"
+    ForecastAgreement.HIGH -> PofudukIcons.Check
+    ForecastAgreement.PARTIAL -> PofudukIcons.HalfCircle
+    ForecastAgreement.LOW -> PofudukIcons.Warning
+    ForecastAgreement.INSUFFICIENT -> PofudukIcons.Question
 }
 
 // Details
@@ -543,9 +539,10 @@ private fun MemberPicker(members: List<Int>, selected: Int, onSelect: (Int) -> U
     val palette = LocalPalette.current
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("Senaryo: ${LongRangeAnalysis.memberName(selected)} ▾", color = palette.ink)
-        }
+        PillButton(
+            "Senaryo: ${LongRangeAnalysis.memberName(selected)}", { open = true },
+            trailingIcon = PofudukIcons.ChevronDown, primary = false,
+        )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             members.forEach { number ->
                 DropdownMenuItem(text = { Text(LongRangeAnalysis.memberName(number)) }, onClick = { onSelect(number); open = false })

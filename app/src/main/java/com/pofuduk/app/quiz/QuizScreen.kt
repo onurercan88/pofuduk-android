@@ -1,5 +1,10 @@
 package com.pofuduk.app.quiz
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import com.pofuduk.app.ui.PofudukIcons
+import com.pofuduk.app.ui.CloseButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -75,10 +80,8 @@ fun QuizDialog(controller: QuizController, onClose: () -> Unit) {
                     .background(Brush.verticalGradient(backgroundGradient(theme, palette.isDark)))
                     .windowInsetsPadding(WindowInsets.safeDrawing),
             ) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-                    TextButton(onClick = back, modifier = Modifier.heightIn(min = 48.dp).align(Alignment.CenterStart)) {
-                        Text(if (showsHistory) "‹ Geri" else "Kapat", color = palette.accent, fontWeight = FontWeight.SemiBold)
-                    }
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    CloseButton(back, Modifier.align(Alignment.CenterStart), text = if (showsHistory) "‹ Geri" else "Kapat")
                     Text(
                         if (showsHistory) "İstatistiklerim" else QuizTexts.CARD_TITLE,
                         color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
@@ -148,7 +151,7 @@ private fun QuizStartScreen(controller: QuizController, state: QuizUiState, onHi
                     QuizResultViewModel.Row("En iyi başarı", "%${history.bestPercentage}"),
                 ),
             )
-            QuizSecondaryButton("📋 Tüm istatistiklerim", onHistory)
+            QuizSecondaryButton("Tüm istatistiklerim", onHistory, icon = PofudukIcons.BarChart)
         }
     }
 }
@@ -203,14 +206,21 @@ private fun QuizHistoryScreen(controller: QuizController, state: QuizUiState, on
             missed.forEach { question ->
                 val open = openId == question.id
                 HomeCard {
-                    Text(
-                        "${if (open) "▾" else "▸"} ${question.question}", color = palette.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
+                    Row(
+                        Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
                             .clickable(role = Role.Button) { openId = if (open) null else question.id }
-                            .semantics { stateDescription = if (open) "açık" else "kapalı" },
-                    )
+                            .semantics(mergeDescendants = true) { stateDescription = if (open) "açık" else "kapalı" },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            if (open) PofudukIcons.ChevronDown else PofudukIcons.ChevronRight,
+                            contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp),
+                        )
+                        Text(question.question, color = palette.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    }
                     if (open) {
                         Text(QuizTexts.spokenCorrectAnswer(question), color = palette.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         Text(question.explanation, color = palette.ink, fontSize = 15.sp, lineHeight = 21.sp)

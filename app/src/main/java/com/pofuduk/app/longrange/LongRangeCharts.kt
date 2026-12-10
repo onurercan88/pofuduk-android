@@ -1,5 +1,6 @@
 package com.pofuduk.app.longrange
 
+import com.pofuduk.app.ui.theme.Nunito
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -117,7 +118,7 @@ internal fun LongRangeChart(
 ) {
     val palette = LocalPalette.current
     val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(color = palette.ink, fontSize = 11.sp)
+    val labelStyle = TextStyle(color = palette.ink, fontSize = 11.sp, fontFamily = Nunito)
     val gridColor = palette.inkSecondary.copy(alpha = 0.2f)
     val axisDays = LongRangeFormat.axisDays(analysis)
     val domainEnd = LongRangeFormat.domainEnd(analysis).toFloat()

@@ -199,6 +199,15 @@ Updated: 2026-11-20
       "15. soru" and "8. günden" stay ordinals. 525 core tests green (4 opt-in skipped)
 - [ ] (you) Not heard on an Android voice
 
+## Done (look closer to iOS, 2026-12-10 — no version bump yet, not on Play)
+- [x] Own vector symbols (`ui/Icons.kt`) instead of emoji; shared buttons, badge and speech bubble (`ui/Components.kt`):
+      round header buttons, capsule ask field, gradient + shadow main buttons, press spring; soft halo and cheeks on Pofuduk.
+      Clothing item symbols and the 🔭 🧳 🧠 home cards stay emoji (as on iOS; owner's wish). Behaviour unchanged
+- [x] 525 core tests green (4 opt-in skipped); emulator: home, settings, clothing, travel, long range, quiz, mini game,
+      night, large text. Not tried on a real phone
+- [x] Rounded font Nunito (variable, OFL 1.1; `res/font/nunito.ttf`, license in `assets/licenses/`), owner OK'd the
+      download 2026-12-10; also in the long-range charts and the mini game labels
+
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
 - [x] Upload keystore, Play Console account + app, app content, store listing (2026-11-23)

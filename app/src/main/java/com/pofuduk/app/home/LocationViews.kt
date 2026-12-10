@@ -1,5 +1,9 @@
 package com.pofuduk.app.home
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.pofuduk.app.ui.PofudukIcons
+import com.pofuduk.app.ui.PillButton
+import com.pofuduk.app.ui.CloseButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,14 +19,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,21 +68,18 @@ fun LocationPromptCard(prompt: LocationPrompt, onAllow: () -> Unit, onOpenSettin
         )
         Text(message, color = palette.inkSecondary, fontSize = 16.sp, lineHeight = 22.sp)
         Spacer(Modifier.padding(2.dp))
-        val primary = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.inkInverse)
+        val wide = Modifier.fillMaxWidth()
         when {
-            !blocked -> Button(onClick = onAllow, colors = primary, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(if (prompt == LocationPrompt.Explanation) "📍 Konumumu kullan" else "Tekrar dene", fontSize = 16.sp)
-            }
-            else -> Button(
-                onClick = { onOpenSettings(issue == LocationIssue.SERVICES_DISABLED) }, colors = primary,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Text(if (issue == LocationIssue.SERVICES_DISABLED) "Konum servislerini aç" else "Ayarlardan izin ver", fontSize = 16.sp)
-            }
+            !blocked -> PillButton(
+                if (prompt == LocationPrompt.Explanation) "Konumumu kullan" else "Tekrar dene", onAllow, wide,
+                icon = PofudukIcons.LocationArrow.takeIf { prompt == LocationPrompt.Explanation },
+            )
+            else -> PillButton(
+                if (issue == LocationIssue.SERVICES_DISABLED) "Konum servislerini aç" else "Ayarlardan izin ver",
+                { onOpenSettings(issue == LocationIssue.SERVICES_DISABLED) }, wide,
+            )
         }
-        OutlinedButton(onClick = onChooseCity, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text("🏙️ Şehir veya ilçe seç", color = palette.ink, fontSize = 16.sp)
-        }
+        PillButton("Şehir veya ilçe seç", onChooseCity, wide, icon = PofudukIcons.City, primary = false)
     }
 }
 
@@ -110,16 +107,18 @@ fun LocationPickerDialog(
                     "Konum seç", color = palette.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Kapat", color = palette.accent) }
+                CloseButton(onDismiss)
             }
-            OutlinedButton(onClick = onUseDevice, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text("📍 Konumumu kullan", color = palette.ink)
-            }
+            PillButton(
+                "Konumumu kullan", onUseDevice, Modifier.fillMaxWidth().padding(top = 8.dp),
+                icon = PofudukIcons.LocationArrow, primary = false,
+            )
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it; onSearch(it) },
                 label = { Text("İl veya ilçe ara") },
                 singleLine = true,
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = palette.ink, unfocusedTextColor = palette.ink,
@@ -181,11 +180,8 @@ fun FailedCard(reason: String, onRetry: () -> Unit, onChooseCity: () -> Unit) {
         Text("Hava durumu alınamadı", color = palette.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
         Text(reason, color = palette.inkSecondary, fontSize = 16.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(
-                onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.inkInverse),
-            ) { Text("Tekrar dene") }
-            OutlinedButton(onClick = onChooseCity, modifier = Modifier.heightIn(min = 48.dp)) { Text("Şehir seç", color = palette.ink) }
+            PillButton("Tekrar dene", onRetry)
+            PillButton("Şehir seç", onChooseCity, primary = false)
         }
     }
 }

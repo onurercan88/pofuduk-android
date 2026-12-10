@@ -1,5 +1,15 @@
 package com.pofuduk.app.quiz
 
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import com.pofuduk.app.ui.squish
+import com.pofuduk.app.ui.accentBrush
+import com.pofuduk.app.ui.IconLabel
+import com.pofuduk.app.ui.PofudukIcons
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -97,22 +107,38 @@ fun isLargeText(): Boolean = LocalDensity.current.fontScale >= 1.5f
 @Composable
 fun QuizPrimaryButton(text: String, onClick: () -> Unit) {
     val palette = LocalPalette.current
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(18.dp)
     Button(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-        shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.inkInverse),
+        interactionSource = interaction,
+        modifier = Modifier
+            .fillMaxWidth()
+            .squish(interaction, pressedScale = 0.97f)
+            .heightIn(min = 50.dp)
+            .shadow(6.dp, shape, ambientColor = palette.accent, spotColor = palette.accent)
+            .background(accentBrush(palette.accent), shape),
+        shape = shape,
+        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = palette.inkInverse),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
     ) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
 }
 
 @Composable
-fun QuizSecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun QuizSecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+) {
     val palette = LocalPalette.current
+    val interaction = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
+        interactionSource = interaction,
+        modifier = modifier.fillMaxWidth().squish(interaction, pressedScale = 0.97f).heightIn(min = 48.dp),
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.5.dp, palette.accent),
         colors = ButtonDefaults.buttonColors(
@@ -120,7 +146,12 @@ fun QuizSecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = 
             disabledContainerColor = palette.surfaceStrong, disabledContentColor = palette.ink,
         ),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-    ) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.padding(end = 8.dp).size(20.dp))
+        }
+        Text(text, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    }
 }
 
 /** [text] with the word Pofuduk is saying marked (the home screen's marking). */
@@ -183,9 +214,10 @@ fun QuizOptionRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(quizMarked(text, spokenWord), color = palette.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 if (mark != QuizMark.PLAIN) {
-                    Text(
-                        if (mark == QuizMark.CORRECT) "✓ Doğru cevap" else "✗ Senin cevabın (yanlış)",
-                        color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    IconLabel(
+                        if (mark == QuizMark.CORRECT) PofudukIcons.Check else PofudukIcons.Cross,
+                        if (mark == QuizMark.CORRECT) "Doğru cevap" else "Senin cevabın (yanlış)",
+                        color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
@@ -199,7 +231,10 @@ fun QuizExplanationCard(question: QuizQuestion, spokenWord: TextRange? = null) {
     val palette = LocalPalette.current
     val uri = LocalUriHandler.current
     HomeCard {
-        Text("💡 Neden?", color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+        IconLabel(
+            PofudukIcons.Bulb, "Neden?", palette.ink, Modifier.semantics(mergeDescendants = true) { heading() },
+            fontSize = 17.sp, iconColor = QuizColors.warning,
+        )
         Text(quizMarked(question.explanation, spokenWord), color = palette.ink, fontSize = 16.sp, lineHeight = 22.sp)
         question.sourceLink?.let { link ->
             QuizSourceLink(question.sourceName) { runCatching { uri.openUri(link.toString()) } }
@@ -209,11 +244,15 @@ fun QuizExplanationCard(question: QuizQuestion, spokenWord: TextRange? = null) {
 
 @Composable
 fun QuizSourceLink(sourceName: String, onClick: () -> Unit) {
-    Text(
-        "Kaynak: $sourceName ↗",
-        color = LocalPalette.current.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp),
-    )
+    val accent = LocalPalette.current.accent
+    Row(
+        Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("Kaynak: $sourceName", color = accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
+        Icon(PofudukIcons.External, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+    }
 }
 
 /** Words of Pofuduk's that are nowhere else on the screen (the joker, the champion). */
@@ -238,11 +277,11 @@ fun QuizCountdown(state: QuizUiState) {
         QuizTimerUrgency.CRITICAL -> QuizColors.danger
     }
     val (icon, warning) = when {
-        state.isCountdownWaiting -> "🔊" to "Okuma bitince başlar"
-        urgency == QuizTimerUrgency.CALM -> "⏱" to "saniye"
-        urgency == QuizTimerUrgency.HALFWAY -> "⏳" to "Sürenin yarısı geçti"
-        urgency == QuizTimerUrgency.ATTENTION -> "❗" to "Son 10 saniye!"
-        else -> "⚠️" to "Son 5 saniye!"
+        state.isCountdownWaiting -> PofudukIcons.SpeakerOn to "Okuma bitince başlar"
+        urgency == QuizTimerUrgency.CALM -> PofudukIcons.Stopwatch to "saniye"
+        urgency == QuizTimerUrgency.HALFWAY -> PofudukIcons.Hourglass to "Sürenin yarısı geçti"
+        urgency == QuizTimerUrgency.ATTENTION -> PofudukIcons.Exclamation to "Son 10 saniye!"
+        else -> PofudukIcons.Warning to "Son 5 saniye!"
     }
     val urgent = urgency >= QuizTimerUrgency.ATTENTION
     val fraction by animateFloatAsState(
@@ -263,16 +302,16 @@ fun QuizCountdown(state: QuizUiState) {
             Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(color, CircleShape))
         }
         Box(contentAlignment = Alignment.Center) {
-            Text(
-                "⏳ Sürenin yarısı geçti", fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                modifier = Modifier.alpha(0f).clearAndSetSemantics {},
+            // The hidden line holds the room of the largest warning.
+            CountdownLine(
+                PofudukIcons.Hourglass, "Sürenin yarısı geçti", Color.Transparent, 17.sp, FontWeight.Bold,
+                Modifier.alpha(0f).clearAndSetSemantics {},
             )
-            Text(
-                "$icon $warning",
-                color = if (urgency >= QuizTimerUrgency.HALFWAY) color else palette.inkSecondary,
-                fontSize = if (urgent) 17.sp else 13.sp,
-                fontWeight = if (urgent) FontWeight.Bold else FontWeight.Medium,
-                textAlign = TextAlign.Center,
+            CountdownLine(
+                icon, warning,
+                if (urgency >= QuizTimerUrgency.HALFWAY) color else palette.inkSecondary,
+                if (urgent) 17.sp else 13.sp,
+                if (urgent) FontWeight.Bold else FontWeight.Medium,
                 modifier = Modifier.clearAndSetSemantics {
                     contentDescription = warning
                     // TalkBack says the last ten and five seconds by itself.
@@ -280,6 +319,21 @@ fun QuizCountdown(state: QuizUiState) {
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun CountdownLine(
+    icon: ImageVector,
+    text: String,
+    color: Color,
+    fontSize: TextUnit,
+    fontWeight: FontWeight,
+    modifier: Modifier,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Text(text, color = color, fontSize = fontSize, fontWeight = fontWeight, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
     }
 }
 
@@ -323,12 +377,17 @@ fun QuizMascot(
                 showsEffects = false,
             )
         }
-        val alert = when (urgency) {
-            QuizTimerUrgency.CRITICAL -> "‼️"
-            QuizTimerUrgency.ATTENTION -> "❗️"
-            else -> null
+        val marks = when (urgency) {
+            QuizTimerUrgency.CRITICAL -> 2
+            QuizTimerUrgency.ATTENTION -> 1
+            else -> 0
         }
-        alert?.let { Text(it, fontSize = (size.value * 0.2f).sp, modifier = Modifier.align(Alignment.TopEnd)) }
+        val danger = QuizColors.danger
+        Row(Modifier.align(Alignment.TopEnd)) {
+            repeat(marks) {
+                Icon(PofudukIcons.Exclamation, contentDescription = null, tint = danger, modifier = Modifier.size(size * 0.22f))
+            }
+        }
     }
 }
 

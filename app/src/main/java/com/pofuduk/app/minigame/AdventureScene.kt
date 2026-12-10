@@ -33,7 +33,7 @@ import android.graphics.Paint as TextPaint
  * Draws the game that [WeatherAdventureController] runs (the iOS `WeatherAdventureScene`). It holds no game state:
  * every frame it draws things where the engine says they are, plus its own short effects.
  */
-internal class AdventureScene {
+internal class AdventureScene(labelFace: Typeface) {
     private val art = AdventureArt()
 
     /** Animation time; stands still while the game is paused. */
@@ -58,7 +58,8 @@ internal class AdventureScene {
 
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        typeface = labelFace
+        fontVariationSettings = "'wght' 800"
     }
 
     /** An empty sky for a new game. */

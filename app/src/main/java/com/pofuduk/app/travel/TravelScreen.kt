@@ -1,5 +1,10 @@
 package com.pofuduk.app.travel
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import com.pofuduk.app.ui.PofudukIcons
+import com.pofuduk.app.ui.PillButton
+import com.pofuduk.app.ui.CloseButton
 import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,10 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -76,12 +78,12 @@ fun TravelDialog(t: TravelUiState, viewModel: HomeViewModel, onDismiss: () -> Un
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Seyahat Hava Durumu", color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f).semantics { heading() })
-                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Kapat", color = palette.accent) }
+                CloseButton(onDismiss)
             }
 
             Title("Nereye?")
             OutlinedTextField(
-                value = t.query, onValueChange = viewModel::travelQuery, singleLine = true,
+                value = t.query, onValueChange = viewModel::travelQuery, singleLine = true, shape = RoundedCornerShape(18.dp),
                 label = { Text("Şehir veya ilçe") }, modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = palette.ink, unfocusedTextColor = palette.ink,
@@ -101,14 +103,17 @@ fun TravelDialog(t: TravelUiState, viewModel: HomeViewModel, onDismiss: () -> Un
 
             Title("Ne zaman?")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { pickDate(t.departure, today) { d -> viewModel.setTravelDates(d, t.returnDate) } },
-                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Gidiş: ${label(t.departure)}", color = palette.ink) }
+                PillButton(
+                    "Gidiş: ${label(t.departure)}", { pickDate(t.departure, today) { d -> viewModel.setTravelDates(d, t.returnDate) } },
+                    icon = PofudukIcons.Calendar, primary = false,
+                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(
-                    onClick = { pickDate(t.returnDate ?: t.departure.plusDays(1), t.departure) { d -> viewModel.setTravelDates(t.departure, d) } },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(t.returnDate?.let { "Dönüş: ${label(it)}" } ?: "Dönüş tarihi ekle", color = palette.ink) }
+                PillButton(
+                    t.returnDate?.let { "Dönüş: ${label(it)}" } ?: "Dönüş tarihi ekle",
+                    { pickDate(t.returnDate ?: t.departure.plusDays(1), t.departure) { d -> viewModel.setTravelDates(t.departure, d) } },
+                    icon = PofudukIcons.Calendar, primary = false,
+                )
                 if (t.returnDate != null) {
                     TextButton(onClick = { viewModel.setTravelDates(t.departure, null) }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Kaldır", color = palette.accent)
@@ -117,22 +122,16 @@ fun TravelDialog(t: TravelUiState, viewModel: HomeViewModel, onDismiss: () -> Un
             }
             Text("En fazla ${TravelWeatherSummaryEngine.MAX_TRAVEL_DAYS} gün gösterilir.", color = palette.inkSecondary, fontSize = 13.sp)
 
-            Button(
-                onClick = viewModel::showTravelWeather, enabled = t.destination != null && !t.isLoading,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.inkInverse),
-            ) {
-                if (t.isLoading) CircularProgressIndicator(color = palette.inkInverse, modifier = Modifier.heightIn(max = 24.dp))
-                else Text("Hava durumunu göster", fontWeight = FontWeight.SemiBold)
-            }
+            PillButton(
+                "Hava durumunu göster", viewModel::showTravelWeather, Modifier.fillMaxWidth(),
+                enabled = t.destination != null && !t.isLoading, loading = t.isLoading,
+            )
             t.error?.let { Text(it, color = palette.inkSecondary) }
 
             t.summary?.let { s ->
                 Card {
                     Text(s.briefing.fullText, color = palette.ink, fontSize = 17.sp, lineHeight = 24.sp)
-                    OutlinedButton(onClick = viewModel::speakTravel, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("🔊 Pofuduk anlatsın", color = palette.ink)
-                    }
+                    PillButton("Pofuduk anlatsın", viewModel::speakTravel, icon = PofudukIcons.SpeakerOn, primary = false)
                 }
                 if (s.days.isNotEmpty()) {
                     Title("Günlük")
@@ -151,7 +150,12 @@ fun TravelDialog(t: TravelUiState, viewModel: HomeViewModel, onDismiss: () -> Un
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("${TurkishFormatting.shortTemperature(day.maxTemperature)} / ${TurkishFormatting.shortTemperature(day.minTemperature)}",
                                     color = palette.ink, fontWeight = FontWeight.SemiBold)
-                                day.precipitationProbability?.takeIf { it >= 20 }?.let { Text("☔ %$it", color = palette.accent, fontSize = 13.sp) }
+                                day.precipitationProbability?.takeIf { it >= 20 }?.let {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Icon(PofudukIcons.Drop, contentDescription = "Yağış", tint = palette.accent, modifier = Modifier.size(13.dp))
+                                        Text("%$it", color = palette.accent, fontSize = 13.sp)
+                                    }
+                                }
                             }
                         }
                         HorizontalDivider(color = palette.inkSecondary.copy(alpha = 0.15f))
@@ -184,7 +188,7 @@ private fun Title(text: String) {
 @Composable
 private fun Card(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(LocalPalette.current.surface, RoundedCornerShape(18.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().background(LocalPalette.current.surface, RoundedCornerShape(24.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) { content() }
 }

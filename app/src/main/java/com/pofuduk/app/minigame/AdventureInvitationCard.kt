@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import com.pofuduk.app.home.HomeCard
+import com.pofuduk.app.home.SpeechBubble
 import com.pofuduk.core.minigame.WeatherAdventureTexts
 import com.pofuduk.core.speech.SubtitleTrack
 
@@ -25,7 +25,7 @@ fun AdventureInvitationCard(
     onAccept: () -> Unit,
     onDecline: () -> Unit,
 ) {
-    HomeCard(modifier) {
+    SpeechBubble(modifier) {
         AdventureSpokenText(WeatherAdventureTexts.invitation, track, fontSize, Modifier.fillMaxWidth(), TextAlign.Start)
         if (LocalDensity.current.fontScale >= 1.5f) {
             AdventureButton(WeatherAdventureTexts.ACCEPT_BUTTON, Modifier.fillMaxWidth(), onClick = onAccept)

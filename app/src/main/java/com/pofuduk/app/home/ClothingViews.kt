@@ -1,7 +1,12 @@
 package com.pofuduk.app.home
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import com.pofuduk.app.ui.PofudukIcons
+import com.pofuduk.app.ui.PillButton
+import com.pofuduk.app.ui.CloseButton
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -17,16 +22,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -47,10 +48,10 @@ import com.pofuduk.core.model.WeatherTheme
 @Composable
 fun ClothingHomeCard(title: String, recommendation: ClothingRecommendation, onOpen: () -> Unit) {
     val palette = LocalPalette.current
-    HomeCard(Modifier.clickable(onClickLabel = "Ayrıntılı kıyafet önerisini aç", role = Role.Button, onClick = onOpen)) {
+    HomeCard(onClick = onOpen, onClickLabel = "Ayrıntılı kıyafet önerisini aç") {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, color = palette.ink, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
-            Text("›", color = palette.inkSecondary, fontSize = 24.sp, modifier = Modifier.clearAndSetSemantics {})
+            Icon(PofudukIcons.ChevronRight, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(18.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.clearAndSetSemantics {}) {
             recommendation.items.take(5).forEach { Text(it.symbol, fontSize = 22.sp) }
@@ -86,7 +87,7 @@ fun ClothingDialog(
                     "Ne Giysem?", color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Kapat", color = palette.accent) }
+                CloseButton(onDismiss)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Bugün", "Yarın").forEachIndexed { offset, name ->
@@ -95,6 +96,7 @@ fun ClothingDialog(
                         onClick = { onSelectDay(offset) },
                         label = { Text(name, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = CircleShape,
                         colors = FilterChipDefaults.filterChipColors(
                             labelColor = palette.ink, selectedLabelColor = palette.inkInverse, selectedContainerColor = palette.accent,
                         ),
@@ -122,11 +124,7 @@ fun ClothingDialog(
                     Text("Neden bu öneri?", color = palette.ink, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
                     recommendation.reasons.forEach { Text("• $it", color = palette.ink, fontSize = 15.sp) }
                 }
-                Button(
-                    onClick = { onSpeak(recommendation) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.inkInverse),
-                ) { Text("🔊 Pofuduk anlatsın") }
+                PillButton("Pofuduk anlatsın", { onSpeak(recommendation) }, Modifier.fillMaxWidth(), icon = PofudukIcons.SpeakerOn)
             }
             Text(
                 "Öneriler yalnızca hava tahminine dayanır; kendi ihtiyaçlarına ve sağlık durumuna göre karar vermeyi unutma.",
