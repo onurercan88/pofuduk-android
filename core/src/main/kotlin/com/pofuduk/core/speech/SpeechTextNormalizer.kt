@@ -45,6 +45,11 @@ object SpeechTextNormalizer {
             val minute = m.groupValues[2].toInt()
             if (minute == 0) "$hour" else "$hour $minute"
         },
+        // In Turkish "96." is "doksan altıncı": the full stop of a sentence ending in a number goes (heard on an
+        // iPhone: "yağış ihtimali yüzde 96."). Before another sentence it becomes a comma, to keep the pause.
+        // "15. soru" stays an ordinal: a small letter follows it.
+        word("""(?<=\d)\.(?=\s*$)""", ""),
+        word("""(?<=\d)\.(?=\s+[A-ZÇĞİÖŞÜ])""", ","),
         Rule(Regex("""\bUV\b""")) { "ultraviyole" },
         Rule(Regex("""\bMGM\b""")) { "Meteoroloji" },
         // Snow was read as "kâr" (profit, soft k and a): "kâr bekleniyor", "kâr ihtimali" are finance talk. The voice

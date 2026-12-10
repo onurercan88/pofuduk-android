@@ -194,6 +194,11 @@ Updated: 2026-11-20
       OK); checked on the emulator (10 days, 240 hours, 8 days after tomorrow); 9 proxy tests green
 - [ ] (you) Not checked on a real phone or with TalkBack
 
+## Done (a number ending a sentence is not read as an ordinal, 2026-12-10 — iOS fix of the same day; in no release yet)
+- [x] Voice only (`SpeechTextNormalizer`): "yüzde 96." loses its full stop, before another sentence it becomes a comma;
+      "15. soru" and "8. günden" stay ordinals. 525 core tests green (4 opt-in skipped)
+- [ ] (you) Not heard on an Android voice
+
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
 - [x] Upload keystore, Play Console account + app, app content, store listing (2026-11-23)

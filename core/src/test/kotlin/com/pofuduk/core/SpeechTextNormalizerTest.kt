@@ -29,6 +29,19 @@ class SpeechTextNormalizerTest {
         assertEquals("Yarın saat 7'ye kadar", SpeechTextNormalizer.spoken("Yarın saat 07.00'ye kadar").text)
     }
 
+    /** Phone report on iOS: "yüzde 96." was read as an ordinal, "yüzde doksan altıncı". */
+    @Test fun aNumberThatEndsASentenceIsNotReadAsAnOrdinal() {
+        fun said(text: String) = SpeechTextNormalizer.spoken(text).text
+        val subtitle = "Yarın yağış bekleniyor, ihtimali yüzde 96."
+        assertEquals("Yarın yağış bekleniyor, ihtimali yüzde 96", said(subtitle))
+        assertEquals("İhtimali yüzde 40, Şemsiyeni al.", said("İhtimali yüzde 40. Şemsiyeni al."))
+        assertEquals("Yağmur saat 21", said("Yağmur saat 21.00."))
+        // Real ordinals keep their full stop.
+        for (text in listOf("15. soru finaldir.", "8. günden sonrası yalnız eğilimdir.")) assertEquals(text, said(text))
+        val spoken = SpeechTextNormalizer.spoken(subtitle)
+        assertEquals(range("96", subtitle), spoken.subtitleRange(range("96", spoken.text)))
+    }
+
     @Test fun abbreviations() {
         assertEquals("ultraviyole indeksi 7 seviyesine çıkıyor.", SpeechTextNormalizer.spoken("UV indeksi 7 seviyesine çıkıyor.").text)
         assertEquals(
