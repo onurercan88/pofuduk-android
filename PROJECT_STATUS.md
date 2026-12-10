@@ -182,11 +182,11 @@ Updated: 2026-11-20
       or at 2.0, the play button is one scroll down
 - [ ] (you) Not checked on a real phone or with TalkBack
 
-## Done (mini game: Pofuduk follows the finger, 2026-12-10 — iOS b8efeb6; in no release yet)
+## Done (mini game: Pofuduk follows the finger, 2026-12-10 — iOS b8efeb6; in 1.0.13)
 - [x] Relative drag from anywhere on the field (x1.25), he stays where the finger leaves him; arrows and gusts still
       move whole lanes; nothing is skipped over; 4 core tests; tried on the emulator, not on a real phone
 
-## Done (long-range screen reorganised, 2026-12-10 — iOS 5217f58; in no release yet)
+## Done (long-range screen reorganised, 2026-12-10 — iOS 5217f58; in 1.0.13)
 - [x] Texts as bullet lists; "Yarından Sonraki Günler" (every day the forecast has, side by side, scrolling sideways);
       all charts in one card (swipe or tap a name); one "İlk bir hafta" card; the rest opens on tap, sources stay open
 - [x] 524 core tests green (4 opt-in skipped); checked on the emulator with demo and live data, large text, dark theme
@@ -223,8 +223,11 @@ Updated: 2026-11-20
       evening of 2026-12-23; do not pause the closed track or change the tester list
 - [x] 1.0.11 (code 12; mini game) and the store description with the quiz and mini game bullets published on
       2026-12-08 (closed track, 100 %); privacy page row live
-- [ ] 1.0.12 (code 13; iOS-order home screen, closing sentence) sent for review on the closed track 2026-12-10 (100 %,
-      tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols); release APK checked on the emulator only
+- [x] 1.0.12 (code 13; iOS-order home screen, closing sentence) published on the closed track 2026-12-10 (100 %;
+      only warning: native debug symbols); release APK checked on the emulator only
+- [ ] 1.0.13 (code 14; long-range screen, mini game follows the finger) sent for review on the closed track
+      2026-12-10 (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols); release APK checked
+      on the emulator only
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost
