@@ -23,11 +23,11 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -51,14 +51,17 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -67,12 +70,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -105,7 +106,6 @@ import com.pofuduk.core.mock.MockWeatherData.Scenario
 import com.pofuduk.core.model.WeatherDataSource
 import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.quiz.QuizTexts
-import com.pofuduk.core.speech.PlaybackStatus
 import com.pofuduk.core.util.capitalizedFirstTurkish
 import com.pofuduk.core.util.startOfHour
 import java.time.Instant
@@ -190,31 +190,32 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Header(state, onToggleSound = viewModel::toggleSound, onChangePlace = viewModel::openLocationPicker, onSettings = viewModel::openSettings)
+                    // Today's temperature above Pofuduk, in the order of the iOS home screen.
+                    if (loaded) TemperatureHero(state)
                     CharacterView(
                         state.appearance,
-                        Modifier.clickable(onClickLabel = "Pofuduk'a dokun", role = Role.Button) { viewModel.onCharacterTap() },
+                        size = characterSize(),
+                        modifier = Modifier.clickable(onClickLabel = "Pofuduk'a dokun", role = Role.Button) { viewModel.onCharacterTap() },
                     )
-                    // The weather now sits right under the character, above the fold.
-                    if (loaded) NowCard(state)
                     val invited = adventure.stage == WeatherAdventureStage.INVITATION
-                    if (invited) Invitation(state, viewModel::acceptGame, viewModel::declineGame) else SubtitleCard(state)
+                    if (invited) Invitation(state, viewModel::acceptGame, viewModel::declineGame) else SubtitleCard(state, onStop = viewModel::stop, onTogglePause = viewModel::togglePause)
                     when (val load = state.loadState) {
                         is LoadState.NeedsLocation -> LocationPromptCard(load.prompt, askLocation, openSettings, viewModel::openLocationPicker)
                         is LoadState.Failed -> FailedCard(load.reason, viewModel::refresh, viewModel::openLocationPicker)
                         LoadState.Loading -> Text("Hava durumuna bakıyorum…", color = palette.inkSecondary)
                         LoadState.Loaded -> {
-                            if (!invited) SpeechControls(state, onPlay = viewModel::playBriefing, onStop = viewModel::stop)
-                            if (state.inputText.isEmpty() && !state.isListening) Suggestions(onSuggestion = viewModel::ask)
-                            if (state.advice.isNotEmpty()) AdviceCard(state.advice)
-                            state.clothing?.let { ClothingCard(it.items.map { i -> "${i.symbol} ${i.name}" }, it.summary) }
                             HourlyCard(state)
                             TomorrowCard(state)
+                            // Tomorrow's advice right under tomorrow's weather; today's is one tap away ("Bugün").
+                            val tomorrowWear = remember(state.snapshot) { viewModel.clothing(dayOffset = 1) }
+                            tomorrowWear?.let { ClothingHomeCard("Yarın Ne Giysem?", it) { viewModel.openClothing(dayOffset = 1) } }
                             EntryCard(
                                 "🔭", "Önümüzdeki Günlerde Hava Nasıl?",
                                 "Gelecek günleri farklı senaryolarla birlikte inceleyelim.", viewModel::openLongRange,
                             )
                             EntryCard("🧳", "Seyahat Hava Durumu", "Gideceğin yerin havasını öğren", viewModel::openTravel)
                             quizCard()
+                            if (state.advice.isNotEmpty()) AdviceCard(state.advice)
                             MGMStatusCard()
                         }
                     }
@@ -225,7 +226,7 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                 if (loaded) {
                     // Pinned to the bottom; stays above the keyboard and the navigation bar.
                     AskBar(
-                        state, onInput = viewModel::onInputChange, onSend = viewModel::send, onMic = onMic,
+                        state, onInput = viewModel::onInputChange, onSend = viewModel::send, onMic = onMic, onSuggestion = viewModel::ask,
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(palette.surfaceStrong.copy(alpha = 1f))
@@ -250,6 +251,13 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
         }
         quiz.controller?.let { controller ->
             QuizDialog(controller, onClose = { quiz.close(); viewModel.closeQuiz() })
+        }
+        if (state.showClothing) {
+            ClothingDialog(
+                theme = theme, day = state.clothingDay,
+                recommendation = remember(state.snapshot, state.clothingDay) { viewModel.clothing(state.clothingDay) },
+                onSelectDay = viewModel::selectClothingDay, onSpeak = viewModel::speakClothing, onDismiss = viewModel::closeClothing,
+            )
         }
         if (state.showTravel) {
             TravelDialog(state.travel, viewModel, onDismiss = viewModel::closeTravel)
@@ -331,6 +339,16 @@ fun HomeCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
     }
 }
 
+/**
+ * Smaller on short screens (and with large text), so the speech card's play button is not behind the ask bar when
+ * the screen opens. 499 dp is what the rest of the page down to that button takes.
+ */
+@Composable
+private fun characterSize(): Dp {
+    val room = LocalConfiguration.current.screenHeightDp - 499 - (LocalDensity.current.fontScale - 1f) * 200
+    return (room / 1.35f).coerceIn(120f, 220f).dp
+}
+
 /** Pofuduk's invitation to the game, scrolled into view: the answers must not stay below the screen. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -346,77 +364,6 @@ private fun Invitation(state: HomeUiState, onAccept: () -> Unit, onDecline: () -
     )
 }
 
-/** The sentence being spoken, with the current word highlighted (subtitles = the spoken strings). */
-@Composable
-private fun SubtitleCard(state: HomeUiState) {
-    val palette = LocalPalette.current
-    val track = state.track
-    var showAll by rememberSaveable { mutableStateOf(false) }
-    if (track.sentences.isEmpty()) return
-    HomeCard {
-        state.lastQuestion?.let { Text("Sen: “$it”", color = palette.inkSecondary, fontSize = 14.sp) }
-        val sentence = track.currentSentence ?: track.sentences.first()
-        val range = track.wordRange
-        val text = buildAnnotatedString {
-            if (range != null && range.location + range.length <= sentence.length) {
-                append(sentence.substring(0, range.location))
-                withStyle(SpanStyle(background = palette.highlight.copy(alpha = 0.6f), color = palette.ink)) {
-                    append(sentence.substring(range.location, range.location + range.length))
-                }
-                append(sentence.substring(range.location + range.length))
-            } else {
-                append(sentence)
-            }
-        }
-        Text(
-            text, color = palette.ink, fontSize = subtitleFontSize(state.preferences.subtitleSize),
-            lineHeight = subtitleFontSize(state.preferences.subtitleSize) * 1.4f, fontWeight = FontWeight.Medium,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        if (track.sentences.size > 1) {
-            Text(
-                if (showAll) "Metni gizle" else "Metnin tamamı",
-                color = palette.accent, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clickable { showAll = !showAll }
-                    .padding(vertical = 12.dp),
-            )
-            if (showAll) Text(track.transcript, color = palette.inkSecondary, fontSize = 16.sp, lineHeight = 22.sp)
-        }
-    }
-}
-
-@Composable
-private fun SpeechControls(state: HomeUiState, onPlay: () -> Unit, onStop: () -> Unit) {
-    val palette = LocalPalette.current
-    val context = LocalContext.current
-    val speaking = state.isSpeaking || state.track.status == PlaybackStatus.SPEAKING
-    Button(
-        onClick = if (speaking) onStop else onPlay,
-        modifier = Modifier.heightIn(min = 48.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.inkInverse),
-    ) { Text(if (speaking) "⏹ Durdur" else "▶ Havayı anlat", fontSize = 16.sp) }
-    if (state.speechAvailable == false) {
-        HomeCard {
-            Text("Bu cihazda Türkçe ses bulunamadı; söylediklerimi yazı olarak gösteriyorum.", color = palette.ink)
-            Text(
-                "Ses ayarlarını aç",
-                color = palette.accent, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clickable {
-                        try {
-                            context.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        } catch (_: ActivityNotFoundException) {
-                        }
-                    }
-                    .padding(vertical = 12.dp),
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Suggestions(onSuggestion: (String) -> Unit) {
@@ -426,7 +373,8 @@ private fun Suggestions(onSuggestion: (String) -> Unit) {
             Text(
                 s, color = palette.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .background(palette.surface, RoundedCornerShape(50))
+                    // Tinted: these sit on the ask bar, where a card colour would not show.
+                    .background(palette.accent.copy(alpha = 0.12f), RoundedCornerShape(50))
                     .heightIn(min = 48.dp)
                     .clickable(role = Role.Button) { onSuggestion(s) }
                     .padding(horizontal = 14.dp, vertical = 14.dp),
@@ -435,19 +383,40 @@ private fun Suggestions(onSuggestion: (String) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AskBar(state: HomeUiState, onInput: (String) -> Unit, onSend: () -> Unit, onMic: () -> Unit, modifier: Modifier = Modifier) {
+private fun AskBar(
+    state: HomeUiState,
+    onInput: (String) -> Unit,
+    onSend: () -> Unit,
+    onMic: () -> Unit,
+    onSuggestion: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val palette = LocalPalette.current
     val text = state.inputText
+    val focus = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    // Closing the keyboard (Back) leaves the field focused; the suggestions would stay behind.
+    val keyboardOpen = WindowInsets.isImeVisible
+    var keyboardWasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(keyboardOpen) {
+        if (keyboardWasOpen && !keyboardOpen) focus.clearFocus()
+        keyboardWasOpen = keyboardOpen
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         state.microphoneMessage?.let {
             Text(it, color = palette.inkSecondary, fontSize = 13.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
+        // Offered while a question is being written, so they take no room from the page otherwise (like iOS).
+        if (focused && text.isEmpty() && !state.isListening) {
+            Suggestions { focus.clearFocus(); onSuggestion(it) }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = text,
                 onValueChange = onInput,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused },
                 maxLines = 3,
                 placeholder = { Text(if (state.isListening) "Dinliyorum…" else "Örn. “Akşam yağmur var mı?”") },
                 label = { Text(if (state.isListening) "Dinliyorum…" else "Pofuduk'a sor") },
@@ -492,28 +461,35 @@ private val SUGGESTIONS = listOf(
 )
 
 @Composable
-private fun NowCard(state: HomeUiState) {
+private fun TemperatureHero(state: HomeUiState) {
     val palette = LocalPalette.current
     val c = state.snapshot?.current ?: return
-    val a = state.analysis ?: return
-    HomeCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(TurkishFormatting.shortTemperature(c.temperature), color = palette.ink, fontSize = 56.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(16.dp))
-            Column {
-                Text(TurkishFormatting.conditionName(c.condition, c.isDay).capitalizedFirstTurkish(), color = palette.ink, fontSize = 18.sp)
-                Text("Hissedilen ${TurkishFormatting.shortTemperature(c.feelsLike)}", color = palette.inkSecondary)
-                val lo = a.minTemperature
-                val hi = a.maxTemperature
-                if (lo != null && hi != null) {
-                    Text("En düşük ${TurkishFormatting.shortTemperature(lo)} · En yüksek ${TurkishFormatting.shortTemperature(hi)}", color = palette.inkSecondary)
-                }
-            }
+    // Side by side, one under the other at large text.
+    val stacked = LocalDensity.current.fontScale >= 1.5f
+    val size = if (LocalConfiguration.current.screenHeightDp < 700) 48.sp else 64.sp
+    val temperature = @Composable {
+        Text(TurkishFormatting.shortTemperature(c.temperature), color = palette.ink, fontSize = size, fontWeight = FontWeight.SemiBold)
+    }
+    val words = @Composable {
+        Column(horizontalAlignment = if (stacked) Alignment.CenterHorizontally else Alignment.Start) {
+            Text(
+                TurkishFormatting.conditionName(c.condition, c.isDay).capitalizedFirstTurkish(),
+                color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+            )
+            Text("Hissedilen ${TurkishFormatting.shortTemperature(c.feelsLike)}", color = palette.inkSecondary, fontSize = 14.sp)
         }
-        Text(
-            "Nem %${c.humidity} · Rüzgâr ${c.windSpeedKmh.toInt()} km/sa" + (c.uvIndex?.let { " · UV ${it.toInt()}" } ?: ""),
-            color = palette.inkSecondary, fontSize = 14.sp,
-        )
+    }
+    val read = Modifier.semantics(mergeDescendants = true) {}
+    if (stacked) {
+        Column(read, horizontalAlignment = Alignment.CenterHorizontally) {
+            temperature()
+            words()
+        }
+    } else {
+        Row(read, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            temperature()
+            words()
+        }
     }
 }
 
@@ -536,26 +512,6 @@ private fun AdviceCard(advice: List<String>) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ClothingCard(items: List<String>, summary: String) {
-    val palette = LocalPalette.current
-    HomeCard {
-        Text("Ne giysem?", color = palette.ink, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-        Text(summary, color = palette.ink, fontSize = 15.sp)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items.forEach {
-                Text(
-                    it, color = palette.ink, fontSize = 14.sp,
-                    modifier = Modifier
-                        .background(palette.surfaceStrong, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun HourlyCard(state: HomeUiState) {
     val palette = LocalPalette.current
@@ -563,10 +519,14 @@ private fun HourlyCard(state: HomeUiState) {
     val zone = snapshot.place.timeZone
     val from = AppClock.now().startOfHour(zone)
     val hours = snapshot.hourly.filter { !it.time.isBefore(from) }.take(12)
-    if (hours.isEmpty()) return
+    val c = snapshot.current
+    val lo = state.analysis?.minTemperature
+    val hi = state.analysis?.maxTemperature
     HomeCard {
         Text("Saatlik", color = palette.ink, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
         val scroll = rememberScrollState()
+        // No line kept for the rain chance on a dry day: the figures below would float away from the hours.
+        val anyRain = hours.any { (it.precipitationProbability ?: 0) >= 30 }
         Row(
             Modifier
                 .fillMaxWidth()
@@ -590,13 +550,25 @@ private fun HourlyCard(state: HomeUiState) {
                         },
                     )
                     Text(TurkishFormatting.shortTemperature(h.temperature), color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        rain?.let { "%$it" } ?: " ", color = palette.accent, fontSize = 12.sp,
-                        modifier = Modifier.semantics { if (rain != null) contentDescription = "yağış ihtimali yüzde $rain" },
-                    )
+                    if (anyRain) {
+                        Text(
+                            rain?.let { "%$it" } ?: " ", color = palette.accent, fontSize = 12.sp,
+                            modifier = Modifier.semantics { if (rain != null) contentDescription = "yağış ihtimali yüzde $rain" },
+                        )
+                    }
                 }
             }
         }
+        if (lo != null && hi != null) {
+            Text(
+                "En düşük ${TurkishFormatting.shortTemperature(lo)} · En yüksek ${TurkishFormatting.shortTemperature(hi)}",
+                color = palette.ink, fontSize = 14.sp,
+            )
+        }
+        Text(
+            "Nem %${c.humidity} · Rüzgâr ${c.windSpeedKmh.toInt()} km/sa" + (c.uvIndex?.let { " · UV ${it.toInt()}" } ?: ""),
+            color = palette.inkSecondary, fontSize = 14.sp,
+        )
     }
 }
 

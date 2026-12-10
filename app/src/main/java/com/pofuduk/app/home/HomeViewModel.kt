@@ -124,6 +124,9 @@ data class HomeUiState(
     val isThinking: Boolean = false,
     /** Microphone status/disclosure shown above the ask bar. */
     val microphoneMessage: String? = null,
+    /** "Ne Giysem?" detail, and the day it shows (0 = today, 1 = tomorrow). */
+    val showClothing: Boolean = false,
+    val clothingDay: Int = 1,
 ) {
     val theme: WeatherTheme get() = analysis?.theme ?: WeatherTheme.CLOUDY
 
@@ -406,6 +409,41 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         } else {
             say(s.message.copy(), question = null)
         }
+    }
+
+    /**
+     * The speech card's play button. TextToSpeech cannot pause, so pausing stops it and keeps the sentence; going
+     * on starts that sentence again.
+     */
+    fun togglePause() {
+        val s = _state.value
+        val track = s.track
+        when (track.status) {
+            PlaybackStatus.SPEAKING -> {
+                speech.stop()
+                _state.update { it.copy(track = track.didPause()) }
+            }
+            PlaybackStatus.PAUSED -> {
+                val spoken = s.soundOn && speech.speak(track.sentences, preferences.clampedSpeechRate, track.currentIndex ?: 0)
+                if (!spoken) showEverythingWithoutAudio()
+            }
+            else -> if (s.lastQuestion == null) playBriefing() else say(s.message, s.lastQuestion)
+        }
+    }
+
+    // Clothing
+
+    /** Advice for today (0) or tomorrow (1); null when the hourly forecast does not reach that day. */
+    fun clothing(dayOffset: Int): ClothingRecommendation? =
+        _state.value.snapshot?.let { clothingEngine.recommend(it, dayOffset = dayOffset, now = AppClock.now()) }
+
+    fun openClothing(dayOffset: Int) = _state.update { it.copy(showClothing = true, clothingDay = dayOffset) }
+    fun selectClothingDay(dayOffset: Int) = _state.update { it.copy(clothingDay = dayOffset) }
+    fun closeClothing() = _state.update { it.copy(showClothing = false) }
+
+    fun speakClothing(recommendation: ClothingRecommendation) {
+        closeClothing()
+        say(Briefing(recommendation.sentences, CharacterMood.HAPPY, _state.value.theme), question = null)
     }
 
     /** Stops speaking and listening (also called when the app goes to the background). */

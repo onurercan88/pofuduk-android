@@ -173,6 +173,15 @@ Updated: 2026-11-20
 - [x] Cold, cool or very hot but inviting sky: said in one sentence before the clothing advice, no "Harika bir gün!"
       after it; friendly rain closing reworded as on iOS. Core tests 510 passing. Not checked on emulator or phone
 
+## Done (home screen in the iOS order, 2026-12-10 — in no release yet)
+- [x] Header, temperature above Pofuduk, speech card with stop / pause / replay inside (invitation in its place),
+      hours, tomorrow, "Yarın Ne Giysem?" (detail with Bugün/Yarın), long range, travel, quiz, advice, MGM;
+      suggestions moved into the ask bar (while typing). Today's low/high, humidity, wind, UV are in "Saatlik"
+- [x] Android only: no TTS pause, so going on repeats the sentence; Pofuduk is smaller on short screens
+- [x] Checked on the emulator (411x914 and 360x640 dp, font 1.0 / 1.3 / 2.0). With large text on a small screen,
+      or at 2.0, the play button is one scroll down
+- [ ] (you) Not checked on a real phone or with TalkBack
+
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
 - [x] Upload keystore, Play Console account + app, app content, store listing (2026-11-23)

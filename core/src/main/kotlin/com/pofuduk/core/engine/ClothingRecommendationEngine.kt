@@ -80,6 +80,10 @@ class ClothingRecommendationEngine(
 ) {
     private val summary = WeatherSummaryEngine(thresholds)
 
+    /** Advice for today (0), tomorrow (1) or a later local day of the place; null when the hourly forecast doesn't reach it. */
+    fun recommend(snapshot: WeatherSnapshot, dayOffset: Int, now: Instant): ClothingRecommendation? =
+        recommend(snapshot, day = now.atZone(snapshot.place.timeZone).plusDays(dayOffset.toLong()).toInstant(), now = now)
+
     /**
      * [day]: any time on the wanted local day (default: today). Returns null when the forecast lacks hourly data
      * for that day — never guesses.

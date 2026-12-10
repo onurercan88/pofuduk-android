@@ -140,8 +140,11 @@ class SpeechService(
         return parts[1].toIntOrNull()
     }
 
-    /** Speaks [sentences] in order. [rate] 1.0 = normal. Returns false when speech is unavailable. */
-    fun speak(sentences: List<String>, rate: Double): Boolean {
+    /**
+     * Speaks [sentences] in order, starting at [from] (callbacks keep the index in [sentences]). [rate] 1.0 = normal.
+     * Returns false when speech is unavailable.
+     */
+    fun speak(sentences: List<String>, rate: Double, from: Int = 0): Boolean {
         if (!ready || !isTurkishAvailable) return false
         // Subtitles keep the written form; the voice gets the speech-friendly one ("14.00" → "14").
         val texts = sentences.map(SpeechTextNormalizer::spoken)
@@ -150,8 +153,8 @@ class SpeechService(
         tts.stop()
         tts.setSpeechRate(rate.toFloat())
         tts.setPitch(pitch)
-        texts.forEachIndexed { i, s ->
-            tts.speak(s.text, TextToSpeech.QUEUE_ADD, Bundle(), "$id:$i")
+        for (i in from.coerceAtLeast(0) until texts.size) {
+            tts.speak(texts[i].text, TextToSpeech.QUEUE_ADD, Bundle(), "$id:$i")
         }
         return true
     }

@@ -47,6 +47,14 @@ class ClothingRecommendationEngineTest {
         assertTrue(r.isNoteworthy)
     }
 
+    @Test fun dayOffsetPicksThatLocalDay() {
+        val s = snap { _, t -> hourly(t, 12.0, CLOUDY, 0, 0.0, feelsLike = 12.0, wind = 5.0) }
+        val tomorrow = assertNotNull(engine.recommend(s, dayOffset = 1, now = now))
+        assertTrue(tomorrow.briefingSentence.startsWith("Yarın"), tomorrow.briefingSentence)
+        assertTrue(assertNotNull(engine.recommend(s, dayOffset = 0, now = now)).briefingSentence.startsWith("Bugün"))
+        assertNull(engine.recommend(s, dayOffset = 5, now = now), "No hourly data that far: no advice")
+    }
+
     @Test fun coldWeather() {
         val r = assertNotNull(engine.recommend(snap { _, t -> hourly(t, 0.0, CLOUDY, 0, 0.0, feelsLike = -3.0, wind = 10.0) }, now = now))
         assertTrue(ids(r).containsAll(listOf("thickCoat", "scarf", "gloves", "beanie", "sweater")))
