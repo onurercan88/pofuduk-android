@@ -194,7 +194,7 @@ Updated: 2026-11-20
       OK); checked on the emulator (10 days, 240 hours, 8 days after tomorrow); 9 proxy tests green
 - [ ] (you) Not checked on a real phone or with TalkBack
 
-## Done (a number ending a sentence is not read as an ordinal, 2026-12-10 — iOS fix of the same day; in no release yet)
+## Done (a number ending a sentence is not read as an ordinal, 2026-12-10 — iOS fix of the same day; in 1.0.14)
 - [x] Voice only (`SpeechTextNormalizer`): "yüzde 96." loses its full stop, before another sentence it becomes a comma;
       "15. soru" and "8. günden" stay ordinals. 525 core tests green (4 opt-in skipped)
 - [ ] (you) Not heard on an Android voice
@@ -230,9 +230,10 @@ Updated: 2026-11-20
       2026-12-08 (closed track, 100 %); privacy page row live
 - [x] 1.0.12 (code 13; iOS-order home screen, closing sentence) published on the closed track 2026-12-10 (100 %;
       only warning: native debug symbols); release APK checked on the emulator only
-- [ ] 1.0.13 (code 14; long-range screen, mini game follows the finger) sent for review on the closed track
-      2026-12-10 (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols); release APK checked
-      on the emulator only
+- [x] 1.0.13 (code 14; long-range screen, mini game follows the finger) published on the closed track 2026-12-10
+      (100 %; only warning: native debug symbols); release APK checked on the emulator only
+- [ ] 1.0.14 (code 15; number-ending sentences read right) sent for review on the closed track 2026-12-10 (tr-TR
+      notes from `PLAY_STORE.md`; only warning: native debug symbols); release APK speaks on the emulator, not heard
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost
