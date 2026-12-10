@@ -36,6 +36,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0).
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.12**
+Yeni ana ekran: sıcaklık Pofuduk'un üstünde; durdur, duraklat ve tekrar dinle konuşma kartının içinde. Yarının havasının altında "Yarın Ne Giysem?" kartı var, dokununca bugünün önerisini de görürsün. Soru örnekleri artık soru kutusuna dokununca çıkıyor. Gökyüzü güzel ama hava soğuk, serin ya da çok sıcaksa Pofuduk artık bunu söylüyor.
+
 **1.0.11**
 Yeni mini oyun: Pofuduk'un Hava Macerası! Ana ekranda Pofuduk'a dokun, davetini kabul et. Sağa sola kaydırarak yıldırım, dolu, buz ve fırtına bulutlarından kaç; yıldızları ve güneşleri topla. Üç canınla 45 saniye dayan. Şemsiyeyi kaparsan bir çarpmadan korunursun; en yüksek skorun saklanır.
 
