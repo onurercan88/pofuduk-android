@@ -183,9 +183,9 @@ class TravelWeatherTest {
     }
 
     @Test fun partlyCoveredTrip() {
-        val days = TravelWeatherSummaryEngine.travelDays(TestClock.date(9, day = 17), TestClock.date(9, day = 20), TestClock.istanbul)
+        val days = TravelWeatherSummaryEngine.travelDays(TestClock.date(9, day = 22), TestClock.date(9, day = 25), TestClock.istanbul)
         val summary = engine.summarize(snapshot(bursa, Scenario.CLOUDY), null, days, now)
-        assertEquals(2, summary.days.size) // mock covers 5 days: 14–18
+        assertEquals(2, summary.days.size) // mock covers 10 days: 14–23
         assertEquals(2, summary.unavailableDays.size)
         assertTrue(summary.briefing.fullText.contains("2 gün için tahmin henüz yayımlanmadı"))
     }

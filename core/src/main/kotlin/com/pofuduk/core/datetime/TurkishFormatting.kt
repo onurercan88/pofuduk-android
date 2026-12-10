@@ -34,6 +34,12 @@ object TurkishFormatting {
     /** Weekday name for a Foundation-style weekday (1 = Sunday). */
     fun weekdayName(instant: Instant, zone: ZoneId): String = weekdayNames[instant.foundationWeekday(zone) - 1]
 
+    /** "8 Aralık" */
+    fun dayMonth(instant: Instant, zone: ZoneId): String {
+        val d = instant.atZone(zone)
+        return "${d.dayOfMonth} ${monthNames[d.monthValue - 1]}"
+    }
+
     /** "14 Kasım Cumartesi" */
     fun longDate(instant: Instant, zone: ZoneId): String {
         val d = instant.atZone(zone)

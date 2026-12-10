@@ -3,7 +3,7 @@
 Android has no WeatherKit SDK, and the WeatherKit REST API needs a JWT signed with a private `.p8` key that must not ship
 inside the APK. This Worker holds the key, signs the requests and returns a trimmed WeatherKit response to the app.
 
-- `GET /v1/weather?lat&lon&tz&start` → current + hourly + daily for 7 days from `start` (the place's local midnight).
+- `GET /v1/weather?lat&lon&tz&start` → current + hourly + daily for 10 days from `start` (the place's local midnight).
 - `GET /v1/current?lat&lon&tz` → current conditions only (cross-check of "now" when the app fell back to Open-Meteo).
 - Optional header `X-Pofuduk-Key` when the `APP_KEY` secret is set. It only deters casual use (an APK can be unpacked);
   the per-IP rate limit and the Apple quota are the real limits.

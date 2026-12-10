@@ -105,7 +105,7 @@ Updated: 2026-11-20
 - [x] "Yarın" card under the hourly strip: Gece / Sabah / Öğle / Akşam, headline that says when, wind line
 - [x] Open-Meteo precipitation check runs to the end of tomorrow (was 24 h)
 - [x] Layered clothing advice starts with "Katmanlı giyin;", so "iyi olur" is not said twice
-- [ ] Not ported: "Yarın Ne Giysem?", the days-after-tomorrow columns (iOS 8281b60)
+- Later ported: "Yarın Ne Giysem?" (1.0.12) and the days after tomorrow (long-range screen, 2026-12-10)
 
 ## Done (meteorology quiz, 2026-12-08 — iOS c191bde = build 55; in 1.0.10 (code 11))
 - [x] "Bilgi Yarışması" card → full-screen quiz; rules and flow in core `quiz/` (`QuizController` = iOS view model),
@@ -185,6 +185,14 @@ Updated: 2026-11-20
 ## Done (mini game: Pofuduk follows the finger, 2026-12-10 — iOS b8efeb6; in no release yet)
 - [x] Relative drag from anywhere on the field (x1.25), he stays where the finger leaves him; arrows and gusts still
       move whole lanes; nothing is skipped over; 4 core tests; tried on the emulator, not on a real phone
+
+## Done (long-range screen reorganised, 2026-12-10 — iOS 5217f58; in no release yet)
+- [x] Texts as bullet lists; "Yarından Sonraki Günler" (every day the forecast has, side by side, scrolling sideways);
+      all charts in one card (swipe or tap a name); one "İlk bir hafta" card; the rest opens on tap, sources stay open
+- [x] 524 core tests green (4 opt-in skipped); checked on the emulator with demo and live data, large text, dark theme
+- [x] Apple Weather now 10 days, as on iOS: proxy `FORECAST_DAYS` 7 → 10, deployed to Cloudflare 2026-12-10 (owner's
+      OK); checked on the emulator (10 days, 240 hours, 8 days after tomorrow); 9 proxy tests green
+- [ ] (you) Not checked on a real phone or with TalkBack
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)

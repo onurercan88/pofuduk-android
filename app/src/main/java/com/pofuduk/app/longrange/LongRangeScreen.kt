@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -16,7 +17,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -24,18 +31,22 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
@@ -43,6 +54,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +63,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.pofuduk.app.character.CharacterView
 import com.pofuduk.app.home.HomeCard
 import com.pofuduk.app.ui.theme.LocalPalette
+import com.pofuduk.core.engine.DayOutlookSeries
 import com.pofuduk.core.longrange.ForecastAgreement
 import com.pofuduk.core.longrange.ForecastConfidence
 import com.pofuduk.core.longrange.ForecastModelID
@@ -64,6 +77,7 @@ import com.pofuduk.core.model.CharacterAppearance
 import com.pofuduk.core.model.CharacterMood
 import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.util.roundedInt
+import kotlinx.coroutines.launch
 
 /** What the long-range screen shows (iOS `LongRangeViewModel.State`). */
 sealed interface LongRangeUiState {
@@ -74,7 +88,14 @@ sealed interface LongRangeUiState {
 
 /** "Önümüzdeki Günlerde Hava Nasıl?" (iOS `LongRangeForecastView`). */
 @Composable
-fun LongRangeDialog(state: LongRangeUiState, onRetry: () -> Unit, onNarrate: () -> Unit, onDismiss: () -> Unit) {
+fun LongRangeDialog(
+    state: LongRangeUiState,
+    /** The days after tomorrow, from the home screen's forecast (no extra request); null hides their card. */
+    nextDays: DayOutlookSeries?,
+    onRetry: () -> Unit,
+    onNarrate: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val palette = LocalPalette.current
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
@@ -111,7 +132,7 @@ fun LongRangeDialog(state: LongRangeUiState, onRetry: () -> Unit, onNarrate: () 
                             .semantics { contentDescription = "Pofuduk anlatsın. Raporu bölüm bölüm anlatır; altyazı ana ekranda görünür." },
                         colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.inkInverse),
                     ) { Text("🔊 Pofuduk anlatsın", fontWeight = FontWeight.SemiBold) }
-                    Report(state.analysis)
+                    Report(state.analysis, nextDays)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -119,56 +140,20 @@ fun LongRangeDialog(state: LongRangeUiState, onRetry: () -> Unit, onNarrate: () 
     }
 }
 
+// Open: the overview, the coming days, the charts and the first week. The rest opens on tap.
 @Composable
-private fun Report(analysis: LongRangeAnalysis) {
+private fun Report(analysis: LongRangeAnalysis, nextDays: DayOutlookSeries?) {
     Header(analysis)
-    SectionCard(analysis, LongRangeSummary.Section.Kind.OVERVIEW)
-    if (analysis.days.any { it.high != null }) TemperatureChartCard(analysis)
-    if (analysis.days.any { it.rainChance != null }) {
-        ShareChartCard(
-            analysis, "Yağış grafiği", { it.rainChance }, "yağışlı",
-            "Her sütun, o gün en az 1 milimetre yağış gösteren senaryoların payı; yağış miktarı değildir. Soluk sütunlar 8. günden sonrasıdır: yalnız eğilim.",
-        )
-    }
-    // Snow: only when some scenario has it (a source that gives snow information but has none shows no empty chart).
-    if (analysis.days.any { (it.snowChance ?: 0) > 0 }) {
-        ShareChartCard(
-            analysis, "Kar grafiği", { it.snowChance }, "karlı",
-            "Her sütun, o gün kar yağışı gösteren senaryoların payı; kar miktarı değildir. Soluk sütunlar 8. günden sonrasıdır: yalnız eğilim.",
-        )
-    }
-    if (analysis.days.any { (it.snowDepthCm ?: 0.0) >= 1 }) {
-        TrendChartCard(
-            analysis, "Kar kalınlığı grafiği (cm)", "Kar kalınlığı", { it.snowDepthCm }, { it.snowDepthRange }, true, "santimetre",
-            "Çizgi, günün sonunda yerdeki kar kalınlığının senaryolar arasındaki orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. Model 25–50 kilometre genişliğinde bir ızgara kullanır: sokaktaki kar kalınlığı değildir. 8. günden sonrası yalnız eğilimdir.",
-        )
-    }
-    if (analysis.days.any { it.wind != null }) {
-        TrendChartCard(
-            analysis, "Rüzgâr grafiği (km/sa)", "Rüzgâr", { it.wind }, { it.windRange }, true, "kilometre",
-            "Çizgi, günün en kuvvetli rüzgârının senaryolar arasındaki orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. 8. günden sonrası yalnız eğilimdir.",
-        )
-    }
-    if (analysis.days.any { it.pressure != null }) {
-        TrendChartCard(
-            analysis, "Basınç grafiği (hPa)", "Basınç", { it.pressure }, { it.pressureRange }, false, "hektopaskal",
-            "Çizgi, günlük ortalama deniz seviyesi basıncının orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. Düşen basınç çoğunlukla havanın bozulduğunu, yükselen basınç düzeldiğini gösterir; kesin bir kural değildir. 8. günden sonrası yalnız eğilimdir.",
-        )
-    }
-    if (analysis.days.any { it.humidity != null }) {
-        TrendChartCard(
-            analysis, "Nem grafiği (%)", "Nem", { it.humidity }, { it.humidityRange }, false, "yüzde",
-            "Çizgi, günlük ortalama bağıl nemin senaryolar arasındaki orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. Nem tek başına yağış anlamına gelmez; yüksek nem havanın daha bunaltıcı ya da soğuk hissettirmesine yol açabilir. 8. günden sonrası yalnız eğilimdir.",
-        )
-    }
-    SectionCard(analysis, LongRangeSummary.Section.Kind.FIRST_DAYS)
-    SectionCard(analysis, LongRangeSummary.Section.Kind.MID_RANGE)
-    SectionCard(analysis, LongRangeSummary.Section.Kind.LONG_RANGE)
-    SectionCard(analysis, LongRangeSummary.Section.Kind.WIND)
-    SectionCard(analysis, LongRangeSummary.Section.Kind.ATMOSPHERE)
-    AgreementCard(analysis.confidence, analysis.agreementNote)
-    SectionCard(analysis, LongRangeSummary.Section.Kind.ADVICE)
-    SectionCard(analysis, LongRangeSummary.Section.Kind.RELIABILITY)
+    OverviewCard(analysis)
+    if (nextDays != null) NextDaysOutlookCard(nextDays)
+    ChartsCard(analysis)
+    FirstWeekCard(analysis)
+    FoldedSection(analysis, LongRangeSummary.Section.Kind.LONG_RANGE)
+    FoldedSection(analysis, LongRangeSummary.Section.Kind.WIND)
+    FoldedSection(analysis, LongRangeSummary.Section.Kind.ATMOSPHERE)
+    CollapsibleCard("Senaryo uyumu") { AgreementList(analysis.confidence, analysis.agreementNote) }
+    FoldedSection(analysis, LongRangeSummary.Section.Kind.ADVICE)
+    FoldedSection(analysis, LongRangeSummary.Section.Kind.RELIABILITY)
     DetailsCard(analysis)
     SourcesCard(analysis)
 }
@@ -224,19 +209,170 @@ private fun Caption(text: String) {
 }
 
 @Composable
-private fun SectionCard(analysis: LongRangeAnalysis, kind: LongRangeSummary.Section.Kind) {
-    val section = analysis.summary.section(kind) ?: return
-    val palette = LocalPalette.current
+private fun OverviewCard(analysis: LongRangeAnalysis) {
+    val section = analysis.summary.section(LongRangeSummary.Section.Kind.OVERVIEW) ?: return
     HomeCard {
         CardTitle(section.title)
-        section.sentences.forEach { Text(it, color = palette.ink, fontSize = 16.sp, lineHeight = 22.sp) }
+        BulletList(section.sentences)
+    }
+}
+
+/** The next three days and days 4 to 7 in one card, each under its own heading. */
+@Composable
+private fun FirstWeekCard(analysis: LongRangeAnalysis) {
+    val parts = listOf(LongRangeSummary.Section.Kind.FIRST_DAYS, LongRangeSummary.Section.Kind.MID_RANGE)
+        .mapNotNull { analysis.summary.section(it) }
+    if (parts.isEmpty()) return
+    val palette = LocalPalette.current
+    HomeCard {
+        CardTitle("İlk bir hafta")
+        parts.forEach { part ->
+            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = palette.inkSecondary.copy(alpha = 0.25f))
+            Text(part.title, color = palette.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            BulletList(part.sentences)
+        }
+    }
+}
+
+/** A section that is only a title until it is tapped. */
+@Composable
+private fun FoldedSection(analysis: LongRangeAnalysis, kind: LongRangeSummary.Section.Kind) {
+    val section = analysis.summary.section(kind) ?: return
+    CollapsibleCard(section.title) { BulletList(section.sentences) }
+}
+
+/** A card that opens on tap, like "Meteorolojik Detaylar". */
+@Composable
+private fun CollapsibleCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val palette = LocalPalette.current
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    HomeCard {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = if (expanded) "Gizle" else "Göster") { expanded = !expanded }
+                .semantics { stateDescription = if (expanded) "açık" else "kapalı" },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) { CardTitle(title) }
+            Text(if (expanded) "▴" else "▾", color = palette.accent, fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics {})
+        }
+        if (expanded) content()
+    }
+}
+
+/** One sentence per line behind a dot: quicker to scan than a block of text. */
+@Composable
+private fun BulletList(sentences: List<String>) {
+    val palette = LocalPalette.current
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        sentences.forEach { sentence ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("•", color = palette.accent, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.clearAndSetSemantics {})
+                Text(sentence, color = palette.ink, fontSize = 16.sp, lineHeight = 22.sp)
+            }
+        }
     }
 }
 
 // Charts
 
+private enum class LongRangeChartKind(
+    /** The name on its button. */
+    val label: String,
+) {
+    TEMPERATURE("Sıcaklık"), RAIN("Yağış"), SNOW("Kar"), SNOW_DEPTH("Kar kalınlığı"), WIND("Rüzgâr"), PRESSURE("Basınç"), HUMIDITY("Nem");
+
+    /** Whether there is anything to draw. Snow: only when some scenario has it (no empty chart). */
+    fun has(analysis: LongRangeAnalysis): Boolean = when (this) {
+        TEMPERATURE -> analysis.days.any { it.high != null }
+        RAIN -> analysis.days.any { it.rainChance != null }
+        SNOW -> analysis.days.any { (it.snowChance ?: 0) > 0 }
+        SNOW_DEPTH -> analysis.days.any { (it.snowDepthCm ?: 0.0) >= 1 }
+        WIND -> analysis.days.any { it.wind != null }
+        PRESSURE -> analysis.days.any { it.pressure != null }
+        HUMIDITY -> analysis.days.any { it.humidity != null }
+    }
+}
+
+/**
+ * All the charts in one card, side by side: swipe, or tap a name, for the next one, so the screen no longer grows
+ * with every chart. The card is as tall as its tallest chart.
+ */
 @Composable
-private fun TemperatureChartCard(analysis: LongRangeAnalysis) {
+private fun ChartsCard(analysis: LongRangeAnalysis) {
+    val charts = LongRangeChartKind.entries.filter { it.has(analysis) }
+    if (charts.isEmpty()) return
+    val pager = rememberPagerState { charts.size }
+    val names = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // Swiping moves the names too, so the highlighted one stays in sight.
+    LaunchedEffect(pager.currentPage) { names.animateScrollToItem((pager.currentPage - 1).coerceAtLeast(0)) }
+    HomeCard {
+        LazyRow(state = names, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(charts) { index, chart ->
+                ChartName(chart.label, selected = index == pager.currentPage) { scope.launch { pager.animateScrollToPage(index) } }
+            }
+        }
+        // Every page is measured, so the card does not change height while swiping.
+        HorizontalPager(
+            pager, Modifier.fillMaxWidth().padding(top = 6.dp), pageSpacing = 16.dp, verticalAlignment = Alignment.Top,
+            beyondViewportPageCount = charts.size,
+        ) { page ->
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { ChartPage(analysis, charts[page]) }
+        }
+    }
+}
+
+@Composable
+private fun ChartName(label: String, selected: Boolean, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    Box(
+        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+            .background(if (selected) palette.accent else palette.ink.copy(alpha = 0.08f))
+            .selectable(selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label, color = if (selected) palette.inkInverse else palette.ink, fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+        )
+    }
+}
+
+@Composable
+private fun ChartPage(analysis: LongRangeAnalysis, chart: LongRangeChartKind) {
+    when (chart) {
+        LongRangeChartKind.TEMPERATURE -> TemperatureChartPage(analysis)
+        LongRangeChartKind.RAIN -> ShareChartPage(
+            analysis, "Yağış grafiği", { it.rainChance }, "yağışlı",
+            "Her sütun, o gün en az 1 milimetre yağış gösteren senaryoların payı; yağış miktarı değildir. Soluk sütunlar 8. günden sonrasıdır: yalnız eğilim.",
+        )
+        LongRangeChartKind.SNOW -> ShareChartPage(
+            analysis, "Kar grafiği", { it.snowChance }, "karlı",
+            "Her sütun, o gün kar yağışı gösteren senaryoların payı; kar miktarı değildir. Soluk sütunlar 8. günden sonrasıdır: yalnız eğilim.",
+        )
+        LongRangeChartKind.SNOW_DEPTH -> TrendChartPage(
+            analysis, "Kar kalınlığı grafiği (cm)", "Kar kalınlığı", { it.snowDepthCm }, { it.snowDepthRange }, true, "santimetre",
+            "Çizgi, günün sonunda yerdeki kar kalınlığının senaryolar arasındaki orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. Model 25–50 kilometre genişliğinde bir ızgara kullanır: sokaktaki kar kalınlığı değildir. 8. günden sonrası yalnız eğilimdir.",
+        )
+        LongRangeChartKind.WIND -> TrendChartPage(
+            analysis, "Rüzgâr grafiği (km/sa)", "Rüzgâr", { it.wind }, { it.windRange }, true, "kilometre",
+            "Çizgi, günün en kuvvetli rüzgârının senaryolar arasındaki orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. 8. günden sonrası yalnız eğilimdir.",
+        )
+        LongRangeChartKind.PRESSURE -> TrendChartPage(
+            analysis, "Basınç grafiği (hPa)", "Basınç", { it.pressure }, { it.pressureRange }, false, "hektopaskal",
+            "Çizgi, günlük ortalama deniz seviyesi basıncının orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. Düşen basınç çoğunlukla havanın bozulduğunu, yükselen basınç düzeldiğini gösterir; kesin bir kural değildir. 8. günden sonrası yalnız eğilimdir.",
+        )
+        LongRangeChartKind.HUMIDITY -> TrendChartPage(
+            analysis, "Nem grafiği (%)", "Nem", { it.humidity }, { it.humidityRange }, false, "yüzde",
+            "Çizgi, günlük ortalama bağıl nemin senaryolar arasındaki orta değeri. Gölgeli alan, senaryoların yüzde 80'inin kaldığı aralık. Nem tek başına yağış anlamına gelmez; yüksek nem havanın daha bunaltıcı ya da soğuk hissettirmesine yol açabilir. 8. günden sonrası yalnız eğilimdir.",
+        )
+    }
+}
+
+@Composable
+private fun TemperatureChartPage(analysis: LongRangeAnalysis) {
     val palette = LocalPalette.current
     val days = analysis.days
     val values = days.flatMap { listOfNotNull(it.high, it.low, it.highRange?.start, it.highRange?.endInclusive) }
@@ -245,23 +381,21 @@ private fun TemperatureChartCard(analysis: LongRangeAnalysis) {
         val low = day.low?.let { ", en düşük ${it.roundedInt()}" } ?: ""
         "${LongRangeFormat.day(day.dayNumber, analysis)}: en yüksek ${high.roundedInt()}$low derece"
     }.joinToString("; ")
-    HomeCard {
-        CardTitle("Sıcaklık grafiği")
-        LongRangeChart(
-            analysis, ChartAxis.automatic(values, includesZero = false), description, heightDp = 180,
-            layers = listOf(
-                ChartLayer.Band({ it.highRange }, palette.accent.copy(alpha = 0.18f)),
-                ChartLayer.Line({ it.high }, palette.accent),
-                ChartLayer.Line({ it.low }, palette.inkSecondary, dashed = true),
-            ),
-        )
-        Caption("Düz çizgi gündüz en yüksek, kesik çizgi gece en düşük sıcaklığın orta değeri. Gölgeli alan, en yüksek sıcaklık için senaryoların yüzde 80'inin kaldığı aralık. 8. günden sonrası yalnız eğilimdir.")
-    }
+    CardTitle("Sıcaklık grafiği")
+    LongRangeChart(
+        analysis, ChartAxis.automatic(values, includesZero = false), description, heightDp = 180,
+        layers = listOf(
+            ChartLayer.Band({ it.highRange }, palette.accent.copy(alpha = 0.18f)),
+            ChartLayer.Line({ it.high }, palette.accent),
+            ChartLayer.Line({ it.low }, palette.inkSecondary, dashed = true),
+        ),
+    )
+    Caption("Düz çizgi gündüz en yüksek, kesik çizgi gece en düşük sıcaklığın orta değeri. Gölgeli alan, en yüksek sıcaklık için senaryoların yüzde 80'inin kaldığı aralık. 8. günden sonrası yalnız eğilimdir.")
 }
 
 /** One bar per day: the share (%) of scenarios that have rain or snow that day. */
 @Composable
-private fun ShareChartCard(
+private fun ShareChartPage(
     analysis: LongRangeAnalysis,
     title: String,
     share: (LongRangeChartDay) -> Int?,
@@ -272,19 +406,17 @@ private fun ShareChartCard(
     val description = "$title. " + analysis.days.mapNotNull { day ->
         share(day)?.let { "${LongRangeFormat.day(day.dayNumber, analysis)}: senaryoların yüzde $it kadarı $spoken" }
     }.joinToString("; ")
-    HomeCard {
-        CardTitle(title)
-        LongRangeChart(
-            analysis, ChartAxis.percent, description, heightDp = 150, xGrid = false,
-            layers = listOf(ChartLayer.Bars(share, palette.accent)),
-        )
-        Caption(caption)
-    }
+    CardTitle(title)
+    LongRangeChart(
+        analysis, ChartAxis.percent, description, heightDp = 150, xGrid = false,
+        layers = listOf(ChartLayer.Bars(share, palette.accent)),
+    )
+    Caption(caption)
 }
 
 /** One line, the scenarios' median, over a band holding the middle 80 % of them: wind, pressure, humidity, snow depth. */
 @Composable
-private fun TrendChartCard(
+private fun TrendChartPage(
     analysis: LongRangeAnalysis,
     title: String,
     seriesName: String,
@@ -299,38 +431,33 @@ private fun TrendChartCard(
     val description = "$title. " + analysis.days.mapNotNull { day ->
         median(day)?.let { "${LongRangeFormat.day(day.dayNumber, analysis)}: $seriesName ${it.roundedInt()} $spokenUnit" }
     }.joinToString("; ")
-    HomeCard {
-        CardTitle(title)
-        LongRangeChart(
-            analysis, ChartAxis.automatic(values, includesZero), description, heightDp = 150,
-            layers = listOf(ChartLayer.Band(band, palette.accent.copy(alpha = 0.18f)), ChartLayer.Line(median, palette.accent)),
-        )
-        Caption(caption)
-    }
+    CardTitle(title)
+    LongRangeChart(
+        analysis, ChartAxis.automatic(values, includesZero), description, heightDp = 150,
+        layers = listOf(ChartLayer.Band(band, palette.accent.copy(alpha = 0.18f)), ChartLayer.Line(median, palette.accent)),
+    )
+    Caption(caption)
 }
 
 // Agreement
 
 @Composable
-private fun AgreementCard(confidence: ForecastConfidence, note: String) {
+private fun AgreementList(confidence: ForecastConfidence, note: String) {
     val palette = LocalPalette.current
-    HomeCard {
-        CardTitle("Senaryo uyumu")
-        confidence.periods.forEach { item ->
-            Row(
-                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                // Shape and text, so the meaning never depends on colour.
-                Text(symbol(item.agreement), color = palette.accent, fontSize = 18.sp, modifier = Modifier.clearAndSetSemantics {})
-                Column {
-                    Text(periodTitle(item.period), color = palette.ink, fontWeight = FontWeight.Bold)
-                    Text(item.agreement.turkishName, color = palette.ink)
-                }
+    confidence.periods.forEach { item ->
+        Row(
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Shape and text, so the meaning never depends on colour.
+            Text(symbol(item.agreement), color = palette.accent, fontSize = 18.sp, modifier = Modifier.clearAndSetSemantics {})
+            Column {
+                Text(periodTitle(item.period), color = palette.ink, fontWeight = FontWeight.Bold)
+                Text(item.agreement.turkishName, color = palette.ink)
             }
         }
-        Caption(note)
     }
+    Caption(note)
 }
 
 private fun periodTitle(period: ForecastPeriod) = when (period) {
@@ -351,18 +478,8 @@ private fun symbol(agreement: ForecastAgreement) = when (agreement) {
 @Composable
 private fun DetailsCard(analysis: LongRangeAnalysis) {
     val palette = LocalPalette.current
-    var expanded by rememberSaveable { mutableStateOf(false) }
     var member by rememberSaveable { mutableIntStateOf(0) }
-    HomeCard {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .clickable(role = Role.Button, onClickLabel = if (expanded) "Gizle" else "Göster") { expanded = !expanded },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(1f)) { CardTitle("Meteorolojik Detaylar") }
-            Text(if (expanded) "▴" else "▾", color = palette.accent, fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics {})
-        }
-        if (!expanded) return@HomeCard
+    CollapsibleCard("Meteorolojik Detaylar") {
         Term("2 m sıcaklık", "Yerden 2 metre yükseklikteki sıcaklık. Günlük hayatta hissettiğine en yakın olanı budur.")
         Term("850 hPa sıcaklığı", "Yaklaşık 1,5 kilometre yukarıdaki sıcaklık. Hava kütlesinin soğuk mu ılık mı olduğunu anlatır; hissedilen sıcaklık değildir.")
         Term("SPAG", "Her çizgi bir senaryonun gündüz en yüksek sıcaklığı. Çizgiler açıldıkça belirsizlik artar.")

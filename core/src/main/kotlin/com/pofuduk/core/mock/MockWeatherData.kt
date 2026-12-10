@@ -41,7 +41,8 @@ object MockWeatherData {
             windSpeedKmh = h.windSpeedKmh ?: 10.0, windGustKmh = h.windGustKmh,
             windDirectionDegrees = 200, uvIndex = h.uvIndex, isDay = currentHour in 6 until 19,
         )
-        val daily = (0 until 5).map { d ->
+        // Ten days, as far as Apple Weather goes.
+        val daily = (0 until 10).map { d ->
             val date = now.localDate(zone).plusDays(d.toLong()).atStartOfDay(zone).toInstant()
             val temps = (0 until 24).map { hour(scenario, it, date).temperature + (d % 2) }
             val base = hour(scenario, 15, date)

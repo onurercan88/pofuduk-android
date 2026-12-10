@@ -18,7 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Port of the iOS `DayOutlookTests`, without the columns of the days after tomorrow (not on Android). */
+/** Port of the iOS `DayOutlookTests`. */
 class DayOutlookTest {
     private val engine = DayOutlookEngine()
     private val zone = TestClock.istanbul
@@ -54,7 +54,7 @@ class DayOutlookTest {
     }
 
     @Test fun outlookCarriesWindAndRain() {
-        val day = engine.outlook(daily(12, 7, low = 4.4, high = 11.6, condition = WeatherCondition.RAIN, chance = 80, mm = 6.0, wind = 44.4))
+        val day = engine.outlook(daily(12, 7, low = 4.4, high = 11.6, condition = WeatherCondition.RAIN, chance = 80, mm = 6.0, wind = 44.4), zone)
         assertEquals(WindLevel.STRONG, day.wind)
         assertEquals("44 km/sa", day.windValueText)
         assertEquals("kuvvetli", day.windLevelText)
@@ -64,33 +64,33 @@ class DayOutlookTest {
 
     /** Phone screenshot: "Rüzgâr: hafif · 20 km/sa". */
     @Test fun windWordFollowsTheShownNumber() {
-        val up = engine.outlook(daily(12, 7, wind = 19.6))
+        val up = engine.outlook(daily(12, 7, wind = 19.6), zone)
         assertEquals(listOf("20 km/sa", "orta"), listOf(up.windValueText, up.windLevelText))
-        val down = engine.outlook(daily(12, 7, wind = 19.4))
+        val down = engine.outlook(daily(12, 7, wind = 19.4), zone)
         assertEquals(listOf("19 km/sa", "hafif"), listOf(down.windValueText, down.windLevelText))
     }
 
     @Test fun noWindDataMeansNoWindText() {
-        val day = engine.outlook(daily(12, 7, wind = null))
+        val day = engine.outlook(daily(12, 7, wind = null), zone)
         assertNull(day.wind)
         assertNull(day.windValueText)
         assertFalse(day.accessibilityLabel("Yarın").contains("rüzgâr"), "never makes up wind")
     }
 
     @Test fun rainExpectationUsesTheSameRulesAsTheBriefing() {
-        assertEquals(RainExpectation.POSSIBLE, engine.outlook(daily(12, 7, chance = 40, mm = 2.0)).rain)
-        assertEquals(RainExpectation.NONE, engine.outlook(daily(12, 7, chance = 10)).rain)
+        assertEquals(RainExpectation.POSSIBLE, engine.outlook(daily(12, 7, chance = 40, mm = 2.0), zone).rain)
+        assertEquals(RainExpectation.NONE, engine.outlook(daily(12, 7, chance = 10), zone).rain)
         // A high chance with ~0 mm and no wet condition is not a wet day.
-        assertEquals(RainExpectation.NONE, engine.outlook(daily(12, 7, chance = 70, mm = 0.0)).rain)
+        assertEquals(RainExpectation.NONE, engine.outlook(daily(12, 7, chance = 70, mm = 0.0), zone).rain)
     }
 
     @Test fun accessibilityLabelIsOneCompleteSentence() {
-        val day = engine.outlook(daily(12, 8, low = 5.0, high = 12.4, condition = WeatherCondition.PARTLY_CLOUDY, chance = 30, wind = 25.0))
+        val day = engine.outlook(daily(12, 8, low = 5.0, high = 12.4, condition = WeatherCondition.PARTLY_CLOUDY, chance = 30, wind = 25.0), zone)
         assertEquals(
             "8 Aralık Salı, parçalı bulutlu, en yüksek 12 derece, en düşük 5 derece, yağış ihtimali yüzde 30, rüzgâr orta, saatte 25 kilometreye kadar",
             day.accessibilityLabel("8 Aralık Salı"),
         )
-        val cold = engine.outlook(daily(12, 8, low = -4.0, high = 0.0, wind = 5.0))
+        val cold = engine.outlook(daily(12, 8, low = -4.0, high = 0.0, wind = 5.0), zone)
         assertTrue(cold.accessibilityLabel("Yarın").contains("en düşük eksi 4 derece"))
     }
 
@@ -198,5 +198,109 @@ class DayOutlookTest {
         assertEquals(LocalDate.of(2026, 12, 7), engine.tomorrow(s, late)?.date?.localDate(zone))
         val short = TestClock.snapshot(emptyList(), now = local(12, 6, hour = 9), daily = listOf(daily(12, 6)))
         assertNull(engine.tomorrow(short, local(12, 6, hour = 9)))
+    }
+
+    // The days after tomorrow
+
+    private fun snapshot(days: List<DailyForecast>, now: Instant) = TestClock.snapshot(emptyList(), now = now, daily = days)
+
+    @Test fun daysAfterTomorrowAreThe8th9thAnd10thOnThe6th() {
+        val now = local(12, 6, hour = 9)
+        val s = snapshot((6..10).map { daily(12, it) }, now)
+        val series = engine.daysAfterTomorrow(s, now)!!
+        assertEquals(listOf("8 Aralık", "9 Aralık", "10 Aralık"), series.days.map { it.dayMonth })
+        assertEquals(listOf("Salı", "Çarşamba", "Perşembe"), series.days.map { it.weekday })
+        assertEquals("8 – 9 – 10 Aralık", series.title)
+        assertEquals("8, 9 ve 10 Aralık", series.spokenTitle)
+        assertEquals("7 Aralık", engine.tomorrow(s, now)?.dayMonth)
+    }
+
+    @Test fun allTheDaysTheForecastHasAreShownAndTheTitleNamesTheEnds() {
+        // Apple Weather: today and nine more.
+        val now = local(12, 6, hour = 9)
+        val series = engine.daysAfterTomorrow(snapshot((6..15).map { daily(12, it) }, now), now)!!
+        assertEquals(8, series.days.size)
+        assertEquals("8 – 15 Aralık", series.title)
+        assertEquals("8 ile 15 Aralık arası", series.spokenTitle)
+
+        val turn = local(11, 28, hour = 9)
+        val days = listOf(11 to 28, 11 to 29, 11 to 30, 12 to 1, 12 to 2, 12 to 3).map { daily(it.first, it.second) }
+        val across = engine.daysAfterTomorrow(snapshot(days, turn), turn)!!
+        assertEquals("30 Kasım – 3 Aralık", across.title)
+        assertEquals("30 Kasım ile 3 Aralık arası", across.spokenTitle)
+    }
+
+    @Test fun shortForecastGivesOnlyTheDaysItHas() {
+        val now = local(12, 6, hour = 9)
+        val series = engine.daysAfterTomorrow(snapshot((6..8).map { daily(12, it) }, now), now)!!
+        assertEquals(listOf("8 Aralık"), series.days.map { it.dayMonth })
+        assertEquals("8 Aralık", series.title)
+        assertEquals("8 Aralık", series.spokenTitle)
+        // Nothing beyond tomorrow: no card at all.
+        assertNull(engine.daysAfterTomorrow(snapshot((6..7).map { daily(12, it) }, now), now))
+    }
+
+    @Test fun missingMiddleDayIsSkippedNotInvented() {
+        val now = local(12, 6, hour = 9)
+        val series = engine.daysAfterTomorrow(snapshot(listOf(6, 7, 8, 10).map { daily(12, it) }, now), now)!!
+        assertEquals(listOf("8 Aralık", "10 Aralık"), series.days.map { it.dayMonth })
+        assertEquals("8 – 10 Aralık", series.title)
+    }
+
+    @Test fun titleAcrossAMonthChange() {
+        val now = local(11, 28, hour = 9)
+        val days = listOf(11 to 28, 11 to 29, 11 to 30, 12 to 1, 12 to 2).map { daily(it.first, it.second) }
+        val series = engine.daysAfterTomorrow(snapshot(days, now), now)!!
+        assertEquals("30 Kasım – 1 – 2 Aralık", series.title)
+        assertEquals("30 Kasım, 1 ve 2 Aralık", series.spokenTitle)
+    }
+
+    @Test fun countParameterAndThePlacesDay() {
+        val now = local(12, 6, hour = 9)
+        val s = snapshot((6..10).map { daily(12, it) }, now)
+        assertEquals(2, engine.daysAfterTomorrow(s, now, count = 2)?.days?.size)
+        assertNull(engine.daysAfterTomorrow(s, now, count = 0))
+        // 23:30 on the 6th in Istanbul is still the 6th.
+        val late = local(12, 6, hour = 23).plusSeconds(1800)
+        assertEquals("8 Aralık", engine.daysAfterTomorrow(s, late)?.days?.first()?.dayMonth)
+    }
+
+    @Test fun scaleIsSharedAndNeverTooTight() {
+        val now = local(12, 6, hour = 9)
+        val days = listOf(
+            daily(12, 6), daily(12, 7),
+            daily(12, 8, low = 4.2, high = 9.7), daily(12, 9, low = 6.0, high = 14.1), daily(12, 10, low = 2.0, high = 8.0),
+        )
+        val series = engine.daysAfterTomorrow(snapshot(days, now), now)!!
+        assertEquals(2.0..15.0, series.scale)
+        val coldest = series.bar(series.days[2])
+        assertEquals(0.0, coldest.start, 1e-9)
+        val warmest = series.bar(series.days[1])
+        assertEquals((14.1 - 2) / 13, warmest.endInclusive, 1e-9)
+        assertTrue(warmest.endInclusive > coldest.endInclusive, "a warmer day is drawn higher")
+
+        // A mild stretch: the scale widens to at least 6 degrees instead of stretching 1 degree over the whole bar.
+        val mild = snapshot(listOf(daily(12, 6), daily(12, 7), daily(12, 8, low = 9.0, high = 11.0)), now)
+        val narrow = engine.daysAfterTomorrow(mild, now)!!
+        assertTrue(narrow.scale.endInclusive - narrow.scale.start >= DayOutlookEngine.MINIMUM_SCALE_SPAN)
+    }
+
+    @Test fun barIsNeverThinnerThanASliverAndStaysInsideTheScale() {
+        val now = local(12, 6, hour = 9)
+        val days = listOf(daily(12, 6), daily(12, 7), daily(12, 8, low = 10.0, high = 10.0), daily(12, 9, low = 0.0, high = 20.0))
+        val series = engine.daysAfterTomorrow(snapshot(days, now), now)!!
+        for (day in series.days) {
+            val bar = series.bar(day)
+            assertTrue(bar.endInclusive - bar.start >= DayOutlookEngine.MINIMUM_BAR_FRACTION - 1e-9)
+            assertTrue(bar.start >= 0 && bar.endInclusive <= 1 + 1e-9)
+        }
+    }
+
+    @Test fun belowZeroScale() {
+        val now = local(12, 6, hour = 9)
+        val days = listOf(daily(12, 6), daily(12, 7), daily(12, 8, low = -7.5, high = -1.2))
+        val series = engine.daysAfterTomorrow(snapshot(days, now), now)!!
+        assertEquals(-8.0, series.scale.start)
+        assertTrue(series.scale.endInclusive - series.scale.start >= DayOutlookEngine.MINIMUM_SCALE_SPAN)
     }
 }

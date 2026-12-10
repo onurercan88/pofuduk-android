@@ -1,7 +1,7 @@
 // Pure helpers for the WeatherKit proxy (no Cloudflare-only APIs, so they run under `node --test`).
 
 export const WEATHERKIT_BASE = "https://weatherkit.apple.com/api/v1/weather";
-export const FORECAST_DAYS = 7;
+export const FORECAST_DAYS = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const b64url = (bytes) =>

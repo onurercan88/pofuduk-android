@@ -86,6 +86,7 @@ import com.pofuduk.app.longrange.LongRangeDialog
 import com.pofuduk.app.quiz.QuizDialog
 import com.pofuduk.app.quiz.QuizViewModel
 import com.pofuduk.app.travel.TravelDialog
+import com.pofuduk.core.engine.DayOutlookEngine
 import com.pofuduk.core.alert.ConfiguredMGMWarningProvider
 import com.pofuduk.core.alert.MGMOfficialPage
 import com.pofuduk.app.ui.theme.LocalPalette
@@ -264,7 +265,11 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
         }
         if (state.showLongRange) {
             LongRangeDialog(
-                state.longRange, onRetry = viewModel::loadLongRange, onNarrate = viewModel::narrateLongRange,
+                state.longRange,
+                nextDays = remember(state.snapshot) {
+                    state.snapshot?.let { DayOutlookEngine().daysAfterTomorrow(it, AppClock.now()) }
+                },
+                onRetry = viewModel::loadLongRange, onNarrate = viewModel::narrateLongRange,
                 onDismiss = viewModel::closeLongRange,
             )
         }

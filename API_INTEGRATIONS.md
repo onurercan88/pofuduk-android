@@ -25,7 +25,7 @@ named snow (now if its reading is ≤ 30 min old, the hours and days up to the e
   2026-12-02 (answer to the iOS e-mail) that the free, ad-free app is non-commercial use. Above the free limits a paid
   plan is needed, and its key must sit behind a proxy, never in the app.
 - Limits: 600/min, 5,000/hour, 10,000/day. Attribution CC BY 4.0 → footer link to open-meteo.com.
-- Adapter: `core/provider/OpenMeteoProvider.kt` (same request as iOS: current + hourly + daily, 5 days, place time zone,
+- Adapter: `core/provider/OpenMeteoProvider.kt` (same request as iOS: current + hourly + daily, 10 days, place time zone,
   coordinates with 2 decimals, about 1 km). Current UV from the current hour; the measured precipitation of "now"
   overrides the weather code both ways: a dry code with ≥ 0.1 mm shows drizzle/rain, a rain code (61/63/80/81) with
   under 0.1 mm shows drizzle at most (heavy rain, storm and snow codes stay; iOS 16b805d).
@@ -50,7 +50,7 @@ named snow (now if its reading is ≤ 30 min old, the hours and days up to the e
 ## WeatherKit REST via proxy — Phase A6
 - `proxy/weatherkit-worker` (Cloudflare Worker, setup in its README) signs ES256 JWTs with the WeatherKit key
   (header `kid` + `id` = `TeamID.ServiceID`; claims `iss`, `iat`, `exp`, `sub`), calls
-  `api/v1/weather/tr/{lat}/{lon}` with `timezone` (required), hourly/daily ranges from local midnight for 7 days,
+  `api/v1/weather/tr/{lat}/{lon}` with `timezone` (required), hourly/daily ranges from local midnight for 10 days,
   trims the response and caches per ~1 km cell. No logs, no storage. Optional `X-Pofuduk-Key` app key + per-IP rate limit.
 - App: `core/provider/WeatherKitProxyProvider.kt` (coordinates rounded to 2 decimals before leaving the device, 6 s
   timeout without retry so the fallback is quick) → `AppleWeatherSnapshotBuilder` (port of iOS; REST condition codes are

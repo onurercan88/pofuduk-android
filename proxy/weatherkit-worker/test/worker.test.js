@@ -49,7 +49,7 @@ const get = (path, headers = {}) => new Request(`https://proxy.example${path}`, 
 const weatherPath = `/v1/weather?lat=41.01384&lon=28.94966&tz=Europe/Istanbul&start=${START}`;
 const decode = (part) => JSON.parse(Buffer.from(part, "base64url").toString());
 
-test("forecast request: rounded coordinates, 7-day range, trimmed body", async () => {
+test("forecast request: rounded coordinates, 10-day range, trimmed body", async () => {
   const res = await handle(get(weatherPath), env(), ctx, () => NOW);
   assert.equal(res.status, 200);
   const upstream = new URL(calls[0].url);
@@ -57,8 +57,8 @@ test("forecast request: rounded coordinates, 7-day range, trimmed body", async (
   assert.equal(upstream.searchParams.get("timezone"), "Europe/Istanbul");
   assert.equal(upstream.searchParams.get("dataSets"), "currentWeather,forecastHourly,forecastDaily");
   assert.equal(upstream.searchParams.get("hourlyStart"), START);
-  assert.equal(upstream.searchParams.get("hourlyEnd"), "2026-11-20T21:00:00Z");
-  assert.equal(upstream.searchParams.get("dailyEnd"), "2026-11-20T21:00:00Z");
+  assert.equal(upstream.searchParams.get("hourlyEnd"), "2026-11-23T21:00:00Z");
+  assert.equal(upstream.searchParams.get("dailyEnd"), "2026-11-23T21:00:00Z");
   const body = await res.json();
   assert.equal(body.currentWeather.conditionCode, "Rain");
   assert.equal(body.currentWeather.metadata, undefined, "metadata (echoes coordinates) is dropped");

@@ -15,11 +15,10 @@ import com.pofuduk.core.util.roundedInt
 import com.pofuduk.core.util.startOfDay
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.ceil
+import kotlin.math.floor
 
-/*
- * Port of the iOS `DayOutlook.swift`, as far as tomorrow's card needs it: the columns of the days after tomorrow
- * (`DayOutlookSeries`) are not on Android.
- */
+// Port of the iOS `DayOutlook.swift`.
 
 /** How strong a day's strongest wind is. Bands follow the Beaufort scale (see [WeatherThresholds]). */
 enum class WindLevel(val turkishName: String) {
@@ -68,9 +67,10 @@ data class DayQuarter(
         }
 }
 
-/** One day of the regular forecast, ready to draw on tomorrow's card. */
+/** One day of the regular forecast, ready to draw: tomorrow's card and the "yarından sonraki günler" columns. */
 data class DayOutlook(
     val date: Instant,
+    val zone: ZoneId,
     val condition: WeatherCondition,
     val low: Double,
     val high: Double,
@@ -123,6 +123,12 @@ data class DayOutlook(
             return said.joinToString(", ").capitalizedFirstTurkish()
         }
 
+    /** "8 Aralık" */
+    val dayMonth: String get() = TurkishFormatting.dayMonth(date, zone)
+
+    /** "Salı" */
+    val weekday: String get() = TurkishFormatting.weekdayName(date, zone)
+
     /** "28 km/sa", rounded; null without wind data. */
     val windValueText: String? get() = windKmh?.let { "${it.roundedInt()} km/sa" }
 
@@ -149,10 +155,32 @@ data class DayOutlook(
     }
 }
 
+/** Several days drawn together: shared title and one temperature scale, so the bars compare. */
+data class DayOutlookSeries(
+    val days: List<DayOutlook>,
+    /** "8 – 9 – 10 Aralık" */
+    val title: String,
+    /** "8, 9 ve 10 Aralık" for the screen reader. */
+    val spokenTitle: String,
+    /** Whole degrees; at least [DayOutlookEngine.MINIMUM_SCALE_SPAN] wide, so a mild stretch is not drawn as a drama. */
+    val scale: ClosedFloatingPointRange<Double>,
+) {
+    /** The day's low…high as fractions of the scale (0 = scale bottom), never thinner than a visible sliver. */
+    fun bar(day: DayOutlook): ClosedFloatingPointRange<Double> {
+        val span = scale.endInclusive - scale.start
+        val low = ((day.low - scale.start) / span).coerceIn(0.0, 1.0)
+        val high = ((day.high - scale.start) / span).coerceIn(0.0, 1.0)
+        val sliver = DayOutlookEngine.MINIMUM_BAR_FRACTION
+        if (high - low >= sliver) return low..high
+        val start = minOf(low, 1 - sliver)
+        return start..(start + sliver)
+    }
+}
+
 /** Turns the regular daily forecast into [DayOutlook]s. Facts only; the views decide how to draw them. */
 class DayOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEFAULT) {
 
-    fun outlook(day: DailyForecast): DayOutlook {
+    fun outlook(day: DailyForecast, zone: ZoneId): DayOutlook {
         val rainFacts = WeatherSummaryEngine(thresholds).tomorrowOutlook(day)
         val rain = when {
             rainFacts?.precipitationLikely == true -> RainExpectation.LIKELY
@@ -160,7 +188,7 @@ class DayOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEF
             else -> RainExpectation.NONE
         }
         return DayOutlook(
-            date = day.date, condition = day.condition, low = day.minTemperature, high = day.maxTemperature,
+            date = day.date, zone = zone, condition = day.condition, low = day.minTemperature, high = day.maxTemperature,
             rainChance = day.precipitationProbability, rain = rain, windKmh = day.maxWindKmh,
             // The word is chosen from the number the card shows: 19.6 reads "20", which is "orta".
             wind = day.maxWindKmh?.let { windLevel(it.roundedHalfAway()) },
@@ -179,7 +207,7 @@ class DayOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEF
         val zone = snapshot.place.timeZone
         val target = now.localDate(zone).plusDays(1)
         val forecast = snapshot.daily.firstOrNull { it.date.localDate(zone) == target } ?: return null
-        return outlook(forecast).copy(parts = parts(forecast, snapshot.hourly, zone))
+        return outlook(forecast, zone).copy(parts = parts(forecast, snapshot.hourly, zone))
     }
 
     /** All four or none: a part without hours is never filled in from the others. */
@@ -204,12 +232,64 @@ class DayOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEF
         return if (found.size == DayQuarter.Slot.entries.size) found else emptyList()
     }
 
-    internal companion object {
+    /**
+     * The days after tomorrow (today 6 Aralık: 8, 9, 10 Aralık …), as far as the forecast goes unless [count] says
+     * less. Only days the forecast really has: a source with a shorter forecast gives fewer, none gives null.
+     */
+    fun daysAfterTomorrow(snapshot: WeatherSnapshot, now: Instant, count: Int = 14): DayOutlookSeries? {
+        if (count <= 0) return null
+        val zone = snapshot.place.timeZone
+        val today = now.localDate(zone)
+        val found = (2..(1 + count)).mapNotNull { offset ->
+            val target = today.plusDays(offset.toLong())
+            snapshot.daily.firstOrNull { it.date.localDate(zone) == target }?.let { outlook(it, zone) }
+        }
+        if (found.isEmpty()) return null
+        return DayOutlookSeries(found, title(found), spokenTitle(found), scale(found))
+    }
+
+    companion object {
+        const val MINIMUM_SCALE_SPAN = 6.0
+        const val MINIMUM_BAR_FRACTION = 0.08
+
+        /**
+         * "8 – 9 – 10 Aralık"; across a month change "30 Kasım – 1 – 2 Aralık" (a month name closes each run).
+         * More than three days are named by their ends: "8 – 15 Aralık".
+         */
+        private fun title(days: List<DayOutlook>): String = dayNames(ends(days)).joinToString(" – ")
+
+        private fun ends(days: List<DayOutlook>): List<DayOutlook> =
+            if (days.size > 3) listOf(days.first(), days.last()) else days
+
+        /** "8, 9 ve 10 Aralık"; "30 Kasım, 1 ve 2 Aralık"; "8 ile 15 Aralık arası". */
+        private fun spokenTitle(days: List<DayOutlook>): String {
+            val names = dayNames(ends(days))
+            if (days.size > 3) return names.joinToString(" ile ") + " arası"
+            return if (names.size == 1) names[0] else names.dropLast(1).joinToString(", ") + " ve " + names.last()
+        }
+
+        /** The day number, with the month name only on the last day of each same-month run. */
+        private fun dayNames(days: List<DayOutlook>): List<String> = days.mapIndexed { index, day ->
+            val month = day.dayMonth.substringAfter(' ')
+            if (days.getOrNull(index + 1)?.dayMonth?.substringAfter(' ') == month) day.dayMonth.substringBefore(' ') else day.dayMonth
+        }
+
+        private fun scale(days: List<DayOutlook>): ClosedFloatingPointRange<Double> {
+            var low = floor(days.minOf { it.low })
+            var high = ceil(days.maxOf { it.high })
+            val missing = MINIMUM_SCALE_SPAN - (high - low)
+            if (missing > 0) {
+                low -= floor(missing / 2)
+                high += ceil(missing / 2)
+            }
+            return low..high
+        }
+
         /**
          * Anything falling beats the sky, and the most notable kind beats the others. Without it, the condition of
          * most hours; a tie goes to the cloudier one.
          */
-        fun condition(conditions: List<WeatherCondition>): WeatherCondition {
+        internal fun condition(conditions: List<WeatherCondition>): WeatherCondition {
             val notable = listOf(
                 WeatherCondition.DRIZZLE, WeatherCondition.RAIN, WeatherCondition.HEAVY_RAIN, WeatherCondition.SLEET,
                 WeatherCondition.SNOW, WeatherCondition.THUNDERSTORM,

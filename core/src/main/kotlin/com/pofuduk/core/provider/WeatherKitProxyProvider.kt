@@ -76,7 +76,7 @@ class WeatherKitProxyProvider(
     }
 
     companion object {
-        const val FORECAST_DAYS = 7
+        const val FORECAST_DAYS = 10
         const val APP_KEY_HEADER = "X-Pofuduk-Key"
         private val json = Json { ignoreUnknownKeys = true }
 

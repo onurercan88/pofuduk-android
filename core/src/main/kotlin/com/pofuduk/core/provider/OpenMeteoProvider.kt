@@ -25,7 +25,7 @@ class OpenMeteoProvider(
     val cacheLifetimeSeconds: Double = 30.0 * 60,
 ) : WeatherProvider {
     override val source = WeatherDataSource.OPEN_METEO
-    override val maxForecastDays = 7
+    override val maxForecastDays = 10
 
     internal fun url(place: Place): String {
         val params = listOf(
@@ -36,7 +36,7 @@ class OpenMeteoProvider(
             "hourly" to "temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index",
             "daily" to "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,uv_index_max,sunrise,sunset",
             "timezone" to place.timeZoneIdentifier,
-            "forecast_days" to "5",
+            "forecast_days" to maxForecastDays.toString(),
             "wind_speed_unit" to "kmh",
         )
         // Commas and slashes are kept readable (same request shape as iOS).
