@@ -169,6 +169,10 @@ Updated: 2026-11-20
       the Android Issue sheet already retries and `onResume` reloads it when authorized)
 - [x] core tests: 377 (4 skipped); app compiles. Not checked on a device (needs a failed fix after a long idle)
 
+## Done (closing sentence follows the air, 2026-12-10 — iOS fix of the same day; in no release yet)
+- [x] Cold, cool or very hot but inviting sky: said in one sentence before the clothing advice, no "Harika bir gün!"
+      after it; friendly rain closing reworded as on iOS. Core tests 510 passing. Not checked on emulator or phone
+
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
 - [x] Upload keystore, Play Console account + app, app content, store listing (2026-11-23)

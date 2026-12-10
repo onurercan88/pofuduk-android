@@ -68,11 +68,22 @@ class CharacterPersonalityEngine(
             s += "UV indeksi ${analysis.uvMax.roundedInt()} seviyesine kadar çıkıyor, güneşten korunmayı unutma."
         }
 
-        if (length == BriefingLength.DETAILED && clothing != null && clothing.isNoteworthy) {
-            s += clothing.briefingSentence
+        val wear = clothing?.takeIf { length == BriefingLength.DETAILED && it.isNoteworthy }?.briefingSentence
+        val outing = if (serious || analysis.briefingTime.looksAhead) null else outing(analysis, clothing?.feelsLikeRange)
+        if (outing != null) {
+            // "Wear gloves and a beanie." followed by "A great day to go out!" did not fit
+            // together: say both at once, then what to wear.
+            val (lead, tip) = outing
+            if (wear != null) {
+                s += "$lead."
+                s += wear
+            } else {
+                s += "$lead; $tip."
+            }
+        } else {
+            wear?.let { s += it }
+            s += closing(analysis.outlookTheme, serious, analysis.precipitation, analysis.briefingTime)
         }
-
-        s += closing(analysis.outlookTheme, serious, analysis.precipitation, analysis.briefingTime)
 
         val mood = if (serious) CharacterMood.WARNING else restingMood(analysis.theme)
         return Briefing(s, mood, analysis.theme, advice(analysis))
@@ -293,6 +304,37 @@ class CharacterPersonalityEngine(
         return "$sentence. Açık alanlarda dikkatli ol."
     }
 
+    /**
+     * For a sky that invites you out while the air does not, as a lead to a tip; null when the usual
+     * closing fits. [feelsLike] is the range the clothing advice was built on, so the two cannot disagree.
+     */
+    internal fun outing(a: WeatherAnalysis, feelsLike: ClosedFloatingPointRange<Double>?): Pair<String, String>? {
+        val sunny = a.outlookTheme == WeatherTheme.SUNNY
+        if (!sunny && !(a.outlookTheme == WeatherTheme.CLOUDY && a.precipitation == null)) return null
+        val rules = ClothingRules.DEFAULT
+        val lowest = feelsLike?.start ?: a.current.feelsLike
+        val highest = feelsLike?.endInclusive ?: a.current.feelsLike
+
+        val (air, tip) = when {
+            highest < rules.cool -> "soğuk" to "sıkı giyin"
+            lowest < rules.cool && highest < rules.mild -> "serin" to "üzerine bir şey al"
+            highest >= 32 -> "çok sıcak" to "gölgede kalmaya ve su içmeye özen göster"
+            else -> return null
+        }
+
+        val lead = if (sunny) {
+            when (style) {
+                PersonalityStyle.PLAYFUL -> "Güneş bizimle, yürüyüş de olur; ama hava $air"
+                PersonalityStyle.CALM -> "Dışarı çıkmak için uygun bir gün, ancak hava $air"
+                PersonalityStyle.FRIENDLY -> "Dışarı çıkmak için güzel bir gün, ama hava $air"
+            }
+        } else {
+            val but = if (style == PersonalityStyle.CALM) "ancak" else "ama"
+            "Dışarı çıkabilirsin, $but hava $air"
+        }
+        return lead to tip
+    }
+
     internal fun closing(
         theme: WeatherTheme,
         serious: Boolean,
@@ -312,7 +354,7 @@ class CharacterPersonalityEngine(
             WeatherTheme.RAINY -> when (style) {
                 PersonalityStyle.PLAYFUL -> "Şemsiyeni unutma, sonra ıslanıp beni suçlama!"
                 PersonalityStyle.CALM -> "Dışarı çıkacaksan yanına bir şemsiye almanı öneririm."
-                PersonalityStyle.FRIENDLY -> "Şemsiyeni unutma! Islanmanı hiç istemem."
+                PersonalityStyle.FRIENDLY -> "Şemsiyeni unutma! Dışarı çıkarsan ıslanmanı hiç istemem."
             }
             WeatherTheme.SNOWY -> if (style == PersonalityStyle.CALM) "Atkını ve montunu hazırlamanı öneririm."
             else "Ortalık beyaza bürünebilir. Atkını ve montunu hazırlamayı unutma!"

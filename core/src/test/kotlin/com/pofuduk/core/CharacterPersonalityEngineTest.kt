@@ -4,6 +4,7 @@ import com.pofuduk.core.alert.MGMOfficialPage
 import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.datetime.TurkishGrammar
 import com.pofuduk.core.engine.CharacterPersonalityEngine
+import com.pofuduk.core.engine.ClothingRecommendation
 import com.pofuduk.core.engine.WeatherSummaryEngine
 import com.pofuduk.core.mock.MockWeatherData
 import com.pofuduk.core.mock.MockWeatherData.Scenario
@@ -151,6 +152,47 @@ class CharacterPersonalityEngineTest {
         assertTrue(text.contains("gök gürültülü sağanaklı"), text)
         assertFalse(text.contains("Bu akşam için yağış beklenmiyor"), text)
         assertTrue(text.contains("Şu anki yağışın ardından bu akşam başka yağış beklenmiyor."), text)
+    }
+
+    // Closing and what to wear
+
+    /** A dry, sunny afternoon whose air is set by [feels], with the advice for that range. */
+    private fun outing(feels: ClosedFloatingPointRange<Double>, wear: String?): List<String> {
+        val at = TestClock.date(14)
+        val base = summary.analyze(MockWeatherData.snapshot(Scenario.SUNNY, at), at)
+        val a = base.copy(
+            outlookTheme = WeatherTheme.SUNNY, precipitation = null,
+            current = base.current.copy(feelsLike = feels.start),
+        )
+        val clothing = wear?.let {
+            ClothingRecommendation(emptyList(), emptyList(), emptyList(), false, true, feels, it)
+        }
+        return CharacterPersonalityEngine().briefing(a, clothing = clothing).sentences
+    }
+
+    /** Phone screenshot: "…kalın bir mont, atkı, eldiven ve bere iyi olur. Harika bir gün!" */
+    @Test fun coldSunnyDaySaysSoBeforeWhatToWear() {
+        val wear = "Bugün kalın bir mont, atkı, eldiven ve bere iyi olur."
+        val s = outing(2.0..3.0, wear)
+        assertEquals(listOf("Dışarı çıkmak için güzel bir gün, ama hava soğuk.", wear), s.takeLast(2))
+        assertFalse(s.joinToString(" ").contains("Harika bir gün"))
+    }
+
+    @Test fun closingFollowsTheAirWhenNoClothingIsSpoken() {
+        val great = "Harika bir gün! Dışarı çıkmak için güzel bir fırsat."
+        assertEquals("Dışarı çıkmak için güzel bir gün, ama hava soğuk; sıkı giyin.", outing(2.0..2.0, null).last())
+        assertEquals(great, outing(12.0..12.0, null).last())
+        assertEquals(great, outing(18.0..18.0, null).last())
+    }
+
+    @Test fun coolAndVeryHotDaysAreNamed() {
+        assertTrue("Dışarı çıkmak için güzel bir gün, ama hava serin." in outing(8.0..12.0, "Bugün bir mont al."))
+        assertTrue("Dışarı çıkmak için güzel bir gün, ama hava çok sıcak." in outing(28.0..34.0, "Bugün hafif giyin."))
+        // A cold morning that turns warm is still a great day.
+        assertEquals(
+            "Harika bir gün! Dışarı çıkmak için güzel bir fırsat.",
+            outing(8.0..22.0, "Bugün katmanlı giyin.").last(),
+        )
     }
 
     @Test fun turkishLocative() {
