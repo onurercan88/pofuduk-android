@@ -15,6 +15,7 @@ import com.pofuduk.core.minigame.KeyValueWeatherAdventureScoreStore
 import com.pofuduk.core.model.UserPreferencesStore
 import com.pofuduk.core.provider.OpenMeteoProvider
 import com.pofuduk.core.provider.UrlConnectionHttpClient
+import com.pofuduk.core.rainmap.PublishedRainMapProvider
 import com.pofuduk.core.provider.WeatherKitProxyProvider
 import com.pofuduk.core.provider.WeatherRepository
 import com.pofuduk.core.quiz.KeyValueQuizHistoryStore
@@ -57,6 +58,8 @@ class AppGraph(context: Context) {
     val longRange = LongRangeForecastService.openMeteo(
         UrlConnectionHttpClient(), File(app.cacheDir, "long-range"), comparisonModels = OpenMeteoComparisonModel.all,
     )
+    /** "Yağış Haritası": the published hourly images (the same files for every phone). */
+    val rainMap = PublishedRainMapProvider(UrlConnectionHttpClient(retry = false))
     val userPreferences = UserPreferencesStore(keyValue)
     val quizHistory = KeyValueQuizHistoryStore(keyValue)
     val adventureScores = KeyValueWeatherAdventureScoreStore(keyValue)

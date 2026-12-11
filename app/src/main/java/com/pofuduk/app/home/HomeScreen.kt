@@ -92,6 +92,7 @@ import com.pofuduk.app.character.CharacterView
 import com.pofuduk.app.settings.SettingsDialog
 import com.pofuduk.app.settings.subtitleFontSize
 import com.pofuduk.app.longrange.LongRangeDialog
+import com.pofuduk.app.rainmap.RainMapDialog
 import com.pofuduk.app.quiz.QuizDialog
 import com.pofuduk.app.quiz.QuizViewModel
 import com.pofuduk.app.travel.TravelDialog
@@ -214,6 +215,7 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                         LoadState.Loading -> Text("Hava durumuna bakıyorum…", color = palette.inkSecondary)
                         LoadState.Loaded -> {
                             HourlyCard(state)
+                            EntryCard("🗺️", "Yağış Haritası", "Yağmur ve kar saat saat nereye gidiyor?", viewModel::openRainMap)
                             TomorrowCard(state)
                             // Tomorrow's advice right under tomorrow's weather; today's is one tap away ("Bugün").
                             val tomorrowWear = remember(state.snapshot) { viewModel.clothing(dayOffset = 1) }
@@ -270,6 +272,9 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
         }
         if (state.showTravel) {
             TravelDialog(state.travel, viewModel, onDismiss = viewModel::closeTravel)
+        }
+        if (state.showRainMap) {
+            RainMapDialog(viewModel.rainMap, state.snapshot?.place, onDismiss = viewModel::closeRainMap)
         }
         if (state.showLongRange) {
             LongRangeDialog(

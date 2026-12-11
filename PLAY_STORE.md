@@ -20,6 +20,7 @@ Pofuduk, hava durumunu sana Türkçe anlatan sevimli bir bulut arkadaş.
 
 • Günün havasını doğal Türkçe konuşmayla ve birebir altyazıyla anlatır; söylediği kelime altyazıda vurgulanır
 • Yağmurun ne zaman başlayacağını, ne kadar süreceğini ve ne kadar kuvvetli olacağını söyler
+• "Yağış Haritası" ile önümüzdeki 24 saatte yağmur ve karın nereye gideceğini harita üzerinde izle (model tahmini, radar değil)
 • "Ne giysem?" ile hava durumuna göre kıyafet önerir ve nedenini açıklar
 • "Seyahat Hava Durumu" ile gideceğin yerin havasını bulunduğun yerle karşılaştırır ve yanına ne alacağını söyler
 • "Yağmur Başlamadan Haber Ver" bildirimleriyle şemsiyeni unutmazsın (isteğe bağlı)
@@ -33,9 +34,12 @@ Pofuduk, hava durumunu sana Türkçe anlatan sevimli bir bulut arkadaş.
 
 Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyarıları kendi tahmininden asla üretmez; resmi uyarılar için MGM'nin sayfasına yönlendirir.
 
-Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0).
+Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap.
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.16**
+Yeni: Yağış Haritası! Önümüzdeki 24 saatte yağmur ve karın Türkiye üzerinde nereye gittiğini saat saat izle (bilgisayar modeli tahminidir, radar değil). Şemsiye önerisi artık saatlik tahmine dayanıyor ve ne zaman lazım olacağını söylüyor. "Yarın" kartı artık sabah, öğle, akşam ve gece sırasıyla.
+
 **1.0.15**
 Görünüm yenilendi: yuvarlak hatlı yeni yazı tipi, yeni simgeler ve düğmeler, kuyruklu konuşma balonu ve daha yumuşak bir Pofuduk. Özellikler aynı.
 
@@ -105,7 +109,7 @@ only to answer the user's request in real time.
 | Does the app collect or share any of the required user data types? | **Yes** (conservative: approximate location leaves the device to fetch the forecast) |
 | Is all collected data encrypted in transit? | **Yes** (HTTPS only) |
 | Can users request that data be deleted? | **Yes** — in-app "Verilerimi sil" (no server-side data exists) |
-| Location › Approximate location | Collected: **yes**; Shared: **no** (the proxy / Apple Weather / Open-Meteo act as service providers answering the request); Processed ephemerally: **yes**; Required: **no** (a city can be picked instead); Purpose: **App functionality** |
+| Location › Approximate location | Collected: **yes**; Shared: **no** (the proxy / Apple Weather / Open-Meteo, and OpenFreeMap for the rain map's tiles, act as service providers answering the request); Processed ephemerally: **yes**; Required: **no** (a city can be picked instead); Purpose: **App functionality** |
 | Location › Precise location | **Not collected** (only `ACCESS_COARSE_LOCATION`; fixes rounded to ~1 km) |
 | Audio / Voice | **Not collected by the app**: speech recognition is done by the device's recognition service (on-device when available); no audio leaves through the app |
 | Personal info, financial, health, messages, photos, contacts, app activity, web history, device IDs | **Not collected** |

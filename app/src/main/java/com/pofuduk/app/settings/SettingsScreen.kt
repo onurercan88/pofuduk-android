@@ -341,6 +341,8 @@ fun SettingsDialog(
                 }
                 LinkRow("Uzun vadeli tahmin: Open-Meteo.com (CC BY 4.0), NOAA/NCEP GEFS") { uri.openUri("https://open-meteo.com/") }
                 LinkRow("Uzun vadeli karşılaştırma: ECMWF, Kanada GEM, DWD ICON (Open-Meteo.com, CC BY 4.0)") { uri.openUri("https://open-meteo.com/") }
+                LinkRow("Yağış haritası: DWD ICON-EU (CC BY 4.0)") { uri.openUri("https://www.dwd.de/") }
+                LinkRow("Harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap") { uri.openUri("https://openfreemap.org/") }
                 LinkRow("Resmi uyarılar: MGM (mgm.gov.tr)") { uri.openUri(MGMOfficialPage.WARNINGS) }
                 Note("Pofuduk'un hava tahminleri resmi uyarı değildir.")
             }
@@ -366,7 +368,7 @@ fun SettingsDialog(
             title = { Text("Tüm verilerin silinsin mi?") },
             text = {
                 Text(
-                    "Kayıtlı konum, önbellekteki tahminler (uzun vadeli veri dahil), bildirim ve günaydın ayarları, kişiselleştirme, sohbet geçmişi ve oyun rekoru silinir. " +
+                    "Kayıtlı konum, önbellekteki tahminler (uzun vadeli veri dahil) ve harita parçaları, bildirim ve günaydın ayarları, kişiselleştirme, sohbet geçmişi ve oyun rekoru silinir. " +
                         "Bekleyen bildirimler iptal edilir.",
                 )
             },

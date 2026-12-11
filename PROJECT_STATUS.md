@@ -208,6 +208,24 @@ Updated: 2026-11-20
 - [x] Rounded font Nunito (variable, OFL 1.1; `res/font/nunito.ttf`, license in `assets/licenses/`), owner OK'd the
       download 2026-12-10; also in the long-range charts and the mini game labels
 
+## Done (umbrella advice and "Yarın" order, 2026-12-11 — iOS 47ea76b, 043bf85; not released)
+- [x] `core/UmbrellaAdvisor`: one source for the greeting, advice list, clothing, "şemsiye gerekir mi?" and the morning
+      briefing; says the hours, never from the daily probability; rainy closing lines no longer ask for an umbrella
+- [x] "Yarın" card: Sabah, Öğle, Akşam, Gece (the night after; the demo data now covers three days)
+- [x] 545 core tests green (4 opt-in skipped); debug app builds. Not tried on a phone
+- [ ] Still iOS only: "Yol Durumu" (needs a paid, keyed traffic provider behind a proxy; owner's call), Apple Watch
+      (no Wear OS app)
+
+## Done (rain map "Yağış Haritası", 2026-12-11 — iOS 11cea5b, c390efa; not released)
+- [x] Owner chose MapLibre + OpenFreeMap (`android-sdk-opengl` 13.8.0; styles `positron` / `dark`, no key). Same
+      published images as iOS (`rain-map` data branch); logic and tests in `core/rainmap`; card under the hourly forecast;
+      map names in Turkish, never capitalised ("TÜRKIYE"); demo mode draws sample showers
+- [x] The library's `ACCESS_FINE_LOCATION`, `ACCESS_WIFI_STATE` and wifi feature are removed in the manifest;
+      "Verilerimi sil" clears the map tile cache; privacy page, `PRIVACY.md`, `PLAY_STORE.md` updated (not published
+      until pushed). The arm64 app grows by about 11 MB installed
+- [x] 554 core tests green (4 opt-in skipped). Emulator, release build: live data, offline + retry, data delete; debug:
+      dark, demo. Map text needs `-gpu host` (SwiftShader draws none). Not tried on a phone
+
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
 - [x] Upload keystore, Play Console account + app, app content, store listing (2026-11-23)
@@ -245,6 +263,9 @@ Updated: 2026-11-20
       native debug symbols); release APK speaks on the emulator, not heard
 - [ ] 1.0.15 (code 16; look closer to iOS) sent for review on the closed track 2026-12-10 (100 %, tr-TR notes from
       `PLAY_STORE.md`; only warning: native debug symbols); release APK checked on the emulator only
+- [ ] 1.0.16 (code 17; rain map, umbrella advice, "Yarın" order): signed bundle built 2026-12-11 (20.6 MB; upload key,
+      16 KB pages ok), release APK of the same code opened on the emulator. **Not uploaded** (the owner uploads), from
+      uncommitted code; push first so the privacy page is live
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost

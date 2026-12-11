@@ -39,8 +39,8 @@ android {
         applicationId = "com.pofuduk.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "1.0.15"
+        versionCode = 17
+        versionName = "1.0.16"
         buildConfigField("String", "WEATHERKIT_PROXY_URL", quoted(buildSetting("pofuduk.weatherkitProxyUrl")))
         buildConfigField("String", "WEATHERKIT_APP_KEY", quoted(buildSetting("pofuduk.weatherkitAppKey")))
     }
@@ -94,6 +94,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     // Periodic background forecast refresh (survives reboots, respects battery/network constraints).
     implementation(libs.androidx.work.runtime)
+    // "Yağış Haritası": the map under the rain images (OpenGL build: no Vulkan needed).
+    implementation(libs.maplibre.android)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

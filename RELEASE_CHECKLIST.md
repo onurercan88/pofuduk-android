@@ -20,7 +20,8 @@ keyPassword=…
 ```powershell
 scripts\gradle.cmd :core:test :app:bundleRelease
 ```
-Output: `app\build\outputs\bundle\release\app-release.aab` (R8 on; ~3.6 MB bundle, ~1.5 MB install).
+Output: `app\build\outputs\bundle\release\app-release.aab` (R8 on; ~21 MB bundle since 1.0.16: the map library has
+native code for four processor types, a phone gets only its own, about 11 MB installed).
 Before every release: bump `versionCode` (+1) and `versionName` in `app/build.gradle.kts`.
 
 ## 3. Privacy policy page ✅ published 2026-11-20

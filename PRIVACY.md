@@ -7,6 +7,7 @@ Same principles as iOS: **no accounts, no ads, no analytics, no data collection,
 | Approximate location (`ACCESS_COARSE_LOCATION` only) | Only in the foreground when a forecast is needed, after Pofuduk's explanation | Local forecast | Last place, coarsened to ~1 km (2 decimals) | Coordinates rounded to 2 decimals (~1 km) to Apple Weather through Pofuduk's proxy (Cloudflare Worker: no storage, no logs) and, as a precipitation check on every refresh and as the fallback forecast, to Open-Meteo — and to the platform geocoder (place name) |
 | Coarsened location (~1 km, 2 decimals) for the long range | Only when the "Önümüzdeki Günlerde Hava Nasıl?" screen is opened or the detailed analysis is asked for | NOAA GEFS ensemble; ECMWF IFS (also snow), Canada's GEM and Germany's ICON ensembles for the comparison | The forecasts on device (cache dir) | Open-Meteo (one request per model, up to four; it sees the IP address) |
 | Place search text | Only while the user types in the picker (≥ 2 letters) | District search | Not stored | The platform geocoder (Google on most devices); the 81 provinces work offline |
+| Rain map ("Yağış Haritası"): the area looked at on the map (starts around the chosen place) | Only while that screen is open | Draw the map under the rain images | Map tiles cached on device; cleared by "Verilerimi sil" | OpenFreeMap (map tiles: it sees which area is loaded and the IP address; no account, key or cookies). The rain images are the same for everyone and come from GitHub, which sees the IP address; no coordinates are sent for them |
 | Microphone / speech | Only after a mic tap, until the question ends (≤ 10 s) | Voice questions | Not stored | On-device recognition when available; otherwise the device's recognition service (usually Google) — the user is told on screen |
 | Notifications | Only if enabled (permission asked then) | Rain/warning/morning alerts | Preferences + delivery log on device | None (local notifications, no push server) |
 | Background refresh | Hourly, only while notifications are on | Plan notifications | Forecast cache | Coarsened (~1 km) last/chosen place to the weather services (proxy/Apple, plus Open-Meteo as precipitation check or fallback); location is never requested in the background |
@@ -16,7 +17,8 @@ Same principles as iOS: **no accounts, no ads, no analytics, no data collection,
 
 - Permissions today: `INTERNET`, `ACCESS_COARSE_LOCATION` (asked only after the explanation; picking a city works without it),
   `RECORD_AUDIO` (asked on the first mic tap; typing works without it), `POST_NOTIFICATIONS` (asked when notifications
-  are turned on). No exact-alarm, background-location or boot permissions of our own.
+  are turned on). No exact-alarm, background-location or boot permissions of our own. The map library (MapLibre) asks for
+  precise location and Wi-Fi state in its own manifest; both are removed from the app's.
 - Logs contain timings only — never coordinates or place names. The WeatherKit proxy keeps no request logs and stores nothing;
   Cloudflare sees the client IP to route the request and for the in-memory rate limit.
 - The Apple Weather logo is loaded from `weatherkit.apple.com/attribution` (no location in that request).

@@ -15,6 +15,9 @@ import com.pofuduk.app.speech.SpeechListener
 import com.pofuduk.app.speech.SpeechRecognitionService
 import com.pofuduk.app.speech.SpeechService
 import com.pofuduk.app.longrange.LongRangeUiState
+import com.pofuduk.app.rainmap.DemoRainMapProvider
+import com.pofuduk.app.rainmap.clearMapCache
+import com.pofuduk.core.rainmap.RainMapProviding
 import com.pofuduk.core.conversation.ConversationManager
 import com.pofuduk.core.conversation.ResolvedQuery
 import com.pofuduk.core.conversation.WeatherTopic
@@ -109,6 +112,7 @@ data class HomeUiState(
     val travel: TravelUiState = TravelUiState(),
     val showLongRange: Boolean = false,
     val longRange: LongRangeUiState = LongRangeUiState.Loading,
+    val showRainMap: Boolean = false,
     /** null while TextToSpeech is starting. */
     val speechAvailable: Boolean? = null,
     val lastQuestion: String? = null,
@@ -711,10 +715,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         conversation.reset()
         speech.setVoice(null)
         speech.setPitch(VoiceTone.POFUDUK.pitchMultiplier)
+        clearMapCache(getApplication())
         _state.update {
             it.copy(
                 preferences = UserPreferences(), soundOn = true, showSettings = false, lastQuestion = null,
-                inputText = "", travel = TravelUiState(), showLongRange = false, longRange = LongRangeUiState.Loading,
+                inputText = "", travel = TravelUiState(), showLongRange = false, longRange = LongRangeUiState.Loading, showRainMap = false,
             )
         }
         viewModelScope.launch {
@@ -794,6 +799,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         val fixed = AppClock.now()
         return LongRangeForecastService.demo(now = { fixed }, snowy = demo == MockWeatherData.Scenario.SNOWY)
     }
+
+    /** "Yağış Haritası": sample showers in demo mode, otherwise the published images. */
+    val rainMap: RainMapProviding
+        get() = if (_state.value.demoScenario == null) graph.rainMap else DemoRainMapProvider
+
+    fun openRainMap() {
+        stop() // the map is looked at, not listened to
+        _state.update { it.copy(showRainMap = true) }
+    }
+
+    fun closeRainMap() = _state.update { it.copy(showRainMap = false) }
 
     fun openLongRange() {
         _state.update { it.copy(showLongRange = true) }
