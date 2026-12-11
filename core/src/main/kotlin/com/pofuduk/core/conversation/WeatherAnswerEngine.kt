@@ -28,6 +28,7 @@ import com.pofuduk.core.util.startOfHour
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -39,22 +40,35 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
     private val dates = ForecastDateResolver()
 
     fun answer(query: ResolvedQuery, snapshot: WeatherSnapshot, now: Instant): Briefing {
+        smallTalk(query)?.let { return it }
         val zone = snapshot.place.timeZone
         val requested = dates.days(query.date, now, zone)
         val covered = dates.covered(requested, snapshot)
         val theme = WeatherSummaryEngine().analyze(snapshot, now).theme
+        val askedDate = if (query.date is DateReference.CalendarDay) requested.firstOrNull() else null
+
+        if (askedDate != null && askedDate.localDate(zone).isBefore(now.localDate(zone))) {
+            return Briefing(
+                listOf("${TurkishFormatting.dayMonth(askedDate, zone)} geride kaldı.", "Bugünü ve sonrasını sorabilirsin."),
+                CharacterMood.THINKING, theme,
+            )
+        }
 
         if (covered.isEmpty()) {
             val maxDays = if (snapshot.daily.isNotEmpty()) snapshot.daily.size else 1
-            return Briefing(
-                listOf("Bu tarih için henüz bir tahminim yok.", "Şu an en fazla $maxDays günlük tahmin verebiliyorum."),
-                CharacterMood.SAD, theme,
-            )
+            val missing = askedDate?.let { "${TurkishFormatting.longDate(it, zone)} için henüz bir tahminim yok." }
+                ?: "Bu tarih için henüz bir tahminim yok."
+            val reply = mutableListOf(missing, "Şu an en fazla $maxDays günlük tahmin verebiliyorum.")
+            // The long-range screen looks further, in likelihoods; it is about the place on the home screen.
+            if (askedDate != null && query.province == null && askedDate.secondsSince(now) < (LONG_RANGE_DAYS - 1) * 86_400) {
+                reply += "Uzak günlerin olasılıklarına \"Önümüzdeki Günlerde Hava Nasıl?\" ekranından bakabilirsin."
+            }
+            return Briefing(reply, CharacterMood.SAD, theme)
         }
 
         val sentences = mutableListOf<String>()
         for (day in covered) {
-            val ctx = DayContext(day, snapshot, now, query.dayPart, multiDay = covered.size > 1)
+            val ctx = DayContext(day, snapshot, now, query.dayPart, multiDay = covered.size > 1, dated = askedDate != null)
             sentences += answer(query.topic, ctx)
         }
         if (covered.size < requested.size) sentences += "Sonraki günler için tahmin henüz yayımlanmadı."
@@ -62,8 +76,25 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         return Briefing(sentences, mood(theme), theme)
     }
 
+    /**
+     * Questions that need no forecast: a greeting, thanks, or something that is not about the weather.
+     * null for a weather question. Asked first, so no forecast is fetched for these.
+     */
+    fun smallTalk(query: ResolvedQuery): Briefing? = when (query.topic) {
+        WeatherTopic.GREETING -> Briefing(
+            listOf("Merhaba! Ben Pofuduk.", "Hava durumuyla ilgili merak ettiğini sorabilirsin."),
+            CharacterMood.HAPPY, WeatherTheme.CLOUDY,
+        )
+        WeatherTopic.THANKS -> Briefing(listOf("Rica ederim!", "Başka bir şey merak edersen sor."), CharacterMood.HAPPY, WeatherTheme.CLOUDY)
+        WeatherTopic.UNKNOWN -> didNotUnderstand()
+        else -> null
+    }
+
     fun didNotUnderstand(): Briefing = Briefing(
-        listOf("Bunu tam anlayamadım.", "Örneğin \"Yarın hava nasıl?\" ya da \"Akşam yağmur var mı?\" diye sorabilirsin."),
+        listOf(
+            "Bunu anlayamadım; ben hava durumuyla ilgili soruları cevaplayabiliyorum.",
+            "Örneğin \"Yarın hava nasıl?\" ya da \"Akşam yağmur var mı?\" diye sorabilirsin.",
+        ),
         CharacterMood.THINKING, WeatherTheme.CLOUDY,
     )
 
@@ -75,11 +106,13 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         val now: Instant,
         val dayPart: DayPart?,
         val multiDay: Boolean,
+        /** The question named a date, so the answer does too ("16 Kasım Pazartesi"). */
+        val dated: Boolean = false,
     ) {
         val zone get() = snapshot.place.timeZone
         val isToday: Boolean get() = day.isSameDay(now, zone)
         /** The day alone ("Yarın", "Cumartesi"), without the part of it. */
-        val dayName: String get() = DayContext(day, snapshot, now, null, multiDay).label
+        val dayName: String get() = DayContext(day, snapshot, now, null, multiDay, dated).label
         val daily: DailyForecast? get() = snapshot.daily.firstOrNull { it.date.isSameDay(day, zone) }
 
         /** Hourly entries for this day/day part; for today only from the current hour on. */
@@ -109,7 +142,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 val base = when (offset) {
                     0 -> "Bugün"
                     1 -> "Yarın"
-                    else -> weekday
+                    else -> if (dated && offset > 1) TurkishFormatting.longDate(day, zone) else weekday
                 }
                 if (offset == 0) {
                     // Natural Turkish: "Bu sabah / Bu akşam / Bu gece" rather than "Bugün sabah".
@@ -138,7 +171,14 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
 
     private fun answer(topic: WeatherTopic, c: DayContext): List<String> = when (topic) {
         // LONG_RANGE is answered from the long-range report by the app; here it only falls back to the day.
-        WeatherTopic.OVERVIEW, WeatherTopic.TRAVEL, WeatherTopic.LONG_RANGE -> overview(c)
+        // Small talk never gets here: `answer(query, ...)` replies to it first.
+        WeatherTopic.OVERVIEW, WeatherTopic.TRAVEL, WeatherTopic.LONG_RANGE,
+        WeatherTopic.GREETING, WeatherTopic.THANKS, WeatherTopic.UNKNOWN,
+        -> overview(c)
+        WeatherTopic.FEELS_LIKE -> listOf(feelsLike(c) ?: noData(c))
+        WeatherTopic.HUMIDITY -> listOf(humidity(c) ?: noData(c))
+        WeatherTopic.SUN -> listOf(sun(c) ?: noData(c))
+        WeatherTopic.FOG -> listOf(fog(c))
         WeatherTopic.TEMPERATURE -> listOf(temperature(c) ?: noData(c))
         WeatherTopic.RAIN, WeatherTopic.RAIN_TIMING -> rain(c, timing = topic == WeatherTopic.RAIN_TIMING)
         WeatherTopic.UMBRELLA -> umbrella(c)
@@ -356,6 +396,60 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         }
     }
 
+    /** "Hava kaç gibi hissettirecek?": now, or the range of the felt temperature over the asked hours. */
+    private fun feelsLike(c: DayContext): String? {
+        if (c.isToday && c.dayPart == null && !c.multiDay) {
+            val current = c.snapshot.current
+            val actual = TurkishFormatting.temperature(current.temperature)
+            if (abs(current.feelsLike - current.temperature) < 1) {
+                return "${c.place} şu an hava $actual; hissedilen sıcaklık da buna yakın."
+            }
+            return "${c.place} şu an hava $actual ama ${TurkishFormatting.temperature(current.feelsLike)} gibi hissediliyor."
+        }
+        val felt = c.hours.mapNotNull { it.feelsLike }
+        val lo = felt.minOrNull() ?: return null
+        val hi = felt.maxOrNull() ?: return null
+        return range("${c.label} ${c.place} hissedilen sıcaklık", lo, hi)
+    }
+
+    /** Humidity is only known for now; a day or hour later is said not to be known. */
+    private fun humidity(c: DayContext): String? {
+        val value = c.snapshot.current.humidity
+        if (!c.isToday || c.dayPart != null || c.multiDay || value <= 0) return null
+        val text = "${c.place} şu an nem yüzde $value."
+        return when {
+            value >= 80 -> "$text Hava bunaltıcı hissettirebilir."
+            value <= 30 -> "$text Hava oldukça kuru."
+            else -> text
+        }
+    }
+
+    /** Sunrise and sunset of the day, from the daily forecast. */
+    private fun sun(c: DayContext): String? {
+        val day = c.daily ?: return null
+        val rise = day.sunrise?.let { "gün doğumu saat ${TurkishFormatting.clockTime(it, c.zone)}" }
+        val set = day.sunset?.let { "gün batımı saat ${TurkishFormatting.clockTime(it, c.zone)}" }
+        val parts = listOfNotNull(rise, set)
+        if (parts.isEmpty()) return null
+        return "${c.label} ${c.place} ${parts.joinToString(", ")}."
+    }
+
+    private fun fog(c: DayContext): String {
+        val hours = c.hours
+        val foggy = hours.filter { it.condition == WeatherCondition.FOG }
+        if (foggy.isNotEmpty()) {
+            val start = TurkishFormatting.clockTime(foggy.first().time, c.zone)
+            val end = TurkishFormatting.clockTime(foggy.last().time, c.zone)
+            return if (foggy.size == 1) {
+                "${c.label} saat $start civarında sis bekleniyor."
+            } else {
+                "${c.label} saat $start ile $end arasında sis bekleniyor."
+            }
+        }
+        if (hours.isNotEmpty()) return "${c.label} sis beklenmiyor."
+        return if (c.daily?.condition == WeatherCondition.FOG) "${c.label} sisli bir hava bekleniyor." else noData(c)
+    }
+
     private fun clothing(c: DayContext): List<String> {
         val rec = ClothingRecommendationEngine(thresholds = thresholds).recommend(c.snapshot, c.day, c.now)
             ?: return listOf(noData(c))
@@ -375,5 +469,10 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         WeatherTheme.STORMY -> CharacterMood.WARNING
         WeatherTheme.SUNNY -> CharacterMood.HAPPY
         else -> CharacterMood.IDLE
+    }
+
+    private companion object {
+        /** Days the long-range report covers, today included (16 days of GEFS). */
+        const val LONG_RANGE_DAYS = 16
     }
 }

@@ -13,7 +13,9 @@ class WeatherIntentResolver {
         val date = intent.date ?: if (inherit) context!!.date else DateReference.Today
         val dayPart = intent.dayPart ?: if (inherit && intent.date == null) context!!.dayPart else null
         val province = intent.province ?: if (inherit) context!!.province else null
-        return ResolvedQuery(intent.topic, date, dayPart, province)
+        // "Yağmur var mı?" → "Peki akşam?": the evening is asked about the rain, not about the weather in general.
+        val topic = if (inherit && !intent.hasTopic) context!!.topic else intent.topic
+        return ResolvedQuery(topic, date, dayPart, province)
     }
 }
 
@@ -29,8 +31,11 @@ class ConversationManager(var contextLifetimeSeconds: Double = 10.0 * 60) {
         val t = contextTime
         if (t != null && now.secondsSince(t) > contextLifetimeSeconds) context = null
         val query = resolver.resolve(parser.parse(text), context)
-        context = query
-        contextTime = now
+        // A greeting or an unmatched question must not wipe out what "Peki akşam?" would refer to.
+        if (!query.topic.isSmallTalk) {
+            context = query
+            contextTime = now
+        }
         return query
     }
 

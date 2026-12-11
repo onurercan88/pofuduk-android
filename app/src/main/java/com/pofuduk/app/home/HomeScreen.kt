@@ -112,6 +112,7 @@ import com.pofuduk.app.minigame.AdventureInvitationCard
 import com.pofuduk.app.minigame.AdventureScreen
 import com.pofuduk.core.minigame.WeatherAdventureStage
 import kotlinx.coroutines.delay
+import com.pofuduk.core.conversation.QuestionSuggestionEngine
 import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.mock.MockWeatherData.Scenario
 import com.pofuduk.core.model.WeatherDataSource
@@ -412,10 +413,10 @@ private fun Invitation(state: HomeUiState, onAccept: () -> Unit, onDecline: () -
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Suggestions(onSuggestion: (String) -> Unit) {
+private fun Suggestions(suggestions: List<String>, onSuggestion: (String) -> Unit) {
     val palette = LocalPalette.current
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SUGGESTIONS.forEach { s ->
+        suggestions.forEach { s ->
             Text(
                 s, color = palette.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
@@ -454,9 +455,13 @@ private fun AskBar(
         state.microphoneMessage?.let {
             Text(it, color = palette.inkSecondary, fontSize = 13.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
-        // Offered while a question is being written, so they take no room from the page otherwise (like iOS).
-        if (focused && text.isEmpty() && !state.isListening) {
-            Suggestions { focus.clearFocus(); onSuggestion(it) }
+        // Offered while a question is being written, so they take no room from the page otherwise, and after a
+        // question that could not be understood (like iOS).
+        if ((focused || state.lastQuestionNotUnderstood) && text.isEmpty() && !state.isListening) {
+            // Worth asking now: the time of day and the forecast decide.
+            val zone = state.snapshot?.place?.timeZone ?: ZoneId.systemDefault()
+            val suggestions = QuestionSuggestionEngine().suggestions(AppClock.now(), zone, state.snapshot, state.lastTopic)
+            Suggestions(suggestions) { focus.clearFocus(); onSuggestion(it) }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val line = palette.inkSecondary.copy(alpha = 0.45f)
@@ -495,10 +500,6 @@ private fun AskBar(
         }
     }
 }
-
-private val SUGGESTIONS = listOf(
-    "Yarın hava nasıl?", "Şemsiye gerekir mi?", "Bugün ne giysem?", "Akşam yağmur var mı?", "Detaylı hava analizini anlat.",
-)
 
 @Composable
 private fun TemperatureHero(state: HomeUiState) {

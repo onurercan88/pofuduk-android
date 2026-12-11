@@ -28,6 +28,8 @@ class WeatherQueryService(
     private val personality = CharacterPersonalityEngine()
 
     suspend fun answer(query: ResolvedQuery, currentPlace: Place?): Briefing {
+        // A greeting, thanks or a question that is not about the weather needs no forecast (and no network).
+        answers.smallTalk(query)?.let { return it }
         if (query.topic == WeatherTopic.TRAVEL) return travelAnswer(query, currentPlace)
         val place = query.province?.place ?: currentPlace ?: return Briefing(
             listOf("Önce bir konum seçmen gerekiyor.", "İstersen sorunda bir il adı da söyleyebilirsin."),

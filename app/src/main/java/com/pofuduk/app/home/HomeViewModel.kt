@@ -116,6 +116,10 @@ data class HomeUiState(
     /** null while TextToSpeech is starting. */
     val speechAvailable: Boolean? = null,
     val lastQuestion: String? = null,
+    /** Topic of the previous question: its own suggestion is not offered again. */
+    val lastTopic: WeatherTopic? = null,
+    /** The last question could not be matched to anything: the suggestions stay visible under the answer then. */
+    val lastQuestionNotUnderstood: Boolean = false,
     val isRefreshing: Boolean = false,
     val showLocationPicker: Boolean = false,
     val showSettings: Boolean = false,
@@ -334,13 +338,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun onPermissionResult() {
         location.permissionAnswered()
         _state.update { it.copy(showLocationPicker = false) }
-        conversation.reset()
+        resetConversation()
         load(autoSpeak = true)
     }
 
     fun selectPlace(place: Place) {
         location.selectManual(place)
-        conversation.reset()
+        resetConversation()
         _state.update { it.copy(showLocationPicker = false, searchResults = emptyList()) }
         load(autoSpeak = true, forceRefresh = true)
     }
@@ -399,8 +403,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         }
     }
 
-    fun setDemo(scenario: MockWeatherData.Scenario?) {
+    /** Forgets what "Peki akşam?" would refer to, and the suggestion state that went with it. */
+    private fun resetConversation() {
         conversation.reset()
+        _state.update { it.copy(lastTopic = null, lastQuestionNotUnderstood = false) }
+    }
+
+    fun setDemo(scenario: MockWeatherData.Scenario?) {
+        resetConversation()
         _state.update { it.copy(demoScenario = scenario, lastQuestion = null) }
         load(autoSpeak = true)
     }
@@ -491,7 +501,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         cancelNarration()
         speech.stop()
         val query = conversation.interpret(question, AppClock.now())
-        _state.update { it.copy(isThinking = true, lastQuestion = question) }
+        _state.update {
+            it.copy(
+                isThinking = true, lastQuestion = question,
+                lastQuestionNotUnderstood = query.topic == WeatherTopic.UNKNOWN,
+                lastTopic = if (query.topic.isSmallTalk) it.lastTopic else query.topic,
+            )
+        }
         viewModelScope.launch {
             val answer = if (query.topic == WeatherTopic.LONG_RANGE) {
                 longRangeAnswer(query)
@@ -712,7 +728,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         adventure.reloadBestScore()
         graph.keyValue.remove(QuizController.READ_KEY)
         graph.keyValue.remove(QuizController.FEEDBACK_KEY)
-        conversation.reset()
+        resetConversation()
         speech.setVoice(null)
         speech.setPitch(VoiceTone.POFUDUK.pitchMultiplier)
         clearMapCache(getApplication())

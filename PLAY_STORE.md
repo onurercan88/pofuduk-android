@@ -38,7 +38,7 @@ Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: De
 
 ## Release notes (tr-TR, max 500 characters)
 **1.0.16**
-Yeni: Yağış Haritası! Önümüzdeki 24 saatte yağmur ve karın Türkiye üzerinde nereye gittiğini saat saat izle (bilgisayar modeli tahminidir, radar değil). Şemsiye önerisi artık saatlik tahmine dayanıyor ve ne zaman lazım olacağını söylüyor. "Yarın" kartı artık sabah, öğle, akşam ve gece sırasıyla.
+Yeni: Yağış Haritası! Önümüzdeki 24 saatte yağmur ve karın Türkiye üzerinde nereye gittiğini saat saat izle (bilgisayar modeli tahminidir, radar değil). "Pofuduk'a sor" daha çok soruyu anlıyor: tarih ("14 Aralık hava nasıl?"), nem, gün batımı, sis. Anlamadığında da söylüyor. Şemsiye önerisi artık saatlik tahmine dayanıyor ve ne zaman lazım olacağını söylüyor. "Yarın" kartı sabah, öğle, akşam, gece sırasıyla.
 
 **1.0.15**
 Görünüm yenilendi: yuvarlak hatlı yeni yazı tipi, yeni simgeler ve düğmeler, kuyruklu konuşma balonu ve daha yumuşak bir Pofuduk. Özellikler aynı.

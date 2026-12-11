@@ -226,6 +226,13 @@ Updated: 2026-11-20
 - [x] 554 core tests green (4 opt-in skipped). Emulator, release build: live data, offline + retry, data delete; debug:
       dark, demo. Map text needs `-gpu host` (SwiftShader draws none). Not tried on a phone
 
+## Done (wider "Pofuduk'a sor" + asking about a date, 2026-12-11; uncommitted, not released)
+- [x] The question half of iOS 8281b60 (2026-12-06) had been missed: new topics (feels like, humidity, sunrise/sunset,
+      fog), greeting/thanks, "anlayamadım" instead of a guessed overview, a follow-up keeps the topic, suggestion chips
+      from the hour and forecast (`QuestionSuggestionEngine`)
+- [x] Owner's report: a calendar date ("26 aralık") got today's report. `DateReference.CalendarDay`, as on iOS
+- [x] 583 core tests green (4 skipped). Emulator, debug: a far date, a date in the forecast, chips. Not tried on a phone
+
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
 - [x] Upload keystore, Play Console account + app, app content, store listing (2026-11-23)
@@ -264,8 +271,10 @@ Updated: 2026-11-20
 - [ ] 1.0.15 (code 16; look closer to iOS) sent for review on the closed track 2026-12-10 (100 %, tr-TR notes from
       `PLAY_STORE.md`; only warning: native debug symbols); release APK checked on the emulator only
 - [ ] 1.0.16 (code 17; rain map, umbrella advice, "Yarın" order): signed bundle built 2026-12-11 (20.6 MB; upload key,
-      16 KB pages ok), release APK of the same code opened on the emulator. **Not uploaded** (the owner uploads), from
-      uncommitted code; push first so the privacy page is live
+      16 KB pages ok). Rebuilt the same day with the date question and "Pofuduk'a sor" changes above; release APK of
+      that code answered a far date on the emulator, no crash. Sent for review on the closed track 2026-12-11 on the
+      owner's approval (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols); built from
+      uncommitted code
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost
