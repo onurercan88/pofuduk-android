@@ -270,11 +270,12 @@ Updated: 2026-11-20
       native debug symbols); release APK speaks on the emulator, not heard
 - [ ] 1.0.15 (code 16; look closer to iOS) sent for review on the closed track 2026-12-10 (100 %, tr-TR notes from
       `PLAY_STORE.md`; only warning: native debug symbols); release APK checked on the emulator only
-- [ ] 1.0.16 (code 17; rain map, umbrella advice, "Yarın" order): signed bundle built 2026-12-11 (20.6 MB; upload key,
+- [x] 1.0.16 (code 17; rain map, umbrella advice, "Yarın" order): signed bundle built 2026-12-11 (20.6 MB; upload key,
       16 KB pages ok). Rebuilt the same day with the date question and "Pofuduk'a sor" changes above; release APK of
       that code answered a far date on the emulator, no crash. Sent for review on the closed track 2026-12-11 on the
-      owner's approval (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols); built from
-      uncommitted code
+      owner's approval (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols). Google passed
+      the review the same day: Play Console shows "Closed testing - Alpha: Release 17 (1.0.16)", last updated
+      Dec 11 2026, nothing left in review (checked after the owner signed in again). Code committed as `2ae3abc`.
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost
