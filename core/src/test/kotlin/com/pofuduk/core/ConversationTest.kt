@@ -218,7 +218,7 @@ class ConversationFlowTest {
 
         s = s.copy(current = s.current.copy(condition = WeatherCondition.RAIN))
         assertEquals(
-            listOf("Hemen çıkacaksan şemsiye iyi olur.", "Şu an yağış var ama sonraki saatlerde başka yağış beklenmiyor."),
+            listOf("Şu an yağış var, şimdi çıkacaksan şemsiye al.", "Sonraki saatlerde yağış beklenmiyor."),
             answers.answer(today, s, now).sentences,
         )
 

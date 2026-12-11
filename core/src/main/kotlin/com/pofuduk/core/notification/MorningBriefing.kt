@@ -7,6 +7,7 @@ import com.pofuduk.core.engine.ClothingRecommendation
 import com.pofuduk.core.engine.LaterPrecipitationRelation
 import com.pofuduk.core.engine.PrecipitationIntensity
 import com.pofuduk.core.engine.PrecipitationKind
+import com.pofuduk.core.engine.UmbrellaAdvice
 import com.pofuduk.core.engine.WeatherAnalysis
 import com.pofuduk.core.engine.WeatherThresholds
 import com.pofuduk.core.model.Briefing
@@ -147,6 +148,7 @@ class MorningBriefingEngine(
         } else if (analysis.hasHourlyCoverage) {
             s += "Gün boyu yağış beklenmiyor."
         }
+        s += analysis.umbrella.sentences(zone, phrasing = UmbrellaAdvice.Phrasing.AFTER_FORECAST)
 
         analysis.wind?.takeIf { it.isStrong }?.let { s += CharacterPersonalityEngine().windSentence(it) }
         if (analysis.isHighUV && analysis.uvMax != null) {
@@ -156,7 +158,7 @@ class MorningBriefingEngine(
 
         s += when {
             serious -> "Lütfen dikkatli ol ve gereksiz yere dışarı çıkma."
-            p?.isLikely == true -> if (p.kind == PrecipitationKind.SNOW) "Dışarı çıkacaksan sıkı giyin!" else "Dışarı çıkacaksan şemsiyeni hazırla!"
+            p?.isLikely == true && p.kind == PrecipitationKind.SNOW -> "Dışarı çıkacaksan sıkı giyin!"
             else -> "Güzel bir gün geçirmeni dilerim!"
         }
 

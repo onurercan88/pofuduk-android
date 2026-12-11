@@ -192,7 +192,8 @@ class MorningBriefingTest {
         assertTrue(b.fullText.contains("dereceyle başlıyoruz"), b.fullText)
         assertTrue(b.fullText.contains("Öğleden sonra sıcaklık"), b.fullText)
         assertTrue(b.fullText.contains("Ancak öğleden sonra yağmur bekleniyor."), b.fullText)
-        assertEquals("Dışarı çıkacaksan şemsiyeni hazırla!", b.sentences.last())
+        assertTrue(b.fullText.contains("Saat 14.00 ile 18.00 arasında şemsiye"), b.fullText)
+        assertEquals("Güzel bir gün geçirmeni dilerim!", b.sentences.last())
     }
 
     @Test fun sunnyMorningIsCheerfulAndMentionsUV() {

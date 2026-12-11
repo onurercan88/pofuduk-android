@@ -27,12 +27,13 @@ object MockWeatherData {
         coordinate = Coordinate(40.99, 29.03), timeZoneIdentifier = "Europe/Istanbul", source = LocationSource.DEMO,
     )
 
-    /** Builds a snapshot whose hourly data starts at local midnight of [now] and spans 48 hours. */
+    /** Builds a snapshot whose hourly data starts at local midnight of [now] and spans 72 hours. */
     fun snapshot(scenario: Scenario, now: Instant, place: Place = istanbul): WeatherSnapshot {
         val zone = place.timeZone
         val dayStart = now.localDate(zone).atStartOfDay(zone).toInstant()
 
-        val hourly = (0 until 48).map { i -> hour(scenario, i % 24, dayStart.plusSeconds(i * 3600L)) }
+        // Three days, as the forecast sources give: tomorrow's night is the day after's first hours.
+        val hourly = (0 until 72).map { i -> hour(scenario, i % 24, dayStart.plusSeconds(i * 3600L)) }
         val currentHour = now.hour(zone)
         val h = hourly[currentHour]
         val current = CurrentWeather(

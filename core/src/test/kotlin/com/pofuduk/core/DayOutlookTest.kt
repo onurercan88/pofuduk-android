@@ -96,20 +96,23 @@ class DayOutlookTest {
 
     // Tomorrow's four parts
 
-    /** Today the 6th at 16:00. Tomorrow is cloudy and 2°, except the hours given. */
+    /**
+     * Today the 6th at 16:00. Tomorrow and the night after it are cloudy, except the hours given (counted from
+     * tomorrow's midnight, so 24..29 are the night after). Each six hours are one degree warmer than the last.
+     */
     private fun tomorrow(
         special: Map<Int, WeatherCondition>,
         day: WeatherCondition = WeatherCondition.SNOW,
         chance: Int = 70,
         sunrise: Instant? = null,
         sunset: Instant? = null,
-        hours: IntRange = 0..23,
+        hours: IntRange = 0..29,
     ): DayOutlook {
         val now = local(12, 6, hour = 16)
         val hourly = hours.map { hour ->
             val condition = special[hour] ?: WeatherCondition.CLOUDY
             HourlyForecast(
-                time = local(12, 7, hour = hour), temperature = (hour / 6 + 1).toDouble(), condition = condition,
+                time = local(12, 7, hour = 0).plusSeconds(hour * 3600L), temperature = (hour / 6 + 1).toDouble(), condition = condition,
                 precipitationProbability = if (condition.isPrecipitation) chance else 5,
             )
         }
@@ -123,27 +126,40 @@ class DayOutlookTest {
         val clear = WeatherCondition.CLEAR
         val snow = WeatherCondition.SNOW
         val day = tomorrow(mapOf(6 to snow, 7 to snow, 13 to clear, 14 to clear, 15 to clear, 16 to clear))
-        assertEquals(listOf("Gece", "Sabah", "Öğle", "Akşam"), day.parts.map { it.slot.turkishName })
-        assertEquals(listOf(WeatherCondition.CLOUDY, snow, clear, WeatherCondition.CLOUDY), day.parts.map { it.condition })
-        assertEquals(listOf("Bulutlu", "Karlı", "Güneşli", "Bulutlu"), day.parts.map { it.shortName })
-        assertEquals(listOf(1.0, 2.0, 3.0, 4.0), day.parts.map { it.temperature })
-        assertEquals(listOf<Int?>(5, 70, 5, 5), day.parts.map { it.rainChance })
+        assertEquals(listOf("Sabah", "Öğle", "Akşam", "Gece"), day.parts.map { it.slot.turkishName })
+        assertEquals(listOf(snow, clear, WeatherCondition.CLOUDY, WeatherCondition.CLOUDY), day.parts.map { it.condition })
+        assertEquals(listOf("Karlı", "Güneşli", "Bulutlu", "Bulutlu"), day.parts.map { it.shortName })
+        assertEquals(listOf(2.0, 3.0, 4.0, 5.0), day.parts.map { it.temperature })
+        assertEquals(listOf<Int?>(70, 5, 5, 5), day.parts.map { it.rainChance })
         assertEquals("Sabah kar", day.headline)
         assertEquals(
-            "Yarın, Sabah kar, en yüksek 5 derece, en düşük 1 derece, Gece bulutlu, 1 derece, " +
+            "Yarın, Sabah kar, en yüksek 5 derece, en düşük 1 derece, " +
                 "Sabah karlı, 2 derece, yağış ihtimali yüzde 70, Öğle güneşli, 3 derece, Akşam bulutlu, 4 derece, " +
-                "rüzgâr orta, saatte 20 kilometreye kadar",
+                "Gece bulutlu, 5 derece, rüzgâr orta, saatte 20 kilometreye kadar",
             day.accessibilityLabel("Yarın"),
         )
+    }
+
+    @Test fun theNightIsTheOneAfterTheEvening() {
+        val rain = WeatherCondition.RAIN
+        val cloudy = WeatherCondition.CLOUDY
+        // 02:00 tomorrow is tonight: not on the card, and not a reason to call tomorrow rainy.
+        val tonight = tomorrow(mapOf(2 to rain), day = rain)
+        assertEquals(listOf(cloudy, cloudy, cloudy, cloudy), tonight.parts.map { it.condition })
+        assertEquals("Bulutlu", tonight.headline)
+        // 02:00 the day after is tomorrow night.
+        val after = tomorrow(mapOf(26 to rain), day = cloudy)
+        assertEquals(listOf(cloudy, cloudy, cloudy, rain), after.parts.map { it.condition })
+        assertEquals("Gece yağmur", after.headline)
     }
 
     @Test fun headlineSaysWhenEachThingFalls() {
         val snow = WeatherCondition.SNOW
         val rain = WeatherCondition.RAIN
         assertEquals("Sabah ve öğlen kar", tomorrow(mapOf(8 to snow, 13 to snow)).headline)
-        assertEquals("Gece ve sabah kar, akşam yağmur", tomorrow(mapOf(2 to snow, 8 to snow, 20 to rain)).headline)
-        assertEquals("Gece, sabah ve akşam yağmur", tomorrow(mapOf(2 to rain, 8 to rain, 20 to rain)).headline)
-        assertEquals("Gün boyu kar", tomorrow(mapOf(2 to snow, 8 to snow, 14 to snow, 20 to snow)).headline)
+        assertEquals("Sabah kar, akşam ve gece yağmur", tomorrow(mapOf(8 to snow, 20 to rain, 26 to rain)).headline)
+        assertEquals("Sabah, akşam ve gece yağmur", tomorrow(mapOf(8 to rain, 20 to rain, 26 to rain)).headline)
+        assertEquals("Gün boyu kar", tomorrow(mapOf(8 to snow, 14 to snow, 20 to snow, 26 to snow)).headline)
         assertEquals("Bulutlu", tomorrow(emptyMap(), day = WeatherCondition.CLOUDY).headline)
         // The day is called wet but no hour is: a chance, without a time.
         assertEquals("Yağmur ihtimali var", tomorrow(emptyMap(), day = rain).headline)
@@ -153,7 +169,7 @@ class DayOutlookTest {
     @Test fun aPossibleSnowIsCalledAChance() {
         val snow = WeatherCondition.SNOW
         assertEquals("Sabah kar ihtimali", tomorrow(mapOf(6 to snow, 7 to snow), chance = 32).headline)
-        assertEquals("Gün boyu kar ihtimali", tomorrow(mapOf(2 to snow, 8 to snow, 14 to snow, 20 to snow), chance = 59).headline)
+        assertEquals("Gün boyu kar ihtimali", tomorrow(mapOf(8 to snow, 14 to snow, 20 to snow, 26 to snow), chance = 59).headline)
         assertEquals("Sabah kar", tomorrow(mapOf(6 to snow), chance = 60).headline, "60 % is where the app says likely")
     }
 
@@ -176,10 +192,10 @@ class DayOutlookTest {
     }
 
     @Test fun sunOrMoonFollowsTheSunTimesWhenKnown() {
-        assertEquals(listOf(false, true, true, false), tomorrow(emptyMap()).parts.map { it.isDay })
-        // A June evening: 21:00 is still light when the sun sets at 21:30.
+        assertEquals(listOf(true, true, false, false), tomorrow(emptyMap()).parts.map { it.isDay })
+        // A June evening: 21:00 is still light when the sun sets at 22:00.
         val late = tomorrow(emptyMap(), sunrise = local(12, 7, hour = 2), sunset = local(12, 7, hour = 22))
-        assertEquals(listOf(true, true, true, true), late.parts.map { it.isDay })
+        assertEquals(listOf(true, true, true, false), late.parts.map { it.isDay })
     }
 
     @Test fun noPartsUnlessTheHoursCoverTheWholeDay() {
@@ -187,6 +203,7 @@ class DayOutlookTest {
         assertTrue(day.parts.isEmpty(), "the evening is not guessed")
         assertEquals("Karlı", day.headline)
         assertTrue(day.accessibilityLabel("Yarın").contains("yağış ihtimali yüzde 55"))
+        assertTrue(tomorrow(emptyMap(), hours = 0..23).parts.isEmpty(), "nor is the night after")
     }
 
     // Which day

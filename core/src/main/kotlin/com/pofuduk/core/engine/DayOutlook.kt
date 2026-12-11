@@ -27,7 +27,7 @@ enum class WindLevel(val turkishName: String) {
 
 enum class RainExpectation { NONE, POSSIBLE, LIKELY }
 
-/** A quarter of a day, as the "Yarın" card draws it. */
+/** A quarter of a day, as the "Yarın" card draws it, in the order a day is lived. */
 data class DayQuarter(
     val slot: Slot,
     /** What falls in this part if anything does in any of its hours; otherwise the sky of most of them. */
@@ -41,13 +41,17 @@ data class DayQuarter(
     /** What falls here is likely, not only possible; false in a dry part. */
     val isLikely: Boolean,
 ) {
-    /** 00–06, 06–12, 12–18, 18–24 in the place's time zone. */
+    /** 06–12, 12–18, 18–24 and then 00–06 of the next day, in the place's time zone: the night follows the evening. */
     enum class Slot(val turkishName: String, internal val adverb: String) {
-        NIGHT("Gece", "gece"),
         MORNING("Sabah", "sabah"),
         /** "Öğlen kar" reads as speech; "Öğle" is the column's name. */
         AFTERNOON("Öğle", "öğlen"),
         EVENING("Akşam", "akşam"),
+        NIGHT("Gece", "gece"),
+        ;
+
+        /** Hours after the day's midnight. */
+        internal val startHour: Int get() = (ordinal + 1) * 6
     }
 
     /** One or two words under the icon. */
@@ -80,7 +84,7 @@ data class DayOutlook(
     /** Strongest sustained wind of the day; null when the source gives none. */
     val windKmh: Double?,
     val wind: WindLevel?,
-    /** Night, morning, afternoon and evening; only for tomorrow, and empty unless the hours cover all four. */
+    /** Morning, afternoon, evening and the night after; only for tomorrow, and empty unless the hours cover all four. */
     val parts: List<DayQuarter> = emptyList(),
 ) {
     private class Falling(val noun: String, val slots: MutableList<DayQuarter.Slot>, var isLikely: Boolean)
@@ -207,17 +211,30 @@ class DayOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEF
         val zone = snapshot.place.timeZone
         val target = now.localDate(zone).plusDays(1)
         val forecast = snapshot.daily.firstOrNull { it.date.localDate(zone) == target } ?: return null
-        return outlook(forecast, zone).copy(parts = parts(forecast, snapshot.hourly, zone))
+        val parts = parts(forecast, snapshot.hourly, zone)
+        var found = outlook(forecast, zone).copy(parts = parts)
+        // The hours before tomorrow's morning are tonight and not on the card: when only they are wet, the day's
+        // own "rain" must not become the headline.
+        val midnight = forecast.date.startOfDay(zone)
+        val morning = midnight.plusSeconds(DayQuarter.Slot.MORNING.startHour * 3600.0)
+        if (parts.isNotEmpty() && parts.none { it.condition.isPrecipitation } &&
+            snapshot.hourly.any { !it.time.isBefore(midnight) && it.time.isBefore(morning) && it.condition.isPrecipitation }
+        ) {
+            found = found.copy(condition = condition(parts.map { it.condition }))
+        }
+        return found
     }
 
     /** All four or none: a part without hours is never filled in from the others. */
     private fun parts(day: DailyForecast, hourly: List<HourlyForecast>, zone: ZoneId): List<DayQuarter> {
-        val date = day.date.localDate(zone)
-        val bySlot = hourly.filter { it.time.localDate(zone) == date }.groupBy { it.time.hour(zone) / 6 }
+        val midnight = day.date.startOfDay(zone)
         val rain = WeatherSummaryEngine(thresholds)
         val found = DayQuarter.Slot.entries.mapNotNull { slot ->
-            val hours = bySlot[slot.ordinal] ?: return@mapNotNull null
-            val middle = day.date.startOfDay(zone).plusSeconds((slot.ordinal * 6 + 3) * 3600.0)
+            val from = midnight.plusSeconds(slot.startHour * 3600.0)
+            val to = from.plusSeconds(6 * 3600.0)
+            val hours = hourly.filter { !it.time.isBefore(from) && it.time.isBefore(to) }
+            if (hours.isEmpty()) return@mapNotNull null
+            val middle = from.plusSeconds(3 * 3600.0)
             DayQuarter(
                 slot = slot,
                 condition = condition(hours.map { it.condition }),

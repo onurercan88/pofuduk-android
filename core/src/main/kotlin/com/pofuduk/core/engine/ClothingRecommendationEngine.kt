@@ -3,6 +3,7 @@ package com.pofuduk.core.engine
 import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.model.WeatherSnapshot
 import com.pofuduk.core.util.capitalizedFirstTurkish
+import com.pofuduk.core.util.endOfDay
 import com.pofuduk.core.util.hour
 import com.pofuduk.core.util.isSameDay
 import com.pofuduk.core.util.localDate
@@ -150,6 +151,12 @@ class ClothingRecommendationEngine(
 
         // Precipitation (same rules as the briefing: heavy only from amounts).
         val precipitation = summary.precipitationOutlook(dayHours)
+        val rainCover = UmbrellaAdvisor(thresholds)
+            .advice(dayHours, if (isToday) snapshot.current.condition else null, target.endOfDay(zone))
+        if (rainCover.isNeeded) {
+            items += ClothingItem.umbrella
+            if (rainCover.isLikely) items += ClothingItem.waterproofShoes
+        }
         if (precipitation != null) {
             val start = TurkishFormatting.clockTime(precipitation.start, zone)
             when {
@@ -157,16 +164,14 @@ class ClothingRecommendationEngine(
                     items += ClothingItem.boots
                     reasons += "Saat $start civarında kar bekleniyor."
                 }
-                precipitation.isLikely -> {
-                    items += listOf(ClothingItem.umbrella, ClothingItem.waterproofShoes)
-                    reasons += "Saat $start civarında yağış bekleniyor."
-                }
+                precipitation.isLikely -> reasons += "Saat $start civarında yağış bekleniyor."
                 else -> {
-                    items += ClothingItem.umbrella
                     val prob = precipitation.maxProbability?.let { "yüzde $it" } ?: "düşük"
                     reasons += "Yağış ihtimali $prob civarında; kesin değil."
                 }
             }
+        } else if (rainCover.fallingNow) {
+            reasons += "Şu an yağış var."
         }
 
         // UV during the remaining daylight.
@@ -186,16 +191,12 @@ class ClothingRecommendationEngine(
             sentences += "$label sabahla gün ortası arasında belirgin bir sıcaklık farkı var."
         }
         sentences += mainAdvice(coldFL, layers, label, hasLeadIn = sentences.isNotEmpty())
-        if (precipitation != null) {
-            sentences += when {
-                precipitation.kind == PrecipitationKind.SNOW -> "Kar beklendiği için su geçirmez bir bot iyi olur."
-                precipitation.isLikely -> "Yağış beklendiği için şemsiye ve su geçirmeyen ayakkabı iyi fikir olabilir."
-                else -> "Yağış ihtimali olduğu için yanına bir şemsiye alabilirsin."
-            }
-        }
+        if (precipitation?.kind == PrecipitationKind.SNOW) sentences += "Kar beklendiği için su geçirmez bir bot iyi olur."
+        sentences += rainCover.sentences(zone, day = if (isToday) null else label)
+        if (rainCover.isLikely) sentences += "Su geçirmeyen ayakkabı da iyi olur."
         if (uv >= thresholds.highUVIndex) sentences += "UV değeri yüksek; güneşten korunmayı da unutma."
 
-        val noteworthy = layers || chillNotable || windy || (precipitation?.isLikely ?: false) ||
+        val noteworthy = layers || chillNotable || windy || (precipitation?.isLikely ?: false) || rainCover.isLikely ||
             coldFL < rules.cool || warmFL >= rules.hot
         return ClothingRecommendation(
             sentences = sentences,

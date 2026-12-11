@@ -8,6 +8,7 @@ import com.pofuduk.core.engine.ClothingRecommendationEngine
 import com.pofuduk.core.engine.LaterPrecipitationRelation
 import com.pofuduk.core.engine.PrecipitationIntensity
 import com.pofuduk.core.engine.PrecipitationKind
+import com.pofuduk.core.engine.UmbrellaAdvisor
 import com.pofuduk.core.engine.WeatherSummaryEngine
 import com.pofuduk.core.engine.WeatherThresholds
 import com.pofuduk.core.model.Briefing
@@ -17,6 +18,7 @@ import com.pofuduk.core.model.HourlyForecast
 import com.pofuduk.core.model.WeatherCondition
 import com.pofuduk.core.model.WeatherSnapshot
 import com.pofuduk.core.model.WeatherTheme
+import com.pofuduk.core.util.endOfDay
 import com.pofuduk.core.util.hour
 import com.pofuduk.core.util.isSameDay
 import com.pofuduk.core.util.localDate
@@ -76,6 +78,8 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
     ) {
         val zone get() = snapshot.place.timeZone
         val isToday: Boolean get() = day.isSameDay(now, zone)
+        /** The day alone ("Yarın", "Cumartesi"), without the part of it. */
+        val dayName: String get() = DayContext(day, snapshot, now, null, multiDay).label
         val daily: DailyForecast? get() = snapshot.daily.firstOrNull { it.date.isSameDay(day, zone) }
 
         /** Hourly entries for this day/day part; for today only from the current hour on. */
@@ -318,11 +322,16 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 else "Şemsiyeye gerek yok gibi görünüyor.",
             ) + rainInfo
         }
-        val p = summary.precipitationOutlook(c.hours)
-            ?: return listOf(
-                if (c.precipitatingNow) "Hemen çıkacaksan şemsiye iyi olur." else "Şemsiyeye gerek yok gibi görünüyor.",
-            ) + rainInfo
-        return listOf(if (p.isLikely) "Evet, şemsiye almanı öneririm." else "Kesin değil ama yanına bir şemsiye alabilirsin.") + rainInfo
+        // A part of the day says nothing about what comes after it.
+        val periodEnd = if (c.dayPart == null) c.day.endOfDay(c.zone) else Instant.MAX
+        val advice = UmbrellaAdvisor(thresholds).advice(
+            c.hours, if (c.precipitatingNow) c.snapshot.current.condition else null, periodEnd,
+        )
+        if (!advice.isNeeded) return listOf("Şemsiyeye gerek yok gibi görünüyor.") + rainInfo
+        val words = advice.sentences(c.zone, day = if (c.isToday) null else c.dayName)
+        // While it is falling, the first sentence already is the answer.
+        if (advice.fallingNow) return words
+        return listOf(if (advice.isLikely) "Evet, şemsiye almanı öneririm." else "Belki lazım olur.") + words
     }
 
     private fun maxWind(c: DayContext): Double? =

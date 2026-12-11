@@ -49,7 +49,7 @@ class CharacterPersonalityEngineTest {
         val b = briefing(Scenario.RAINY_AFTERNOON)
         assertTrue(b.fullText.contains("Saat 14.00 civarında yağmur başlaması bekleniyor"), b.fullText)
         assertTrue(b.fullText.contains("Orta şiddette"))
-        assertTrue(b.fullText.contains("Şemsiye"))
+        assertTrue(b.fullText.contains("Saat 14.00 ile 18.00 arasında şemsiye"), b.fullText)
         // 09.00 is still dry: the look shows now, the words cover the afternoon rain.
         assertNotEquals(WeatherTheme.RAINY, b.theme)
     }

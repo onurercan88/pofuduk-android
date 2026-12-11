@@ -108,6 +108,8 @@ data class WeatherAnalysis(
     val precipitation: PrecipitationOutlook?,
     /** Set when it is precipitating now and [precipitation] starts at a later hour. */
     val laterPrecipitation: LaterPrecipitationRelation?,
+    /** When an umbrella is needed in the rest of today. */
+    val umbrella: UmbrellaAdvice,
     /** Expected amount from the current hour to the end of today (wet hours only); null without amounts. */
     val restOfDayPrecipitationMm: Double?,
     /** Hourly data covers the rest of today, so "no rain expected" can be stated. */
@@ -189,6 +191,7 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
             temperatureSwingIsNotable = swingNotable,
             precipitation = precipitation,
             laterPrecipitation = laterPrecipitationRelation(current, precipitation, remaining, hourStart),
+            umbrella = UmbrellaAdvisor(thresholds).advice(remaining, current.condition, dayEnd),
             restOfDayPrecipitationMm = wetTotalMm(remaining),
             hasHourlyCoverage = coverage,
             wind = wind,

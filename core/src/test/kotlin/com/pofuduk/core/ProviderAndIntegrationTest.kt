@@ -35,6 +35,7 @@ import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -207,7 +208,8 @@ class IntegrationTest {
         val snapshot = OpenMeteoProvider(StubHttpClient(Fixtures.OPEN_METEO), now = { now }).fetchSnapshot(place)
         val answer = WeatherAnswerEngine().answer(ConversationManager().interpret("Bugün şemsiye gerekir mi?", now), snapshot, now)
         assertTrue(answer.fullText.startsWith("Evet, şemsiye almanı öneririm."), answer.fullText)
-        assertTrue(answer.fullText.contains("Orta şiddette"), "3.1 mm/h → moderate from amounts")
+        assertTrue(answer.fullText.contains("Saat 14.00 ile 15.00 arasında şemsiye"), answer.fullText)
+        assertFalse(answer.fullText.contains("kuvvetli"), "3.1 mm/h → moderate: no heavy rain warning")
     }
 
     @Test fun forecastToNotificationsToMorningBriefing() = runTest {

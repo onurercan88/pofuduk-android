@@ -61,6 +61,8 @@ class CharacterPersonalityEngine(
         }
         rangeSentence(analysis)?.let { s += it }
         s += precipitationSentences(analysis)
+        // Right after the rain it is about: when the umbrella is needed, and that the other hours are dry.
+        s += analysis.umbrella.sentences(zone, phrasing = UmbrellaAdvice.Phrasing.AFTER_FORECAST)
         if (analysis.briefingTime.looksAhead) tomorrowSentence(analysis)?.let { s += it }
 
         analysis.wind?.takeIf { it.isStrong }?.let { s += windSentence(it) }
@@ -351,10 +353,11 @@ class CharacterPersonalityEngine(
             }
         }
         return when (theme) {
+            // The umbrella is not a matter of the character's look: it is said with its hours (see UmbrellaAdvisor).
             WeatherTheme.RAINY -> when (style) {
-                PersonalityStyle.PLAYFUL -> "Şemsiyeni unutma, sonra ıslanıp beni suçlama!"
-                PersonalityStyle.CALM -> "Dışarı çıkacaksan yanına bir şemsiye almanı öneririm."
-                PersonalityStyle.FRIENDLY -> "Şemsiyeni unutma! Dışarı çıkarsan ıslanmanı hiç istemem."
+                PersonalityStyle.PLAYFUL -> "Ben uyardım, ıslanırsan beni suçlama!"
+                PersonalityStyle.CALM -> "İyi bir gün geçirmeni dilerim."
+                PersonalityStyle.FRIENDLY -> "Islanmadan, güzel bir gün geçirmeni dilerim!"
             }
             WeatherTheme.SNOWY -> if (style == PersonalityStyle.CALM) "Atkını ve montunu hazırlamanı öneririm."
             else "Ortalık beyaza bürünebilir. Atkını ve montunu hazırlamayı unutma!"
@@ -388,7 +391,7 @@ class CharacterPersonalityEngine(
 
     internal fun advice(a: WeatherAnalysis): List<String> {
         val items = mutableListOf<String>()
-        a.precipitation?.let { items += if (it.isLikely) "Şemsiye al" else "Şemsiye yanında olsun, yağış ihtimali var" }
+        a.umbrella.note(a.place.timeZone)?.let { items += it }
         if (a.wind?.isStrong == true) items += "Rüzgâra karşı dikkatli ol"
         if (a.isHighUV) items += "Güneş kremi ve şapka iyi fikir"
         if (a.temperatureSwingIsNotable && a.briefingTime == BriefingTime.MORNING) {
