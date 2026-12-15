@@ -37,6 +37,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap.
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.17**
+Yeni: Gökyüzü Dünyası! Pofuduk'la gökyüzü meydanına çık, bir adaya uç ve oyna: Yıldız Avcısı, Fırtınadan Kaçış, Su Döngüsü Macerası, Kar Tanesi Atölyesi ve Gökkuşağını Kurtar. Oynadıkça yıldız, rozet ve kıyafet kazanır, günlük görevleri tamamlarsın. Adalar arasında Pofuduk gökkuşağı köprüsünden uçar.
+
 **1.0.16**
 Yeni: Yağış Haritası! Önümüzdeki 24 saatte yağmur ve karın Türkiye üzerinde nereye gittiğini saat saat izle (bilgisayar modeli tahminidir, radar değil). "Pofuduk'a sor" daha çok soruyu anlıyor: tarih ("14 Aralık hava nasıl?"), nem, gün batımı, sis. Anlamadığında da söylüyor. Şemsiye önerisi artık saatlik tahmine dayanıyor ve ne zaman lazım olacağını söylüyor. "Yarın" kartı sabah, öğle, akşam, gece sırasıyla.
 
