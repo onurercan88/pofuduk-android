@@ -263,7 +263,7 @@ private fun Pieces(session: WaterCycleSession, size: Size) {
     }
 }
 
-private suspend fun AwaitPointerEventScope.awaitPointerEventChangeFor(id: PointerId) =
+internal suspend fun AwaitPointerEventScope.awaitPointerEventChangeFor(id: PointerId) =
     awaitPointerEvent().changes.firstOrNull { it.id == id }
 
 /** A piece to carry. Each kind has its own shape, so it is not told by colour alone. */

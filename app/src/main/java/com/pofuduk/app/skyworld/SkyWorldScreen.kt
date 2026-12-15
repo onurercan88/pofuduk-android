@@ -169,6 +169,7 @@ private fun GameScreen(hub: SkyWorldHub, session: SkyGameSession, feedback: Adve
         is StarCatcherSession -> StarCatcherGame(session, feedback) { hub.leaveGame() }
         is StormEscapeSession -> StormEscapeGame(session, feedback) { hub.leaveGame() }
         is WaterCycleSession -> WaterCycleGame(session, feedback) { hub.leaveGame() }
+        is SnowflakeSession -> SnowflakeGame(session, feedback) { hub.leaveGame() }
         else -> Unit
     }
 }
