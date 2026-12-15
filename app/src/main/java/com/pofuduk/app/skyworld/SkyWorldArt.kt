@@ -77,6 +77,13 @@ private class Spot(val ox: Float, val oy: Float, val u: Float) {
     fun p(x: Float, y: Float) = Offset(ox + x * u, oy - y * u)
 }
 
+/**
+ * A spot on an island's surface, as drawn: [fx] a fraction of the radius to the right, [fz] towards the viewer.
+ * [center] is the island's middle on screen, [u] pixels per metre there.
+ */
+internal fun islandSurface(center: Offset, u: Float, radius: Float, fx: Float, fz: Float): Offset =
+    Offset(center.x + fx * radius * 0.92f * u, center.y - (0.1f * radius - 0.47f * radius * fz * 0.92f) * u)
+
 /** The rainbow bridges: five stripes side by side on a low arch from the square's rim to each island. */
 internal fun DrawScope.drawBridges(bridges: List<SkyBridge>) {
     val aspect = size.width / max(1f, size.height)
@@ -113,7 +120,7 @@ internal fun DrawScope.drawBridges(bridges: List<SkyBridge>) {
 
 /** One island with its sign, a button that chooses it. [center] is where its middle is on screen, [u] pixels per metre. */
 @Composable
-internal fun IslandSpot(placement: SkyIslandPlacement, center: Offset, u: Float, selected: Boolean, onClick: () -> Unit) {
+internal fun IslandSpot(placement: SkyIslandPlacement, center: Offset, u: Float, selected: Boolean, showSign: Boolean, onClick: () -> Unit) {
     val density = LocalDensity.current
     val palette = LocalPalette.current
     val island = placement.island
@@ -133,17 +140,19 @@ internal fun IslandSpot(placement: SkyIslandPlacement, center: Offset, u: Float,
         Canvas(Modifier.fillMaxSize()) {
             drawIsland(island, placement.radius, Spot(halfWidth, top, u), selected, palette.accent)
         }
-        // The sign chooses the island too.
-        Text(
-            name, color = SignInk, fontSize = fontSize, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .clip(RoundedCornerShape(50))
-                .background(CloudWhite)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 8.dp, vertical = 2.dp)
-                .clearAndSetSemantics { },
-        )
+        // The sign chooses the island too. Close up a name would be huge, so it is only shown from the square.
+        if (showSign) {
+            Text(
+                name, color = SignInk, fontSize = fontSize, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .clip(RoundedCornerShape(50))
+                    .background(CloudWhite)
+                    .clickable(onClick = onClick)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .clearAndSetSemantics { },
+            )
+        }
     }
     // The island itself: only as wide as the island, so a neighbour's sign or body never takes the touch.
     val bodyLeft = center.x - placement.radius * u * 1.05f
