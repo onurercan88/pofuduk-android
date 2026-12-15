@@ -15,6 +15,8 @@ import com.pofuduk.core.minigame.KeyValueWeatherAdventureScoreStore
 import com.pofuduk.core.model.UserPreferencesStore
 import com.pofuduk.core.provider.OpenMeteoProvider
 import com.pofuduk.core.provider.UrlConnectionHttpClient
+import com.pofuduk.core.conversation.PlaceLookup
+import com.pofuduk.core.provider.OpenMeteoTimeZone
 import com.pofuduk.core.rainmap.PublishedRainMapProvider
 import com.pofuduk.core.provider.WeatherKitProxyProvider
 import com.pofuduk.core.provider.WeatherRepository
@@ -31,6 +33,11 @@ class AppGraph(context: Context) {
     private val app = context.applicationContext
     val keyValue = SharedPreferencesStore(app)
     val location = LocationService(DeviceLocationProvider(app), keyValue)
+    /** "Kadıköy'de hava nasıl?": the platform geocoder, and Open-Meteo for the time zone of a place abroad. */
+    val placeLookup = PlaceLookup(
+        search = location::findAnywhere,
+        zoneAt = OpenMeteoTimeZone(UrlConnectionHttpClient(5_000, retry = false))::zoneAt,
+    )
     val cache = FileWeatherCacheStore(File(app.cacheDir, "forecasts"))
 
     /** Apple Weather through Pofuduk's proxy when configured (see app/build.gradle.kts), Open-Meteo as fallback. */

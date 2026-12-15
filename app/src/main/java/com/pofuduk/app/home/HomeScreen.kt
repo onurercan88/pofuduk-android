@@ -16,6 +16,7 @@ import com.pofuduk.core.model.LocationSource
 import com.pofuduk.app.ui.squish
 import com.pofuduk.app.ui.RoundIconButton
 import com.pofuduk.app.ui.PofudukIcons
+import com.pofuduk.app.ui.PillButton
 import com.pofuduk.app.ui.IconLabel
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.ripple
@@ -212,7 +213,13 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                     )
                     val invited = adventure.stage == WeatherAdventureStage.INVITATION
                     // It stays through his laugh after "Hadi keşfedelim!", so the weather card does not flash back.
-                    if (invited || viewModel.isOpeningSkyWorld) Invitation(state, viewModel::acceptSkyWorld, viewModel::declineGame, viewModel::acceptGame) else SubtitleCard(state, onStop = viewModel::stop, onTogglePause = viewModel::togglePause)
+                    if (invited || viewModel.isOpeningSkyWorld) Invitation(state, viewModel::acceptSkyWorld, viewModel::declineGame, viewModel::acceptGame) else {
+                        SubtitleCard(state, onStop = viewModel::stop, onTogglePause = viewModel::togglePause)
+                        // "Kar ne zaman yağacak?" and the like: the answer's summary, and the screen with the detail.
+                        state.message.action?.let {
+                            PillButton(it.title, viewModel::performAnswerAction, Modifier.fillMaxWidth(), icon = PofudukIcons.Calendar)
+                        }
+                    }
                     when (val load = state.loadState) {
                         is LoadState.NeedsLocation -> LocationPromptCard(load.prompt, askLocation, openSettings, viewModel::openLocationPicker)
                         is LoadState.Failed -> FailedCard(load.reason, viewModel::refresh, viewModel::openLocationPicker)
@@ -283,8 +290,10 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
         if (state.showLongRange) {
             LongRangeDialog(
                 state.longRange,
-                nextDays = remember(state.snapshot) {
-                    state.snapshot?.let { DayOutlookEngine().daysAfterTomorrow(it, AppClock.now()) }
+                // The days after tomorrow come from the home place's forecast: not shown for another place.
+                nextDays = remember(state.snapshot, state.longRangePlace) {
+                    state.snapshot?.takeIf { state.longRangePlace == null }
+                        ?.let { DayOutlookEngine().daysAfterTomorrow(it, AppClock.now()) }
                 },
                 onRetry = viewModel::loadLongRange, onNarrate = viewModel::narrateLongRange,
                 onDismiss = viewModel::closeLongRange,

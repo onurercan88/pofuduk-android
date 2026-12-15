@@ -60,6 +60,16 @@ enum class BriefingLength {
     val turkishName: String get() = if (this == SHORT) "Kısa" else "Ayrıntılı"
 }
 
+/** What the button under a spoken answer does. */
+sealed interface BriefingAction {
+    val title: String
+
+    /** Opens the long-range screen for the named place; null = the place on the home screen. */
+    data class OpenLongRange(val place: Place?) : BriefingAction {
+        override val title: String get() = "Önümüzdeki Günlerde Hava Nasıl?"
+    }
+}
+
 /** A spoken message. `sentences` are exactly what is spoken and exactly what subtitles show. */
 data class Briefing(
     val sentences: List<String>,
@@ -70,6 +80,8 @@ data class Briefing(
     val advice: List<String> = emptyList(),
     /** Parts told after this one, in order: a long report is read in sections, not in one go. */
     val followUps: List<Briefing> = emptyList(),
+    /** A button shown under the answer, when another screen has the detail. */
+    val action: BriefingAction? = null,
 ) {
     /** Everything that will be said, follow-ups included, so the whole text can be read again. */
     val fullText: String get() = (sentences + followUps.flatMap { it.sentences }).joinToString(" ")

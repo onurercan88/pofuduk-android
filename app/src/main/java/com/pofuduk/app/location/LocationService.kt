@@ -52,6 +52,9 @@ class LocationService(private val device: DeviceLocationProvider, private val kv
 
     suspend fun search(query: String): List<Place> = device.search(query)
 
+    /** For a name in a question that no offline list knows: the whole world. */
+    suspend fun findAnywhere(name: String): List<Place> = device.findAnywhere(name)
+
     /** Forget the saved location choice and last place. */
     fun reset() {
         store.clear()

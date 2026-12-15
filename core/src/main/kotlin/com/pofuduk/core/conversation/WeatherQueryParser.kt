@@ -15,11 +15,22 @@ class WeatherQueryParser {
 
         val date = parseDate(tokens, ::has)
         val dayPart = parseDayPart(tokens, ::has)
-        val province = parseProvince(tokens)
-        val (topic, hasTopic) = resolveTopic(tokens, date, ::has)
+        val (province, city, cityPositions) = parseLocation(tokens)
+        // A city's name is not a word of the question ("Montreal" is not about a "mont").
+        val words = tokens.filterIndexed { i, _ -> i !in cityPositions }
+        val wording = " " + words.joinToString(" ") + " "
+        fun asks(phrases: Array<String>): Boolean = phrases.any { wording.contains(" $it") }
+        val (topic, hasTopic) = resolveTopic(words, date, ::asks, namesCity = city != null)
+        // A name no offline list knows, but that is written like a place ("Kadıköy'de hava nasıl?").
+        val mention = if (province == null && city == null) placeMention(text, topic) else null
         val followUpMarker = tokens.firstOrNull()?.let { it in listOf("peki", "ya", "o", "bir", "ayrica") } ?: false
-        val isFollowUp = followUpMarker || (date == null && province == null)
-        return WeatherIntent(topic, date, dayPart, province, isFollowUp, hasTopic)
+        // A name that is only a guess may turn out to be no place at all: it does not end a follow-up.
+        val namesPlace = province != null || city != null || mention?.isGuess == false
+        val isFollowUp = followUpMarker || (date == null && !namesPlace)
+        return WeatherIntent(
+            topic, date, dayPart, province, isFollowUp, hasTopic, namedPlace = city?.place, placeMention = mention?.name,
+            placeMentionIsGuess = mention?.isGuess ?: false, asksWhen = has(arrayOf("ne zaman", "ne vakit")),
+        )
     }
 
     /** DestinationResolver (offline part): the destination province named in free text, if any. */
@@ -31,8 +42,8 @@ class WeatherQueryParser {
      * The topic, and whether the question named one. Nothing matched and nothing else is left over: it is a bare
      * "Peki akşam?" (an overview unless the conversation says otherwise). Something is left over: not understood.
      */
-    private fun resolveTopic(
-        tokens: List<String>, date: DateReference?, has: (Array<String>) -> Boolean,
+    internal fun resolveTopic(
+        tokens: List<String>, date: DateReference?, has: (Array<String>) -> Boolean, namesCity: Boolean = false,
     ): Pair<WeatherTopic, Boolean> {
         parseTopic(date, has)?.let { return it to true }
         if (tokens.any { it in weatherWords }) return WeatherTopic.OVERVIEW to true
@@ -40,11 +51,12 @@ class WeatherQueryParser {
             return WeatherTopic.GREETING to true
         }
         if (has(arrayOf("tesekkur", "sag ol", "sagol", "eyvallah", "saol"))) return WeatherTopic.THANKS to true
-        val bare = tokens.isNotEmpty() && tokens.all(::isStructural)
+        // "Peki Londra?" or "Londra?": the city's words are already taken out.
+        val bare = (tokens.isNotEmpty() || namesCity) && tokens.all(::isStructural)
         return if (bare) WeatherTopic.OVERVIEW to false else WeatherTopic.UNKNOWN to true
     }
 
-    private fun isStructural(token: String): Boolean {
+    internal fun isStructural(token: String): Boolean {
         if (token in structureWords || token.firstOrNull()?.isDigit() == true || month(token) != null) return true
         if (weekdayNames.any { token.startsWith(it) }) return true
         return TurkishProvinces.all.any { province ->
@@ -55,7 +67,7 @@ class WeatherQueryParser {
 
     // Date
 
-    private fun parseDate(tokens: List<String>, has: (Array<String>) -> Boolean): DateReference? {
+    internal fun parseDate(tokens: List<String>, has: (Array<String>) -> Boolean): DateReference? {
         // A date wins over any other word: "26 Aralık Salı akşamı" is the 26th, whatever day of the week that is.
         parseCalendarDay(tokens)?.let { return it }
         if (has(arrayOf("yarindan sonra", "obur gun", "ertesi gun"))) return DateReference.InDays(2)
@@ -123,7 +135,7 @@ class WeatherQueryParser {
 
     // Time of day
 
-    private fun parseDayPart(tokens: List<String>, has: (Array<String>) -> Boolean): DayPart? {
+    internal fun parseDayPart(tokens: List<String>, has: (Array<String>) -> Boolean): DayPart? {
         parseHour(tokens, morning = has(arrayOf("sabah")), night = has(arrayOf("gece")))?.let { return DayPart.Hour(it) }
         if (has(arrayOf("ogleden sonra"))) return DayPart.Afternoon
         if (has(arrayOf("ogle", "oglen"))) return DayPart.Noon
@@ -148,22 +160,6 @@ class WeatherQueryParser {
         return null
     }
 
-    // Location
-
-    private fun parseProvince(tokens: List<String>): TurkishProvinces.Province? {
-        val matches = mutableListOf<Pair<TurkishProvinces.Province, String>>()
-        for (token in tokens) {
-            for (province in TurkishProvinces.all) {
-                val name = TurkishProvinces.normalize(province.name)
-                if (!token.startsWith(name)) continue
-                val suffix = token.substring(name.length)
-                if (suffix in caseSuffixes) matches += province to suffix
-            }
-        }
-        // "İstanbul'dan Ankara'ya" → the destination (dative) wins; otherwise the last mentioned.
-        return matches.lastOrNull { it.second in dativeSuffixes }?.first ?: matches.lastOrNull()?.first
-    }
-
     // Topic
 
     /** null: the question names no topic. */
@@ -179,27 +175,44 @@ class WeatherQueryParser {
             ),
         )
         val rainEnds = has(arrayOf("duracak", "dinecek", "biter", "bitecek", "kesilecek", "durur", "dinmesi", "sona erecek", "sona erer"))
-        if (rainWords && (rainEnds || has(arrayOf("kacta", "ne zaman", "saat kac", "ne vakit", "baslayacak", "baslar")))) {
+        val clothing = arrayOf(
+            "giy", "kiyafet", "mont", "ceket", "kazak", "sweatshirt", "hirka", "mont yeter", "usur", "usuyec", "bunalt", "terle",
+        )
+        val clothingWords = has(clothing)
+        val goingOut = has(
+            arrayOf(
+                "disari", "cikabilir", "yuruyus", "piknik", "piknig", "kosuya", "kosu yap", "kosmak", "bisiklet", "spor ",
+                "gezmek", "gezi", "kamp ", "kampa ", "mangal", "denize", "sahil", "bahce",
+            ),
+        )
+        // Sun and clear sky ("Ne zaman güneşli günler olacak?"), first of all: "yağmursuz" would be taken for rain.
+        // Not when it asks about rain, going out, what to wear, an umbrella, or sunrise and sunset.
+        if (!rainEnds && !clothingWords && !goingOut && (!rainWords || has(arrayOf("yagmursuz"))) &&
+            !has(arrayOf("semsiye", "krem", "kacta", "saat kac", "dogacak", "batacak", "dogar", "batar", "dogum", "batim")) &&
+            has(sunnyPhrases)
+        ) {
+            return WeatherTopic.SUNNY
+        }
+        // "kar" as a whole word: not kara, karar, karışık. Another kind of rain named too: a rain question.
+        val snowFocus = has(arrayOf("kar ", "karli ", "karlar ")) &&
+            !has(arrayOf("yagmur", "saganak", "dolu ", "simsek", "yildirim", "gok gurult", "islan"))
+        if (rainWords && !(snowFocus && !rainEnds) &&
+            (rainEnds || has(arrayOf("kacta", "ne zaman", "saat kac", "ne vakit", "baslayacak", "baslar")))
+        ) {
             return WeatherTopic.RAIN_TIMING
         }
         if (has(arrayOf("semsiye"))) return WeatherTopic.UMBRELLA
         // Laundry and the car wash are rain questions.
         if (has(arrayOf("camasir", "araba yika", "arabami yika", "oto yika"))) return WeatherTopic.RAIN
-        val clothing = arrayOf(
-            "giy", "kiyafet", "mont", "ceket", "kazak", "sweatshirt", "hirka", "mont yeter", "usur", "usuyec", "bunalt", "terle",
-        )
-        if (has(clothing)) return WeatherTopic.CLOTHING
+        if (clothingWords) return WeatherTopic.CLOTHING
         val sun = arrayOf(
             "gun dogumu", "gun batimi", "gundogumu", "gunbatimi", "gunes dogacak", "gunes batacak", "gunes dogar", "gunes batar",
             "gunes ne zaman", "gunes kacta", "kararir", "kararacak",
         )
         if (has(sun)) return WeatherTopic.SUN
         if (has(arrayOf("gunes kremi", "krem", "uv"))) return WeatherTopic.UV
-        val goingOut = arrayOf(
-            "disari", "cikabilir", "yuruyus", "piknik", "piknig", "kosuya", "kosu yap", "kosmak", "bisiklet", "spor ", "gezmek",
-            "gezi", "kamp ", "kampa ", "mangal", "denize", "sahil", "bahce",
-        )
-        if (has(goingOut)) return WeatherTopic.GOING_OUT
+        if (goingOut) return WeatherTopic.GOING_OUT
+        if (snowFocus) return WeatherTopic.SNOW
         if (rainWords) return WeatherTopic.RAIN
         if (has(arrayOf("ruzgar", "firtina", "esinti"))) return WeatherTopic.WIND
         if (has(arrayOf("sis var", "sisli", "sis olacak", "sis ola", "sis mi"))) return WeatherTopic.FOG
@@ -230,8 +243,17 @@ class WeatherQueryParser {
         )
 
         /** "hava" in any case form: a question about "hava" is a weather question. Exact words, so "havale" is not one. */
-        private val weatherWords = setOf(
+        internal val weatherWords = setOf(
             "hava", "havalar", "havasi", "havanin", "havada", "havayi", "havaya", "havalarin", "havadan",
+        )
+
+        /** Ways of asking about sun, clear sky and dry weather (normalized). Each is the start of a word or phrase. */
+        private val sunnyPhrases = arrayOf(
+            "gunesli", "gunes acacak", "gunes acar", "gunes cikacak", "gunes cikar", "gunes gorunecek", "gunes gorunur",
+            "gunes ne zaman ac", "gunes ne zaman cik", "gunes ne zaman gorun", "hava acil", "hava ne zaman acil",
+            "havalar ne zaman acil", "hava acik", "bulutsuz", "yagmursuz", "hava guzel", "hava ne zaman guzel",
+            "havalar ne zaman guzel", "hava duzel", "hava ne zaman duzel", "havalar ne zaman duzel", "guzel gunler ne zaman",
+            "ne zaman guzel gun",
         )
 
         /** Index + 1 is the Foundation weekday (1 = Sunday). */

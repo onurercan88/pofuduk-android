@@ -62,6 +62,17 @@ HomeViewModel ──► (Phase 1: MockWeatherData | Phase A2: CachedWeatherRepos
       └──► SpeechService.speak(sentences) ──callbacks──► SubtitleTrack + SpokenWordCue (lip sync)
 ```
 
+## Conversation: outlook questions and other places (port of iOS, 2026-12-15)
+- "Kar ne zaman yağacak?", "Ne zaman güneşli günler olacak?" (no day named) are answered by `WeatherOutlookEngine`
+  from the coming days of the forecast, then the long-range report (`needsLongRange` decides whether it is fetched).
+  Days the data does not cover are said not to be known. When the report has days, `Briefing.action` puts a button
+  under the answer that opens the long-range screen for the asked place.
+- Places: the 81 provinces, then `WorldCities` (the same 219 as iOS), then a name no list knows. With an apostrophe
+  ("Kadıköy'de") it is surely a name; without one it is a guess, dropped when nothing is called exactly that.
+  `PlaceMention` accepts a result only if it is the named place.
+- Android differs from iOS in one thing: the platform geocoder gives no time zone. `PlaceLookup` asks Open-Meteo
+  (`OpenMeteoTimeZone`, coordinates only) for a matched place abroad; without it there is no place.
+
 ## Rules
 - No networking, business logic or speech in composables.
 - Every external integration sits behind an interface in `core`.

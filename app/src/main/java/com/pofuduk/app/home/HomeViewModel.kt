@@ -50,6 +50,7 @@ import com.pofuduk.core.minigame.WeatherAdventureStage
 import com.pofuduk.core.minigame.WeatherAdventureTexts
 import com.pofuduk.core.mock.MockWeatherData
 import com.pofuduk.core.model.Briefing
+import com.pofuduk.core.model.BriefingAction
 import com.pofuduk.core.model.CharacterAppearance
 import com.pofuduk.core.model.CharacterMood
 import com.pofuduk.core.model.LocationIssue
@@ -117,6 +118,11 @@ data class HomeUiState(
     val showTravel: Boolean = false,
     val travel: TravelUiState = TravelUiState(),
     val showLongRange: Boolean = false,
+    /**
+     * Set while the long-range screen was opened by an answer about another place ("Kars'ta kar ne zaman yağacak?");
+     * null = the place on the home screen.
+     */
+    val longRangePlace: Place? = null,
     val longRange: LongRangeUiState = LongRangeUiState.Loading,
     val showRainMap: Boolean = false,
     /** null while TextToSpeech is starting. */
@@ -188,8 +194,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     private val recognizer = SpeechRecognitionService(application)
 
     /** Questions use the same data as the screen: live repository, or the demo scenario in demo mode. */
-    private fun queryService(): WeatherQueryService =
-        WeatherQueryService(_state.value.demoScenario?.let { DemoWeatherRepository(it, AppClock.now) } ?: repository, AppClock.now)
+    private fun queryService(): WeatherQueryService = WeatherQueryService(
+        _state.value.demoScenario?.let { DemoWeatherRepository(it, AppClock.now) } ?: repository,
+        longRangeService(), AppClock.now,
+    )
 
     private val _state = MutableStateFlow(
         HomeUiState(preferences = graph.userPreferences.load(), soundOn = graph.keyValue.getString(SOUND_KEY) != "0"),
@@ -528,10 +536,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             )
         }
         viewModelScope.launch {
-            val answer = if (query.topic == WeatherTopic.LONG_RANGE) {
-                longRangeAnswer(query)
-            } else {
-                queryService().answer(query, currentPlace = _state.value.snapshot?.place)
+            val (asked, missing) = conversation.lookUp(query, graph.placeLookup::find)
+            val answer = when {
+                missing != null -> queryService().placeNotFound(missing)
+                asked.topic == WeatherTopic.LONG_RANGE -> longRangeAnswer(asked)
+                else -> queryService().answer(asked, currentPlace = _state.value.snapshot?.place)
             }
             _state.update { it.copy(isThinking = false) }
             say(answer, question)
@@ -809,7 +818,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         _state.update {
             it.copy(
                 preferences = UserPreferences(), soundOn = true, showSettings = false, lastQuestion = null,
-                inputText = "", travel = TravelUiState(), showLongRange = false, longRange = LongRangeUiState.Loading, showRainMap = false,
+                inputText = "", travel = TravelUiState(), showLongRange = false, longRangePlace = null,
+                longRange = LongRangeUiState.Loading, showRainMap = false,
             )
         }
         viewModelScope.launch {
@@ -901,19 +911,29 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     fun closeRainMap() = _state.update { it.copy(showRainMap = false) }
 
-    fun openLongRange() {
-        _state.update { it.copy(showLongRange = true) }
+    fun openLongRange() = openLongRange(place = null)
+
+    private fun openLongRange(place: Place?) {
+        _state.update { it.copy(showLongRange = true, longRangePlace = place) }
         loadLongRange()
+    }
+
+    /** The button under an answer was tapped. */
+    fun performAnswerAction() {
+        when (val action = _state.value.message.action) {
+            is BriefingAction.OpenLongRange -> openLongRange(action.place)
+            null -> Unit
+        }
     }
 
     fun closeLongRange() {
         longRangeJob?.cancel()
-        _state.update { it.copy(showLongRange = false) }
+        _state.update { it.copy(showLongRange = false, longRangePlace = null) }
     }
 
-    /** The analysis for the place shown on the home screen. */
+    /** The analysis for the place of the answer that opened the screen, or else the one on the home screen. */
     fun loadLongRange() {
-        val place = _state.value.snapshot?.place
+        val place = _state.value.longRangePlace ?: _state.value.snapshot?.place
         if (place == null) {
             _state.update { it.copy(longRange = LongRangeUiState.Failed("Önce bir konum seçmelisin.")) }
             return
@@ -941,13 +961,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun narrateLongRange() {
         val analysis = (_state.value.longRange as? LongRangeUiState.Loaded)?.analysis ?: return
         val briefing = LongRangeNarration(analysis).briefing(WeatherTheme.CLOUDY) ?: return
-        _state.update { it.copy(showLongRange = false) }
+        _state.update { it.copy(showLongRange = false, longRangePlace = null) }
         say(briefing, question = null)
     }
 
     /** "Detaylı hava analizini anlat." → the long-range report of the named or current place, told in parts. */
     private suspend fun longRangeAnswer(query: ResolvedQuery): Briefing {
-        val place = query.province?.place ?: _state.value.snapshot?.place
+        val place = query.namedPlace ?: query.province?.place ?: _state.value.snapshot?.place
             ?: return Briefing(
                 listOf("Önce bir konum seçmen gerekiyor.", "İstersen sorunda bir il adı da söyleyebilirsin."),
                 CharacterMood.IDLE, WeatherTheme.CLOUDY,

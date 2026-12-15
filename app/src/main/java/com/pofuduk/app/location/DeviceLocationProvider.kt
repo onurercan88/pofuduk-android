@@ -14,6 +14,7 @@ import android.os.CancellationSignal
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import com.pofuduk.core.conversation.PlaceMention
 import com.pofuduk.core.data.TurkishProvinces
 import com.pofuduk.core.model.Coordinate
 import com.pofuduk.core.model.LocationError
@@ -133,6 +134,7 @@ class DeviceLocationProvider(context: Context) {
         /** When no fresh fix arrives in time, a cached fix up to this old is still used. */
         const val FALLBACK_FIX_AGE_MINUTES = 30L
         const val MAX_USABLE_ACCURACY_M = 25_000f
+        val TURKEY_BOUNDS = doubleArrayOf(35.8, 25.6, 42.2, 44.9)
     }
 
     @SuppressLint("MissingPermission")
@@ -203,36 +205,63 @@ class DeviceLocationProvider(context: Context) {
     }
 
     /** District/city search limited to Turkey (Android Geocoder; the query text goes to the platform geocoder). */
-    suspend fun search(query: String): List<Place> {
+    suspend fun search(query: String): List<Place> = geocodeName(query, TURKEY_BOUNDS)
+        .filter { it.countryCode == "TR" }
+        .map { place(it, query) }
+        .distinctBy { it.displayName }
+
+    /**
+     * Anywhere in the world: a name in a question that no offline list knows ("Kadıköy'de hava nasıl?"). The geocoder
+     * tells no time zone, so a result abroad has an empty one ([com.pofuduk.core.conversation.PlaceLookup] asks for it).
+     */
+    suspend fun findAnywhere(name: String): List<Place> = geocodeName(name, bounds = null).map { place(it, name) }
+
+    /** [bounds]: south, west, north, east; null = the whole world. */
+    private suspend fun geocodeName(query: String, bounds: DoubleArray?): List<Address> {
         if (!Geocoder.isPresent() || query.trim().length < 2) return emptyList()
         val geocoder = Geocoder(context, turkish)
-        val (s, w, n, e) = listOf(35.8, 25.6, 42.2, 44.9)
         val addresses: List<Address> = withTimeoutOrNull(8_000) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 suspendCancellableCoroutine { cont ->
-                    geocoder.getFromLocationName(query, 8, s, w, n, e, object : Geocoder.GeocodeListener {
+                    val listener = object : Geocoder.GeocodeListener {
                         override fun onGeocode(addresses: MutableList<Address>) { if (cont.isActive) cont.resume(addresses) }
                         override fun onError(errorMessage: String?) { if (cont.isActive) cont.resume(emptyList()) }
-                    })
+                    }
+                    if (bounds == null) {
+                        geocoder.getFromLocationName(query, 8, listener)
+                    } else {
+                        geocoder.getFromLocationName(query, 8, bounds[0], bounds[1], bounds[2], bounds[3], listener)
+                    }
                 }
             } else {
                 withContext(Dispatchers.IO) {
                     @Suppress("DEPRECATION")
-                    runCatching { geocoder.getFromLocationName(query, 8, s, w, n, e).orEmpty() }.getOrDefault(emptyList())
+                    runCatching {
+                        if (bounds == null) {
+                            geocoder.getFromLocationName(query, 8).orEmpty()
+                        } else {
+                            geocoder.getFromLocationName(query, 8, bounds[0], bounds[1], bounds[2], bounds[3]).orEmpty()
+                        }
+                    }.getOrDefault(emptyList())
                 }
             }
         } ?: emptyList()
-        return addresses
-            .filter { it.countryCode == "TR" && it.hasLatitude() && it.hasLongitude() }
-            .map { a ->
-                val province = a.adminArea?.let(::cleanProvince)
-                val district = a.subAdminArea ?: a.locality ?: a.featureName
-                Place(
-                    name = province ?: district ?: query, district = district?.takeIf { it != province }, province = province,
-                    coordinate = LocationPreference.coarsened(placeAt(Coordinate(a.latitude, a.longitude), null, null, null)).coordinate,
-                    timeZoneIdentifier = "Europe/Istanbul", source = LocationSource.MANUAL,
-                )
-            }
-            .distinctBy { it.displayName }
+        return addresses.filter { it.hasLatitude() && it.hasLongitude() }
+    }
+
+    /**
+     * In Turkey the province is the natural name, abroad the city. A result with neither (a country) is not a place to
+     * give a forecast for ([PlaceMention.UNNAMED_PLACE]).
+     */
+    private fun place(a: Address, query: String): Place {
+        val inTurkey = a.countryCode == "TR"
+        val province = a.adminArea?.let(::cleanProvince)
+        val district = a.subAdminArea ?: a.locality ?: a.featureName
+        val name = if (inTurkey) province ?: district ?: query else a.locality ?: province ?: PlaceMention.UNNAMED_PLACE
+        return Place(
+            name = name, district = district?.takeIf { it != name }, province = province,
+            coordinate = LocationPreference.coarsened(placeAt(Coordinate(a.latitude, a.longitude), null, null, null)).coordinate,
+            timeZoneIdentifier = if (inTurkey) "Europe/Istanbul" else "", source = LocationSource.MANUAL,
+        )
     }
 }

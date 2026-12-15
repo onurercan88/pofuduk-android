@@ -40,6 +40,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.pofuduk.app.ui.theme.LocalPalette
 import com.pofuduk.core.data.TurkishProvinces
+import com.pofuduk.core.data.WorldCities
 import com.pofuduk.core.model.LocationIssue
 import com.pofuduk.core.model.Place
 import java.util.Locale
@@ -83,7 +84,7 @@ fun LocationPromptCard(prompt: LocationPrompt, onAllow: () -> Unit, onOpenSettin
     }
 }
 
-/** Province list (offline) + district/city search (platform geocoder). */
+/** Province and world city lists (offline) + district/city search in Turkey (platform geocoder). */
 @Composable
 fun LocationPickerDialog(
     results: List<Place>,
@@ -116,7 +117,7 @@ fun LocationPickerDialog(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it; onSearch(it) },
-                label = { Text("İl veya ilçe ara") },
+                label = { Text("İl, ilçe veya dünya şehri ara") },
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -126,6 +127,7 @@ fun LocationPickerDialog(
                 ),
             )
             val provinces = TurkishProvinces.search(query)
+            val regions = WorldCities.Region.entries.map { it to WorldCities.search(query, it) }.filter { it.second.isNotEmpty() }
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 if (query.trim().length >= 2 && results.isNotEmpty()) {
                     item { SectionTitle("İlçe ve şehir sonuçları") }
@@ -137,7 +139,13 @@ fun LocationPickerDialog(
                 items(provinces, key = { "p-" + it.plate }) { p ->
                     PickerRow(p.name, String.format(Locale.ROOT, "%02d", p.plate)) { onSelect(p.place) }
                 }
-                if (provinces.isEmpty() && results.isEmpty()) {
+                for ((region, cities) in regions) {
+                    item(key = "s-" + region.name) { SectionTitle(region.title) }
+                    items(cities, key = { "w-" + it.name }) { city ->
+                        PickerRow(city.name, city.country) { onSelect(city.place) }
+                    }
+                }
+                if (provinces.isEmpty() && results.isEmpty() && regions.isEmpty()) {
                     item { Text("Sonuç bulunamadı", color = palette.inkSecondary, modifier = Modifier.padding(vertical = 12.dp)) }
                 }
             }

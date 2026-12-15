@@ -12,6 +12,7 @@ import com.pofuduk.core.engine.UmbrellaAdvisor
 import com.pofuduk.core.engine.WeatherSummaryEngine
 import com.pofuduk.core.engine.WeatherThresholds
 import com.pofuduk.core.model.Briefing
+import com.pofuduk.core.model.BriefingAction
 import com.pofuduk.core.model.CharacterMood
 import com.pofuduk.core.model.DailyForecast
 import com.pofuduk.core.model.HourlyForecast
@@ -38,14 +39,63 @@ import kotlin.math.max
 class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEFAULT) {
     private val summary = WeatherSummaryEngine(thresholds)
     private val dates = ForecastDateResolver()
+    private val outlooks = WeatherOutlookEngine(thresholds)
 
-    fun answer(query: ResolvedQuery, snapshot: WeatherSnapshot, now: Instant): Briefing {
+    /**
+     * Whether the answer to this question looks at the long-range report: the app fetches it only then.
+     * "Kar ne zaman yağacak?" and "Ne zaman güneşli günler olacak?" always do; "Yağmur ne zaman yağacak?" only when
+     * nothing is falling now or expected for the rest of today.
+     */
+    fun needsLongRange(query: ResolvedQuery, snapshot: WeatherSnapshot, now: Instant): Boolean {
+        if (!query.looksAhead) return false
+        return when (query.topic) {
+            WeatherTopic.SNOW, WeatherTopic.SUNNY -> true
+            WeatherTopic.RAIN_TIMING -> {
+                val day = dates.days(query.date, now, snapshot.place.timeZone).firstOrNull() ?: return false
+                rainLooksAhead(DayContext(day, snapshot, now, null, multiDay = false))
+            }
+            else -> false
+        }
+    }
+
+    /** Nothing is falling and nothing more is expected today: the rain answer goes on with the next rain. */
+    private fun rainLooksAhead(c: DayContext): Boolean =
+        c.isToday && !c.precipitatingNow && summary.precipitationOutlook(c.hours) == null
+
+    /**
+     * [longRange]: the long-range days of the place, for the questions about the coming days; null when the place has
+     * none (outside its coverage, or they could not be had).
+     */
+    fun answer(query: ResolvedQuery, snapshot: WeatherSnapshot, now: Instant, longRange: List<OutlookDay>? = null): Briefing {
+        val briefing = compose(query, snapshot, now, longRange)
+        // A place outside the provinces is said first: most answers never name the place they are about.
+        val place = query.namedPlace
+        if (place == null || query.topic.isSmallTalk) return briefing
+        return briefing.copy(sentences = listOf("${place.name} için bakıyorum.") + briefing.sentences)
+    }
+
+    /** The name of a place was in the question but nothing was found under it. */
+    fun placeNotFound(mention: String): Briefing = Briefing(
+        listOf(
+            "$mention için bir yer bulamadım.",
+            "Bir şehir adı söylersen bakarım; yazılışını ve internet bağlantını da kontrol edebilirsin.",
+        ),
+        CharacterMood.THINKING, WeatherTheme.CLOUDY,
+    )
+
+    private fun compose(query: ResolvedQuery, snapshot: WeatherSnapshot, now: Instant, longRange: List<OutlookDay>?): Briefing {
         smallTalk(query)?.let { return it }
         val zone = snapshot.place.timeZone
         val requested = dates.days(query.date, now, zone)
         val covered = dates.covered(requested, snapshot)
         val theme = WeatherSummaryEngine().analyze(snapshot, now).theme
         val askedDate = if (query.date is DateReference.CalendarDay) requested.firstOrNull() else null
+
+        // "Kar ne zaman yağacak?", "Ne zaman güneşli günler olacak?": no day named, so the coming days are looked at.
+        if (query.looksAhead && (query.topic == WeatherTopic.SNOW || query.topic == WeatherTopic.SUNNY)) {
+            val kind = if (query.topic == WeatherTopic.SNOW) OutlookKind.SNOW else OutlookKind.SUNNY
+            return outlookBriefing(outlooks.outlook(kind, snapshot, longRange, now), query, snapshot, now, theme)
+        }
 
         if (askedDate != null && askedDate.localDate(zone).isBefore(now.localDate(zone))) {
             return Briefing(
@@ -60,20 +110,49 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 ?: "Bu tarih için henüz bir tahminim yok."
             val reply = mutableListOf(missing, "Şu an en fazla $maxDays günlük tahmin verebiliyorum.")
             // The long-range screen looks further, in likelihoods; it is about the place on the home screen.
-            if (askedDate != null && query.province == null && askedDate.secondsSince(now) < (LONG_RANGE_DAYS - 1) * 86_400) {
+            if (askedDate != null && query.province == null && query.namedPlace == null &&
+                askedDate.secondsSince(now) < (LONG_RANGE_DAYS - 1) * 86_400
+            ) {
                 reply += "Uzak günlerin olasılıklarına \"Önümüzdeki Günlerde Hava Nasıl?\" ekranından bakabilirsin."
             }
             return Briefing(reply, CharacterMood.SAD, theme)
         }
 
         val sentences = mutableListOf<String>()
+        var rainOutlook: WeatherOutlook? = null
         for (day in covered) {
             val ctx = DayContext(day, snapshot, now, query.dayPart, multiDay = covered.size > 1, dated = askedDate != null)
             sentences += answer(query.topic, ctx)
+            // "Yağmur ne zaman yağacak?" and none is coming today: the next rain is told too.
+            if (query.topic == WeatherTopic.RAIN_TIMING && query.looksAhead && covered.size == 1 && rainLooksAhead(ctx)) {
+                val next = outlooks.outlook(OutlookKind.RAIN, snapshot, longRange, now, includeToday = false)
+                sentences += next.sentences
+                rainOutlook = next
+            }
         }
         if (covered.size < requested.size) sentences += "Sonraki günler için tahmin henüz yayımlanmadı."
+        rainOutlook?.let {
+            return outlookBriefing(WeatherOutlook(sentences, it.offersLongRange), query, snapshot, now, theme)
+        }
         if (snapshot.isStale(now)) sentences += "Bu bilgiler güncel olmayabilir."
         return Briefing(sentences, mood(theme), theme)
+    }
+
+    /**
+     * The outlook's sentences, the note about old data, and, when the long-range screen has the detail, the sentence
+     * and the button that lead to it.
+     */
+    private fun outlookBriefing(
+        outlook: WeatherOutlook, query: ResolvedQuery, snapshot: WeatherSnapshot, now: Instant, theme: WeatherTheme,
+    ): Briefing {
+        val sentences = outlook.sentences.toMutableList()
+        if (snapshot.isStale(now)) sentences += "Bu bilgiler güncel olmayabilir."
+        var action: BriefingAction? = null
+        if (outlook.offersLongRange) {
+            sentences += WeatherOutlookEngine.DETAIL_SENTENCE
+            action = BriefingAction.OpenLongRange(query.namedPlace ?: query.province?.place)
+        }
+        return Briefing(sentences, mood(theme), theme, action = action)
     }
 
     /**
@@ -174,7 +253,9 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         // Small talk never gets here: `answer(query, ...)` replies to it first.
         WeatherTopic.OVERVIEW, WeatherTopic.TRAVEL, WeatherTopic.LONG_RANGE,
         WeatherTopic.GREETING, WeatherTopic.THANKS, WeatherTopic.UNKNOWN,
+        WeatherTopic.SUNNY,
         -> overview(c)
+        WeatherTopic.SNOW -> snow(c)
         WeatherTopic.FEELS_LIKE -> listOf(feelsLike(c) ?: noData(c))
         WeatherTopic.HUMIDITY -> listOf(humidity(c) ?: noData(c))
         WeatherTopic.SUN -> listOf(sun(c) ?: noData(c))
@@ -349,6 +430,57 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             return listOf("${c.label} yağış ihtimali yüzde $prob. Saatlik ayrıntı henüz yok.")
         }
         return listOf(noData(c))
+    }
+
+    /** A snow question about a named day: the snow when it is coming, otherwise that none is and what falls instead. */
+    private fun snow(c: DayContext): List<String> {
+        val hours = c.hours
+        val current = c.snapshot.current
+        if (hours.isNotEmpty()) {
+            val wet = summary.precipitationOutlook(hours)
+            // Falling now although the wet period of the hours is something else (the forecast missed it).
+            if (c.precipitatingNow && current.condition == WeatherCondition.SNOW && wet?.kind != PrecipitationKind.SNOW) {
+                return listOf("Şu an kar yağıyor.")
+            }
+            // Looked for hour by hour: the first wet period may start as rain and turn to snow, or be followed by it.
+            val first = outlooks.firstSnowHour(hours)
+            if (first != null) {
+                if (wet != null && wet.kind == PrecipitationKind.SNOW && wet.start == first.time) return rain(c, timing = true)
+                val out = mutableListOf<String>()
+                val noun = CharacterPersonalityEngine.precipitationNoun(current.condition)
+                if (c.precipitatingNow && current.condition != WeatherCondition.SNOW && noun != null) out += "Şu an $noun var."
+                out += outlooks.snowSentence(first, c.label, c.snapshot, timed = c.dayPart !is DayPart.Hour)
+                return out
+            }
+            // The day's own forecast says snow, the hours do not: do not say "none" over a doubtful forecast. Not for
+            // today, whose figures also cover the hours that have passed.
+            val day = c.daily
+            if (!c.isToday && c.dayPart == null && day != null && day.condition == WeatherCondition.SNOW &&
+                (day.precipitationProbability ?: 100) >= thresholds.possiblePrecipitationProbability
+            ) {
+                val chance = day.precipitationProbability?.let { " Yağış ihtimali yüzde $it." } ?: ""
+                return listOf("${c.label} kar ihtimali var.$chance")
+            }
+            val out = mutableListOf("${c.label} kar beklenmiyor.")
+            val noun = CharacterPersonalityEngine.precipitationNoun(current.condition)
+            if (c.precipitatingNow && noun != null) {
+                out += "Şu an $noun var, kar değil."
+            } else if (wet != null) {
+                out += rain(c, timing = false, repeatLabel = false)
+            }
+            return out
+        }
+        val day = c.daily ?: return listOf(noData(c))
+        val probability = day.precipitationProbability?.let { " Yağış ihtimali yüzde $it." } ?: ""
+        return when (day.condition) {
+            WeatherCondition.SNOW -> listOf("${c.label} kar bekleniyor.$probability")
+            WeatherCondition.SLEET -> listOf("${c.label} karla karışık yağmur bekleniyor.$probability")
+            else -> {
+                val noun = CharacterPersonalityEngine.precipitationNoun(day.condition)
+                if (noun != null) listOf("${c.label} kar beklenmiyor; $noun ihtimali var.$probability")
+                else listOf("${c.label} kar beklenmiyor.")
+            }
+        }
     }
 
     private fun umbrella(c: DayContext): List<String> {
