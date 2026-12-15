@@ -23,6 +23,7 @@ import com.pofuduk.core.repository.CachedWeatherRepository
 import com.pofuduk.core.repository.CrossCheckedWeatherRepository
 import com.pofuduk.core.repository.FileWeatherCacheStore
 import com.pofuduk.core.repository.PrecipitationSecondOpinionRepository
+import com.pofuduk.core.skyworld.StoredSkyWorldProgressStore
 import java.io.File
 
 /** Shared dependencies for the UI and background work (one instance per process). */
@@ -63,6 +64,8 @@ class AppGraph(context: Context) {
     val userPreferences = UserPreferencesStore(keyValue)
     val quizHistory = KeyValueQuizHistoryStore(keyValue)
     val adventureScores = KeyValueWeatherAdventureScoreStore(keyValue)
+    /** The Sky World's stars, badges, accessories and settings, on this device only. */
+    val skyWorldProgress = StoredSkyWorldProgressStore(keyValue)
     val notifications = NotificationCoordinator(app, keyValue)
 }
 

@@ -1,0 +1,598 @@
+package com.pofuduk.app.skyworld
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.platform.LocalView
+import android.view.ViewTreeObserver
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pofuduk.app.character.cloudBodyPath
+import com.pofuduk.app.character.rememberReduceMotion
+import com.pofuduk.app.minigame.AdventureButton
+import com.pofuduk.app.minigame.AdventureFeedback
+import com.pofuduk.app.minigame.AdventureSpokenText
+import com.pofuduk.app.minigame.PortraitWhileShown
+import com.pofuduk.app.ui.theme.LocalPalette
+import com.pofuduk.app.ui.theme.PofudukTheme
+import com.pofuduk.core.model.CharacterMood
+import com.pofuduk.core.model.WeatherTheme
+import com.pofuduk.core.speech.PlaybackStatus
+import com.pofuduk.core.skyworld.SkyBadge
+import com.pofuduk.core.skyworld.SkyCameraPlan
+import com.pofuduk.core.skyworld.SkyDailyTask
+import com.pofuduk.core.skyworld.SkyGame
+import com.pofuduk.core.skyworld.SkyIsland
+import com.pofuduk.core.skyworld.SkyVec3
+import com.pofuduk.core.skyworld.SkyWorldLayout
+import com.pofuduk.core.skyworld.SkyWorldTexts
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+private val SkyTop = Color(0.55f, 0.72f, 0.97f)
+private val SkyHorizon = Color(0.95f, 0.90f, 1.0f)
+
+/** The island's ground and accent colours (list rows, cards, flat view). */
+internal fun SkyIsland.ground(): Color = when (this) {
+    SkyIsland.SUN -> Color(0.99f, 0.84f, 0.45f)
+    SkyIsland.RAINFOREST -> Color(0.50f, 0.80f, 0.55f)
+    SkyIsland.SNOW -> Color(0.93f, 0.97f, 1.0f)
+    SkyIsland.STORM -> Color(0.62f, 0.55f, 0.80f)
+    SkyIsland.RAINBOW -> Color(0.95f, 0.78f, 0.93f)
+}
+
+internal fun SkyIsland.accent(): Color = when (this) {
+    SkyIsland.SUN -> Color(0.97f, 0.62f, 0.10f)
+    SkyIsland.RAINFOREST -> Color(0.16f, 0.58f, 0.36f)
+    SkyIsland.SNOW -> Color(0.12f, 0.52f, 0.80f)
+    SkyIsland.STORM -> Color(0.45f, 0.32f, 0.80f)
+    SkyIsland.RAINBOW -> Color(0.84f, 0.30f, 0.62f)
+}
+
+/**
+ * The Sky World in a window of its own over the home screen: touches and TalkBack stay in it (the home screen is still
+ * there underneath, as it was), and it also covers the loading picture, so the two follow each other without a flash.
+ * Nothing is shown without a world or the loading picture.
+ */
+@Composable
+fun SkyWorldHost(hub: SkyWorldHub?, isLoading: Boolean, feedback: AdventureFeedback) {
+    if (hub == null && !isLoading) return
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(
+            dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+        ),
+    ) {
+        if (hub != null) SkyWorldScreen(hub, feedback) else SkyWorldLoading()
+    }
+}
+
+/**
+ * The whole Sky World: the world behind, the top bar, Pofuduk's caption, and below it either the island list or the
+ * chosen island's card. A mini game takes the whole screen while it is played.
+ */
+@Composable
+fun SkyWorldScreen(hub: SkyWorldHub, feedback: AdventureFeedback) {
+    PortraitWhileShown()
+    LaunchedEffect(hub) { hub.begin() }
+    // Whatever covers the screen (the notification shade, a call) pauses it: this window loses focus, not the activity's.
+    val view = LocalView.current
+    DisposableEffect(view, hub) {
+        val listener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus -> if (!hasFocus) hub.pauseForBackground() }
+        view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+        onDispose { view.viewTreeObserver.removeOnWindowFocusChangeListener(listener) }
+    }
+    val session = hub.session
+    BackHandler(enabled = session == null) {
+        when {
+            hub.sheet != null -> hub.sheet = null
+            hub.selected != null -> hub.backToSquare()
+            else -> hub.close()
+        }
+    }
+    PofudukTheme(forceLight = true) {
+        Box(Modifier.fillMaxSize()) {
+            if (session != null) {
+                GameScreen(hub, session, feedback)
+            } else {
+                Square(hub)
+                hub.sheet?.let { SkyWorldSheetView(hub, it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameScreen(hub: SkyWorldHub, session: SkyGameSession, feedback: AdventureFeedback) {
+    when (session) {
+        is StarCatcherSession -> StarCatcherGame(session, feedback) { hub.leaveGame() }
+        is StormEscapeSession -> StormEscapeGame(session, feedback) { hub.leaveGame() }
+        else -> Unit
+    }
+}
+
+// The square
+
+@Composable
+private fun Square(hub: SkyWorldHub) {
+    val reducesMotion = rememberReduceMotion() || hub.progress.reducesCameraMotion
+    // TalkBack reads the caption itself; the voice stays quiet then.
+    val announcement = hub.captionAnnouncement
+    val captionCount = hub.audio.captionCount
+    Box(Modifier.fillMaxSize()) {
+        FlatWorld(hub, reducesMotion)
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 8.dp, top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TopBar(hub)
+            // Scrolls only when it has to (small phone, large text); the top bar stays where it is.
+            Box(Modifier.weight(1f).fillMaxWidth(), Alignment.BottomCenter) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Caption(hub)
+                    val info = hub.selectedInfo
+                    if (info != null) IslandCard(info, hub) else IslandList(hub)
+                }
+            }
+        }
+    }
+    LaunchedEffect(captionCount) { announcement?.let { hub.world.audio.announceCaption(it) } }
+}
+
+@Composable
+private fun TopBar(hub: SkyWorldHub) {
+    val palette = LocalPalette.current
+    val progress = hub.progress
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RoundBarButton(SkyWorldTexts.EXIT_BUTTON, { hub.close() }) { glyphHome(palette.ink) }
+            Text(
+                SkyWorldTexts.SQUARE_TITLE, color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .heightIn(min = 44.dp)
+                    .background(palette.surfaceStrong, RoundedCornerShape(22.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .semantics { heading() },
+            )
+            Spacer(Modifier.weight(1f))
+            RoundBarButton(SkyWorldTexts.SETTINGS_TITLE, { hub.sheet = SkyWorldSheet.SETTINGS }) { glyphGear(palette.ink) }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val done = hub.world.dailyTasks().count { it.isDone }
+            Pill("${progress.totalStars} yıldız", "${progress.totalStars}", { glyphStar(Color(0.8f, 0.52f, 0f)) }) { hub.sheet = SkyWorldSheet.BADGES }
+            Pill("Seviye ${progress.level}. Sonraki seviye ${hub.nextLevelAt} yıldızda.", "Seviye ${progress.level}", { glyphLevel(palette.accent) }) { hub.sheet = SkyWorldSheet.BADGES }
+            Pill("${progress.badges.size} rozet, toplam ${SkyBadge.entries.size}", "${progress.badges.size}/${SkyBadge.entries.size}", { glyphBadge(palette.accent) }) { hub.sheet = SkyWorldSheet.BADGES }
+            Pill("Bugünün mini görevleri", "$done/${SkyDailyTask.entries.size}", { glyphChecklist(palette.ink) }) { hub.sheet = SkyWorldSheet.DAILY }
+            Pill(SkyWorldTexts.CHARACTER_TITLE, "Kıyafet", { glyphShirt(palette.accent) }) { hub.sheet = SkyWorldSheet.CHARACTERS }
+        }
+    }
+}
+
+@Composable
+private fun RoundBarButton(label: String, onClick: () -> Unit, glyph: DrawScope.() -> Unit) {
+    val palette = LocalPalette.current
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(palette.surfaceStrong)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        Alignment.Center,
+    ) { SkyGlyph(20, glyph) }
+}
+
+@Composable
+private fun Pill(label: String, text: String, glyph: DrawScope.() -> Unit, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    Row(
+        Modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(50))
+            .background(palette.surfaceStrong)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp)
+            .semantics { contentDescription = label },
+        Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
+    ) {
+        SkyGlyph(16, glyph)
+        Text(text, color = palette.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** What Pofuduk is saying, with the word lit up. */
+@Composable
+private fun Caption(hub: SkyWorldHub) {
+    val audio = hub.audio
+    if (audio.captionLines.isEmpty()) return
+    val palette = LocalPalette.current
+    Box(
+        Modifier
+            .fillMaxWidth()
+            // Opaque underneath: in the flat view the island names would show through the words.
+            .background(Color.White, RoundedCornerShape(16.dp))
+            .background(palette.surfaceStrong, RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        Alignment.Center,
+    ) { AdventureSpokenText(audio.captionLines, audio.track, 16.sp) }
+}
+
+// The flat world
+
+/**
+ * The world drawn flat: the islands sit where the 3D camera would show them. The islands are buttons, and the list
+ * below always works too.
+ */
+@Composable
+private fun FlatWorld(hub: SkyWorldHub, reducesMotion: Boolean) {
+    val density = LocalDensity.current
+    val cloud = remember { cloudBodyPath() }
+    var time by remember { mutableDoubleStateOf(1.0) }
+    if (!reducesMotion) SkyFrameLoop { time += it }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0.62f, 0.78f, 0.98f), Color(0.93f, 0.90f, 1.0f))))) {
+        val width = with(density) { maxWidth.toPx() }
+        val height = with(density) { maxHeight.toPx() }
+        val aspect = width / max(1f, height)
+        fun point(x: Float, y: Float) = Offset((x + 1) / 2 * width, (1 - y) / 2 * height)
+
+        // The square: a white cloud with Pofuduk on it.
+        val square = SkyCameraPlan.overview.project(SkyVec3(0f, 0.9f, 0f), aspect)
+        if (square != null) {
+            val radius = SkyWorldLayout.SQUARE_RADIUS * square.size * height / 2
+            val center = point(square.x, square.y)
+            val speaking = hub.audio.track.status == PlaybackStatus.SPEAKING
+            val outfit = hub.outfit
+            Canvas(Modifier.fillMaxSize()) {
+                drawOval(Color.White, Offset(center.x - radius * 1.2f, center.y + radius * 0.35f), Size(radius * 2.4f, radius * 0.7f))
+                drawPofudukAt(
+                    center, radius * 2, if (speaking) CharacterMood.SPEAKING else CharacterMood.HAPPY, WeatherTheme.CLOUDY,
+                    time, cloud, outfit,
+                )
+            }
+            // A tap on him is answered (the clouds around him are not buttons).
+            val half = with(density) { radius.toDp() }
+            Box(
+                Modifier
+                    .offset { IntOffset((center.x - radius).roundToInt(), (center.y - radius).roundToInt()) }
+                    .size(half * 2)
+                    .clip(CircleShape)
+                    .clickable(onClickLabel = "Pofuduk'a dokun") { hub.tapPofuduk() }
+                    .clearAndSetSemantics {},
+            )
+        }
+        for (placement in SkyWorldLayout.placements) {
+            val p = SkyCameraPlan.overview.project(placement.position, aspect) ?: continue
+            val center = point(p.x, p.y)
+            val radius = placement.radius * p.size * height / 2
+            IslandButton(placement.island, center, radius, hub.selected == placement.island) { hub.select(placement.island) }
+        }
+    }
+}
+
+@Composable
+private fun IslandButton(island: SkyIsland, center: Offset, radius: Float, selected: Boolean, onClick: () -> Unit) {
+    val density = LocalDensity.current
+    val palette = LocalPalette.current
+    val diameter = with(density) { max(54.dp.toPx(), radius * 2) }
+    val width = with(density) { diameter.toDp() }
+    val label = island.displayName
+    Column(
+        Modifier
+            .offset { IntOffset((center.x - diameter / 2).roundToInt(), (center.y - diameter * 0.35f + 11.dp.toPx()).roundToInt()) }
+            .width(width)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Canvas(Modifier.size(width, width * 0.7f)) {
+            drawOval(island.ground())
+            drawOval(if (selected) palette.accent else Color.White.copy(alpha = 0.8f), style = Stroke(if (selected) 5.dp.toPx() else 2.dp.toPx()))
+            val glyph = size.width * 0.34f
+            translate(size.width / 2 - glyph / 2, size.height / 2 - glyph / 2) {
+                scale(glyph / 24f, Offset.Zero) { islandGlyph(island, island.accent()) }
+            }
+        }
+        Text(
+            label, color = palette.ink, fontSize = 13.sp, maxLines = 1, softWrap = false,
+            modifier = Modifier.background(palette.surfaceStrong, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
+}
+
+// Islands: list and card
+
+/** The five islands as a list: always there, so the world works without a finger on the islands and with TalkBack. */
+@Composable
+private fun IslandList(hub: SkyWorldHub) {
+    val palette = LocalPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            SkyWorldTexts.LIST_TITLE, color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .background(palette.surfaceStrong, RoundedCornerShape(50))
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .semantics { heading() },
+        )
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            hub.islands.forEach { info -> IslandRow(info) { hub.select(info.island) } }
+        }
+    }
+}
+
+@Composable
+private fun IslandRow(info: IslandInfo, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    Column(
+        Modifier
+            .width(150.dp)
+            .fillMaxHeight()
+            .heightIn(min = 96.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(palette.surfaceStrong)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(10.dp)
+            .clearAndSetSemantics { contentDescription = info.spokenSummary },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        SkyGlyph(28) { islandGlyph(info.island, info.island.accent()) }
+        Text(info.island.displayName, color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(
+            if (info.isPlayable) (if (info.bestScore > 0) "${SkyWorldTexts.BEST_SCORE_LABEL}: ${info.bestScore}" else SkyWorldTexts.NO_SCORE_YET) else "Çok yakında",
+            color = palette.inkSecondary, fontSize = 13.sp, textAlign = TextAlign.Center,
+        )
+        if (info.hasBadge) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                SkyGlyph(14) { glyphBadge(palette.accent) }
+                Text("Rozet", color = palette.ink, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+/** The chosen island: its name, a short description, the best score and "Oyna". */
+@Composable
+private fun IslandCard(info: IslandInfo, hub: SkyWorldHub) {
+    val palette = LocalPalette.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(palette.surfaceStrong, RoundedCornerShape(22.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            SkyGlyph(32) { islandGlyph(info.island, info.island.accent()) }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(info.island.displayName, color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })
+                Text(info.game.title, color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text("${info.island.atmosphere} ${info.game.summary}", color = palette.ink, fontSize = 16.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                SkyGlyph(14) { glyphTrophy(palette.inkSecondary) }
+                Text(
+                    "${SkyWorldTexts.BEST_SCORE_LABEL}: ${if (info.bestScore > 0) info.bestScore.toString() else SkyWorldTexts.NO_SCORE_YET}",
+                    color = palette.inkSecondary, fontSize = 14.sp,
+                )
+            }
+            Text("Mod: ${hub.progress.difficulty.title}", color = palette.inkSecondary, fontSize = 14.sp)
+        }
+        if (!info.isPlayable) Text("Bu oyun çok yakında burada olacak.", color = palette.inkSecondary, fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AdventureButton("Meydana dön", Modifier.weight(1f), prominent = false) { hub.backToSquare() }
+            AdventureButton(SkyWorldTexts.PLAY_BUTTON, Modifier.weight(1f)) { hub.play() }
+        }
+    }
+}
+
+// Loading
+
+/** Shown while the world is made: the face he has just laughed with on the home screen, and the system's spinner. */
+@Composable
+fun SkyWorldLoading() {
+    val cloud = remember { cloudBodyPath() }
+    PofudukTheme(forceLight = true) {
+        val palette = LocalPalette.current
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(SkyTop, SkyHorizon)))
+                .clearAndSetSemantics { contentDescription = SkyWorldTexts.LOADING },
+            Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Canvas(Modifier.size(230.dp)) {
+                    drawPofudukAt(Offset(size.width / 2, size.height / 2), size.width, CharacterMood.CELEBRATING, WeatherTheme.CLOUDY, 1.0, cloud, emptyList())
+                }
+                Row(
+                    Modifier
+                        .background(Color.White, RoundedCornerShape(16.dp))
+                        .background(palette.surfaceStrong, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(Modifier.size(24.dp), color = palette.accent, strokeWidth = 3.dp)
+                    Text(SkyWorldTexts.LOADING, color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+}
+
+// Small symbols, drawn in a 24 × 24 box.
+
+internal fun DrawScope.islandGlyph(island: SkyIsland, color: Color) {
+    when (island) {
+        SkyIsland.SUN -> glyphSun(color)
+        SkyIsland.RAINFOREST -> glyphRainCloud(color)
+        SkyIsland.SNOW -> glyphSnowflake(color)
+        SkyIsland.STORM -> glyphBoltCloud(color)
+        SkyIsland.RAINBOW -> glyphRainbow(color)
+    }
+}
+
+private fun cloudShape(): Path = Path().apply {
+    moveTo(6f, 16f)
+    cubicTo(2f, 16f, 2f, 10f, 6.5f, 10f)
+    cubicTo(7f, 5f, 15f, 4f, 16.5f, 9.5f)
+    cubicTo(21.5f, 9f, 22.5f, 16f, 18f, 16f)
+    close()
+}
+
+private fun DrawScope.glyphRainCloud(color: Color) {
+    drawPath(cloudShape(), color)
+    for (x in listOf(8f, 12f, 16f)) drawLine(color, Offset(x, 18.5f), Offset(x - 1.5f, 22f), 1.8f, StrokeCap.Round)
+}
+
+private fun DrawScope.glyphBoltCloud(color: Color) {
+    drawPath(cloudShape(), color)
+    val bolt = Path().apply { moveTo(13f, 13f); lineTo(9.5f, 19f); lineTo(12.5f, 19f); lineTo(11f, 23f); lineTo(16f, 16.5f); lineTo(13f, 16.5f); close() }
+    drawPath(bolt, Color(1f, 0.82f, 0.30f))
+    drawPath(bolt, Color(0.55f, 0.28f, 0.05f), style = Stroke(1f, join = StrokeJoin.Round))
+}
+
+private fun DrawScope.glyphSnowflake(color: Color) {
+    for (i in 0 until 3) {
+        val angle = Math.toRadians(i * 60.0 + 90).toFloat()
+        val dx = kotlin.math.cos(angle) * 10f
+        val dy = kotlin.math.sin(angle) * 10f
+        drawLine(color, Offset(12f - dx, 12f - dy), Offset(12f + dx, 12f + dy), 2.2f, StrokeCap.Round)
+    }
+    drawCircle(color, 2.2f, Offset(12f, 12f))
+}
+
+private fun DrawScope.glyphRainbow(color: Color) {
+    val colors = listOf(Color(0.96f, 0.36f, 0.40f), Color(1f, 0.62f, 0.30f), Color(1f, 0.86f, 0.35f), Color(0.35f, 0.65f, 0.95f))
+    colors.forEachIndexed { i, c ->
+        val r = 10f - i * 2.4f
+        val arc = Path().apply { arcTo(androidx.compose.ui.geometry.Rect(12f - r, 19f - r, 12f + r, 19f + r), 180f, 180f, forceMoveTo = true) }
+        drawPath(arc, c, style = Stroke(2.2f))
+    }
+}
+
+private fun DrawScope.glyphHome(color: Color) {
+    val roof = Path().apply { moveTo(2.5f, 12f); lineTo(12f, 3.5f); lineTo(21.5f, 12f); lineTo(19f, 12f); lineTo(19f, 20.5f); lineTo(14f, 20.5f); lineTo(14f, 14.5f); lineTo(10f, 14.5f); lineTo(10f, 20.5f); lineTo(5f, 20.5f); lineTo(5f, 12f); close() }
+    drawPath(roof, color)
+    drawPath(roof, color, style = Stroke(1.5f, join = StrokeJoin.Round))
+}
+
+private fun DrawScope.glyphGear(color: Color) {
+    drawCircle(color, 6.5f, Offset(12f, 12f), style = Stroke(3.2f))
+    for (i in 0 until 8) {
+        val a = Math.toRadians(i * 45.0).toFloat()
+        drawLine(color, Offset(12f + kotlin.math.cos(a) * 8f, 12f + kotlin.math.sin(a) * 8f), Offset(12f + kotlin.math.cos(a) * 10.5f, 12f + kotlin.math.sin(a) * 10.5f), 3f, StrokeCap.Round)
+    }
+    drawCircle(color, 2f, Offset(12f, 12f))
+}
+
+private fun DrawScope.glyphLevel(color: Color) {
+    drawCircle(color, 9.5f, Offset(12f, 12f))
+    val arrow = Path().apply { moveTo(12f, 17f); lineTo(12f, 7.5f); moveTo(7.5f, 11.5f); lineTo(12f, 7f); lineTo(16.5f, 11.5f) }
+    drawPath(arrow, Color.White, style = Stroke(2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
+internal fun DrawScope.glyphBadge(color: Color) {
+    val ribbon = Path().apply { moveTo(8f, 14f); lineTo(6f, 22f); lineTo(12f, 19f); lineTo(18f, 22f); lineTo(16f, 14f); close() }
+    drawPath(ribbon, color)
+    drawCircle(color, 7f, Offset(12f, 9.5f))
+    drawPath(starPath(12f, 9.8f, 3.6f), Color.White)
+}
+
+private fun DrawScope.glyphChecklist(color: Color) {
+    for (row in 0 until 3) {
+        val y = 6f + row * 6f
+        drawLine(color, Offset(10f, y), Offset(21f, y), 2.2f, StrokeCap.Round)
+        val tick = Path().apply { moveTo(3f, y); lineTo(4.8f, y + 1.8f); lineTo(7.5f, y - 1.6f) }
+        drawPath(tick, color, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+private fun DrawScope.glyphShirt(color: Color) {
+    val shirt = Path().apply {
+        moveTo(8f, 3.5f); lineTo(2.5f, 7f); lineTo(5f, 11.5f); lineTo(7.5f, 10.2f); lineTo(7.5f, 21f); lineTo(16.5f, 21f)
+        lineTo(16.5f, 10.2f); lineTo(19f, 11.5f); lineTo(21.5f, 7f); lineTo(16f, 3.5f); quadraticTo(12f, 7.5f, 8f, 3.5f); close()
+    }
+    drawPath(shirt, color)
+}
+
+internal fun DrawScope.glyphTrophy(color: Color) {
+    val cup = Path().apply { moveTo(6f, 3.5f); lineTo(18f, 3.5f); lineTo(17f, 11f); cubicTo(16.5f, 14f, 7.5f, 14f, 7f, 11f); close() }
+    drawPath(cup, color)
+    drawLine(color, Offset(12f, 13.5f), Offset(12f, 18.5f), 2.4f)
+    drawRoundRectSimple(color, 7f, 18.5f, 10f, 2.6f)
+    drawPath(Path().apply { moveTo(6f, 5f); cubicTo(2f, 5f, 2f, 10f, 7f, 10.5f) }, color, style = Stroke(1.8f))
+    drawPath(Path().apply { moveTo(18f, 5f); cubicTo(22f, 5f, 22f, 10f, 17f, 10.5f) }, color, style = Stroke(1.8f))
+}
+
+private fun DrawScope.drawRoundRectSimple(color: Color, x: Float, y: Float, w: Float, h: Float) =
+    drawRoundRect(color, Offset(x, y), Size(w, h), androidx.compose.ui.geometry.CornerRadius(1.3f, 1.3f))

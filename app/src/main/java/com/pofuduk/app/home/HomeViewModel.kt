@@ -3,12 +3,17 @@ package com.pofuduk.app.home
 import android.app.Application
 import android.util.Log
 import android.view.accessibility.AccessibilityManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pofuduk.app.AppClock
 import com.pofuduk.app.graph
 import com.pofuduk.app.minigame.AdventureDebug
 import com.pofuduk.app.minigame.AdventureFeedback
+import com.pofuduk.app.skyworld.SkyWorldCoordinator
+import com.pofuduk.app.skyworld.SkyWorldHub
 import com.pofuduk.app.speech.ScreenVoice
 import com.pofuduk.core.notification.MorningBriefingEngine
 import com.pofuduk.app.speech.SpeechListener
@@ -61,6 +66,7 @@ import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.provider.WeatherError
 import com.pofuduk.core.provider.WeatherException
 import com.pofuduk.core.quiz.QuizController
+import com.pofuduk.core.skyworld.SkyWorldTexts
 import com.pofuduk.core.speech.PlaybackStatus
 import com.pofuduk.core.speech.SpokenWordCue
 import com.pofuduk.core.speech.SubtitleTrack
@@ -210,6 +216,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         },
         configuration = AdventureDebug.configuration,
     )
+
+    /** "Pofuduk'un Gökyüzü Dünyası", while it is open (it covers the home screen). */
+    var skyWorld: SkyWorldHub? by mutableStateOf(null)
+        private set
+
+    /** The picture shown over the home screen between "Hadi keşfedelim!" and the world. */
+    var showsSkyLoading by mutableStateOf(false)
+        private set
+
+    /** Through his laugh and the loading picture the invitation stays, so the weather card does not flash back. */
+    var isOpeningSkyWorld by mutableStateOf(false)
+        private set
+    private var skyOpening: Job? = null
 
     /** The weather as it was last told on this screen: the speech card goes back to it after the game. */
     private var weatherBriefing: Briefing? = null
@@ -586,20 +605,66 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     private fun inviteToPlay() {
         _state.update { it.copy(tapReaction = null) }
-        say(Briefing(WeatherAdventureTexts.invitation, CharacterMood.HAPPY, _state.value.theme), question = null)
+        say(Briefing(SkyWorldTexts.invitation, CharacterMood.HAPPY, _state.value.theme), question = null)
         adventure.invite()
     }
 
     /** "Şimdi değil." */
     fun declineGame() {
         if (adventure.stage != WeatherAdventureStage.INVITATION) return
-        say(Briefing(WeatherAdventureTexts.declined, CharacterMood.HAPPY, _state.value.theme), question = null)
+        say(Briefing(SkyWorldTexts.declined, CharacterMood.HAPPY, _state.value.theme), question = null)
     }
 
-    /** "Hadi oynayalım!": the home voice stops and the speech card goes back to the start of the weather. */
-    fun acceptGame() {
+    /** "Hadi keşfedelim!": Pofuduk cheers, then the Sky World opens over the home screen, which stays as it was. */
+    fun acceptSkyWorld() {
         if (adventure.stage != WeatherAdventureStage.INVITATION) return
         stop()
+        showWeatherAgain()
+        adventure.decline()
+        reactToTap()
+        isOpeningSkyWorld = true
+        skyOpening?.cancel()
+        skyOpening = viewModelScope.launch {
+            delay(800) // his laugh
+            showsSkyLoading = true
+            // The loading picture has to be on screen before the world is made, and long enough to be seen on a fast phone too.
+            delay(900)
+            openSkyWorld()
+        }
+    }
+
+    fun openSkyWorld() {
+        skyOpening?.cancel()
+        skyOpening = null
+        if (skyWorld != null) return
+        stop()
+        val coordinator = SkyWorldCoordinator(
+            store = graph.skyWorldProgress,
+            feedback = adventureFeedback,
+            makeVoice = { ScreenVoice(getApplication()).start(preferences.voiceName, preferences.voiceTone.pitchMultiplier) },
+            isScreenReaderOn = { isScreenReaderOn() },
+            speechRate = { preferences.clampedSpeechRate },
+            homeSoundOn = { _state.value.soundOn },
+        )
+        skyWorld = SkyWorldHub(coordinator, onClose = ::closeSkyWorld)
+        isOpeningSkyWorld = false
+        showsSkyLoading = false
+    }
+
+    fun closeSkyWorld() {
+        skyOpening?.cancel()
+        skyOpening = null
+        isOpeningSkyWorld = false
+        showsSkyLoading = false
+        skyWorld = null
+    }
+
+    private fun isScreenReaderOn(): Boolean =
+        getApplication<Application>().getSystemService(AccessibilityManager::class.java)
+            ?.let { it.isEnabled && it.isTouchExplorationEnabled } == true
+
+    /** The speech card goes back to the start of the weather (what the invitation had replaced). */
+    private fun showWeatherAgain() {
         val weather = weatherBriefing
         _state.update {
             val still = it.copy(tapReaction = null, isSpeaking = false, speechCue = null)
@@ -612,6 +677,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                 )
             }
         }
+    }
+
+    /** "Hadi oynayalım!": the home voice stops and the speech card goes back to the start of the weather. */
+    fun acceptGame() {
+        if (adventure.stage != WeatherAdventureStage.INVITATION) return
+        stop()
+        showWeatherAgain()
         adventure.accept(preferences.clampedSpeechRate)
     }
 
@@ -723,6 +795,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         graph.userPreferences.clear()
         graph.keyValue.remove(SOUND_KEY)
         graph.quizHistory.clear()
+        closeSkyWorld()
+        graph.skyWorldProgress.erase()
         adventure.quit()
         graph.adventureScores.clear()
         adventure.reloadBestScore()

@@ -30,6 +30,7 @@ import com.pofuduk.core.speech.LipSync
 import com.pofuduk.core.speech.MouthPose
 import java.time.Instant
 import kotlin.math.PI
+import com.pofuduk.core.skyworld.SkyAccessory
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -76,7 +77,14 @@ private class Motion(mood: CharacterMood, theme: WeatherTheme, t: Double) {
  * Draws Pofuduk in a 200×200 design space (callers scale the DrawScope). Port of the iOS SwiftUI figure;
  * consumes only [CharacterAppearance] so the renderer stays replaceable.
  */
-fun DrawScope.drawPofuduk(appearance: CharacterAppearance, time: Double, cloudPath: Path, showsShadow: Boolean = true) {
+fun DrawScope.drawPofuduk(
+    appearance: CharacterAppearance,
+    time: Double,
+    cloudPath: Path,
+    showsShadow: Boolean = true,
+    /** Sky World items he wears on top of the weather look (`SkyOutfit.drawn` already left out what the look shows). */
+    worn: List<SkyAccessory> = emptyList(),
+) {
     val mood = appearance.mood
     val theme = appearance.theme
     val reaction = appearance.reactionAt(time)
@@ -105,6 +113,7 @@ fun DrawScope.drawPofuduk(appearance: CharacterAppearance, time: Double, cloudPa
             drawUmbrella(time, Offset(156f, 18f), if (reaction?.kind == TapReaction.TWIRL_UMBRELLA) reaction.progress else null)
         }
         if (theme == WeatherTheme.WINDY && mood != CharacterMood.SLEEPING) drawKite(time)
+        if (worn.isNotEmpty()) drawWornBehind(worn, time)
 
         // Body: soft halo, gradient fill, highlight, outline.
         drawImage(haloOf(cloudPath), Offset(-HALO_MARGIN, 6f - HALO_MARGIN))
@@ -112,13 +121,18 @@ fun DrawScope.drawPofuduk(appearance: CharacterAppearance, time: Double, cloudPa
         drawPath(cloudPath, Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f), Color.Transparent), Offset(80f, 50f), 70f))
         drawPath(cloudPath, CharacterColors.cloudShade.copy(alpha = 0.55f), style = Stroke(1.5f))
 
-        drawFace(appearance, time, wearsSunglasses = appearance.wearsSunglasses && !tossing)
+        drawFace(appearance, time, wearsSunglasses = (appearance.wearsSunglasses && !tossing) || SkyAccessory.SUNGLASSES in worn)
+
+        // Under the scarf, so it does not hide it.
+        if (SkyAccessory.RAIN_COAT in worn) drawWornCoat(cloudPath)
 
         if (theme == WeatherTheme.SNOWY || theme == WeatherTheme.WINDY) drawScarf(time, Offset(100f, 167f), windy = theme == WeatherTheme.WINDY)
         if (appearance.wearsSunglasses) drawSunglasses(Offset(100f, 117f), if (tossing) reaction?.progress else null)
         if (theme == WeatherTheme.STORMY) {
             drawUmbrellaHat(time, Offset(106f, 6f), if (reaction?.kind == TapReaction.SPIN_UMBRELLA_HAT) reaction.progress else null)
         }
+        if (worn.isNotEmpty()) drawWornInFront(worn, time)
+
         drawMoodDecorations(mood, time)
     }
 }
@@ -333,7 +347,7 @@ private fun DrawScope.drawUmbrellaHat(time: Double, center: Offset, flip: Double
 }
 
 /** Sunglasses centred at [c]; toss = fly up spinning and land back on the nose. */
-private fun DrawScope.drawSunglasses(c: Offset, toss: Double?) {
+internal fun DrawScope.drawSunglasses(c: Offset, toss: Double?) {
     val p = toss ?: 0.0
     val a = sin(p * PI)
     withTransform({
@@ -382,7 +396,7 @@ private fun DrawScope.drawKite(time: Double) {
 }
 
 /** Scarf centred at [c]; the tail flutters when windy, hangs when snowy. */
-private fun DrawScope.drawScarf(time: Double, c: Offset, windy: Boolean) {
+internal fun DrawScope.drawScarf(time: Double, c: Offset, windy: Boolean) {
     val red = Color(0.93f, 0.42f, 0.48f)
     val stripe = Color(1f, 0.86f, 0.86f, 0.7f)
     drawRoundRect(red, Offset(c.x - 71, c.y - 8), Size(142f, 16f), CornerRadius(8f, 8f))

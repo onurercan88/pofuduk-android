@@ -111,6 +111,8 @@ import androidx.compose.runtime.remember
 import com.pofuduk.app.minigame.AdventureInvitationCard
 import com.pofuduk.app.minigame.AdventureScreen
 import com.pofuduk.core.minigame.WeatherAdventureStage
+import com.pofuduk.core.skyworld.SkyWorldTexts
+import com.pofuduk.app.skyworld.SkyWorldHost
 import kotlinx.coroutines.delay
 import com.pofuduk.core.conversation.QuestionSuggestionEngine
 import com.pofuduk.core.datetime.TurkishFormatting
@@ -209,7 +211,8 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                         modifier = Modifier.clickable(onClickLabel = "Pofuduk'a dokun", role = Role.Button) { viewModel.onCharacterTap() },
                     )
                     val invited = adventure.stage == WeatherAdventureStage.INVITATION
-                    if (invited) Invitation(state, viewModel::acceptGame, viewModel::declineGame) else SubtitleCard(state, onStop = viewModel::stop, onTogglePause = viewModel::togglePause)
+                    // It stays through his laugh after "Hadi keşfedelim!", so the weather card does not flash back.
+                    if (invited || viewModel.isOpeningSkyWorld) Invitation(state, viewModel::acceptSkyWorld, viewModel::declineGame, viewModel::acceptGame) else SubtitleCard(state, onStop = viewModel::stop, onTogglePause = viewModel::togglePause)
                     when (val load = state.loadState) {
                         is LoadState.NeedsLocation -> LocationPromptCard(load.prompt, askLocation, openSettings, viewModel::openLocationPicker)
                         is LoadState.Failed -> FailedCard(load.reason, viewModel::refresh, viewModel::openLocationPicker)
@@ -296,6 +299,8 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                 onDismiss = viewModel::closeLocationPicker,
             )
         }
+        // The Sky World covers the home screen, which stays as it was underneath.
+        SkyWorldHost(viewModel.skyWorld, viewModel.showsSkyLoading, viewModel.adventureFeedback)
     }
 }
 
@@ -399,7 +404,7 @@ private fun characterSize(): Dp {
 /** Pofuduk's invitation to the game, scrolled into view: the answers must not stay below the screen. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Invitation(state: HomeUiState, onAccept: () -> Unit, onDecline: () -> Unit) {
+private fun Invitation(state: HomeUiState, onAccept: () -> Unit, onDecline: () -> Unit, onQuickGame: () -> Unit) {
     val requester = remember { BringIntoViewRequester() }
     LaunchedEffect(Unit) {
         delay(150)
@@ -408,6 +413,8 @@ private fun Invitation(state: HomeUiState, onAccept: () -> Unit, onDecline: () -
     AdventureInvitationCard(
         state.track, subtitleFontSize(state.preferences.subtitleSize), Modifier.bringIntoViewRequester(requester),
         onAccept = onAccept, onDecline = onDecline,
+        sentences = SkyWorldTexts.invitation, acceptTitle = SkyWorldTexts.ACCEPT_BUTTON, declineTitle = SkyWorldTexts.DECLINE_BUTTON,
+        quickGameTitle = SkyWorldTexts.QUICK_GAME_BUTTON, onQuickGame = onQuickGame,
     )
 }
 

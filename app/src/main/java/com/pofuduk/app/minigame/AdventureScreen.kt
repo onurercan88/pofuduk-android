@@ -156,7 +156,7 @@ fun AdventureScreen(
 
 /** The game is made for an upright phone (as on iOS). */
 @Composable
-private fun PortraitWhileShown() {
+internal fun PortraitWhileShown() {
     val activity = LocalContext.current.activity() ?: return
     DisposableEffect(activity) {
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT

@@ -49,6 +49,13 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("demo")?.let { name ->
             runCatching { com.pofuduk.core.mock.MockWeatherData.Scenario.valueOf(name) }.getOrNull()?.let(viewModel::setDemo)
         }
+        //   --ez skyWorld true   opens the Sky World at once
+        if (intent.getBooleanExtra("skyWorld", false)) viewModel.openSkyWorld()
+        //   --ez stormShowcase true   the storm valley with one of everything, standing still
+        if (intent.getBooleanExtra("stormShowcase", false)) {
+            viewModel.openSkyWorld()
+            viewModel.skyWorld?.debugStormShowcase()
+        }
         //   --es ask "Akşam yağmur var mı?"   --es travel Bursa   --ez settings true   --ez longRange true
         val ask = intent.getStringExtra("ask")
         val travel = intent.getStringExtra("travel")?.let { com.pofuduk.core.data.TurkishProvinces.search(it).firstOrNull() }
@@ -83,11 +90,15 @@ class MainActivity : ComponentActivity() {
     /** The game waits whenever something else is in front: another app, the notification shade, a system dialog. */
     override fun onPause() {
         super.onPause()
-        if (!isChangingConfigurations) viewModel.adventure.appBecameInactive()
+        if (!isChangingConfigurations) {
+            viewModel.adventure.appBecameInactive()
+            viewModel.skyWorld?.pauseForBackground()
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        // (The Sky World has a window of its own and pauses on that window's focus.)
         if (!hasFocus && !isChangingConfigurations) viewModel.adventure.appBecameInactive()
     }
 

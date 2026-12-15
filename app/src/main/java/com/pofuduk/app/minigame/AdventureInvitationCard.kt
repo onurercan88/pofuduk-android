@@ -16,7 +16,10 @@ import com.pofuduk.app.home.SpeechBubble
 import com.pofuduk.core.minigame.WeatherAdventureTexts
 import com.pofuduk.core.speech.SubtitleTrack
 
-/** Pofuduk's invitation, in the place and look of the speech card, with the two answers inside it. */
+/**
+ * Pofuduk's invitation, in the place and look of the speech card, with the answers inside it. By default the arcade
+ * game's own invitation; the home screen gives the Sky World's and keeps the arcade game as a quick third choice.
+ */
 @Composable
 fun AdventureInvitationCard(
     track: SubtitleTrack,
@@ -24,16 +27,22 @@ fun AdventureInvitationCard(
     modifier: Modifier = Modifier,
     onAccept: () -> Unit,
     onDecline: () -> Unit,
+    sentences: List<String> = WeatherAdventureTexts.invitation,
+    acceptTitle: String = WeatherAdventureTexts.ACCEPT_BUTTON,
+    declineTitle: String = WeatherAdventureTexts.DECLINE_BUTTON,
+    quickGameTitle: String? = null,
+    onQuickGame: () -> Unit = {},
 ) {
     SpeechBubble(modifier) {
-        AdventureSpokenText(WeatherAdventureTexts.invitation, track, fontSize, Modifier.fillMaxWidth(), TextAlign.Start)
-        if (LocalDensity.current.fontScale >= 1.5f) {
-            AdventureButton(WeatherAdventureTexts.ACCEPT_BUTTON, Modifier.fillMaxWidth(), onClick = onAccept)
-            AdventureButton(WeatherAdventureTexts.DECLINE_BUTTON, Modifier.fillMaxWidth(), prominent = false, onClick = onDecline)
+        AdventureSpokenText(sentences, track, fontSize, Modifier.fillMaxWidth(), TextAlign.Start)
+        if (quickGameTitle != null || LocalDensity.current.fontScale >= 1.5f) {
+            AdventureButton(acceptTitle, Modifier.fillMaxWidth(), onClick = onAccept)
+            AdventureButton(declineTitle, Modifier.fillMaxWidth(), prominent = false, onClick = onDecline)
+            if (quickGameTitle != null) AdventureButton(quickGameTitle, Modifier.fillMaxWidth(), prominent = false, onClick = onQuickGame)
         } else {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                AdventureButton(WeatherAdventureTexts.ACCEPT_BUTTON, Modifier.weight(1f).fillMaxHeight(), onClick = onAccept)
-                AdventureButton(WeatherAdventureTexts.DECLINE_BUTTON, Modifier.weight(1f).fillMaxHeight(), prominent = false, onClick = onDecline)
+                AdventureButton(acceptTitle, Modifier.weight(1f).fillMaxHeight(), onClick = onAccept)
+                AdventureButton(declineTitle, Modifier.weight(1f).fillMaxHeight(), prominent = false, onClick = onDecline)
             }
         }
     }
