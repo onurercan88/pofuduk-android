@@ -5,6 +5,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalView
 import android.view.ViewTreeObserver
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -151,6 +154,15 @@ fun SkyWorldScreen(hub: SkyWorldHub, feedback: AdventureFeedback) {
             else -> hub.close()
         }
     }
+    // Into a game and back out: through the clouds (they only fade with Reduce Motion).
+    val still = rememberReduceMotion() || hub.progress.reducesCameraMotion
+    // A new screen starts covered (not a frame later), except the very first one.
+    val started = remember { booleanArrayOf(false) }
+    val cover = remember(session == null) { Animatable(if (started[0]) 1f else 0f) }
+    LaunchedEffect(cover) {
+        started[0] = true
+        if (cover.value > 0f) cover.animateTo(0f, tween(if (still) 300 else 800, easing = FastOutSlowInEasing))
+    }
     PofudukTheme(forceLight = true) {
         Box(Modifier.fillMaxSize()) {
             if (session != null) {
@@ -159,6 +171,7 @@ fun SkyWorldScreen(hub: SkyWorldHub, feedback: AdventureFeedback) {
                 Square(hub)
                 hub.sheet?.let { SkyWorldSheetView(hub, it) }
             }
+            SkyCloudCurtain(cover.value, still)
         }
     }
 }
@@ -300,6 +313,8 @@ private fun FlatWorld(hub: SkyWorldHub, reducesMotion: Boolean) {
         val aspect = width / max(1f, height)
         fun point(x: Float, y: Float) = Offset((x + 1) / 2 * width, (1 - y) / 2 * height)
 
+        // The bridges lie behind the square and the islands.
+        Canvas(Modifier.fillMaxSize()) { drawBridges(SkyWorldLayout.bridges) }
         // The square: a white cloud with Pofuduk on it.
         val square = SkyCameraPlan.overview.project(SkyVec3(0f, 0.9f, 0f), aspect)
         if (square != null) {
@@ -325,44 +340,11 @@ private fun FlatWorld(hub: SkyWorldHub, reducesMotion: Boolean) {
                     .clearAndSetSemantics {},
             )
         }
-        for (placement in SkyWorldLayout.placements) {
+        // The islands far to near.
+        for (placement in SkyWorldLayout.placements.sortedBy { it.position.z }) {
             val p = SkyCameraPlan.overview.project(placement.position, aspect) ?: continue
-            val center = point(p.x, p.y)
-            val radius = placement.radius * p.size * height / 2
-            IslandButton(placement.island, center, radius, hub.selected == placement.island) { hub.select(placement.island) }
+            IslandSpot(placement, point(p.x, p.y), p.size * height / 2, hub.selected == placement.island) { hub.select(placement.island) }
         }
-    }
-}
-
-@Composable
-private fun IslandButton(island: SkyIsland, center: Offset, radius: Float, selected: Boolean, onClick: () -> Unit) {
-    val density = LocalDensity.current
-    val palette = LocalPalette.current
-    val diameter = with(density) { max(54.dp.toPx(), radius * 2) }
-    val width = with(density) { diameter.toDp() }
-    val label = island.displayName
-    Column(
-        Modifier
-            .offset { IntOffset((center.x - diameter / 2).roundToInt(), (center.y - diameter * 0.35f + 11.dp.toPx()).roundToInt()) }
-            .width(width)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Canvas(Modifier.size(width, width * 0.7f)) {
-            drawOval(island.ground())
-            drawOval(if (selected) palette.accent else Color.White.copy(alpha = 0.8f), style = Stroke(if (selected) 5.dp.toPx() else 2.dp.toPx()))
-            val glyph = size.width * 0.34f
-            translate(size.width / 2 - glyph / 2, size.height / 2 - glyph / 2) {
-                scale(glyph / 24f, Offset.Zero) { islandGlyph(island, island.accent()) }
-            }
-        }
-        Text(
-            label, color = palette.ink, fontSize = 13.sp, maxLines = 1, softWrap = false,
-            modifier = Modifier.background(palette.surfaceStrong, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
-        )
     }
 }
 

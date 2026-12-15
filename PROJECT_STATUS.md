@@ -279,7 +279,8 @@ Updated: 2026-11-20
 - [x] Sky World ("Gökyüzü Dünyası", port of iOS 1.0.21; 2026-12-15, not yet in a store build): core + 197 tests (`f3e9c2e`);
       app layer in `app/.../skyworld/` (hub, Star Catcher, Storm Escape, Water Cycle, Snowflake Workshop, Rainbow Rescue),
       opened from the home invitation in its own `Dialog` window. Flat hub only (no 3D hub, no flat-view/graphics-quality
-      settings). Checked on the emulator end to end (all five games played to the result card, progress persists); not
+      settings), but drawn like the iOS 3D camera sees it: puffy islands with rocky undersides, scenery, rainbow bridges,
+      name signs, cloud curtain between hub and games. Checked on the emulator end to end (all five games played to the result card, progress persists); not
       checked on a real phone, with TalkBack, at large font sizes or in landscape. Debug-only launch extras `skyWorld`,
       `stormShowcase`. Next: version 1.0.17 (code 18) + closed-track upload only with the owner's OK.
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
