@@ -283,7 +283,9 @@ Updated: 2026-11-20
       name signs, cloud curtain between hub and games; choosing an island flies Pofuduk along the bridge and the camera
       closes in on it (cut with Reduce Motion). Checked on the emulator end to end (all five games played to the result card, progress persists); not
       checked on a real phone, with TalkBack, at large font sizes or in landscape. Debug-only launch extras `skyWorld`,
-      `stormShowcase`. Next: version 1.0.17 (code 18) + closed-track upload only with the owner's OK.
+      `stormShowcase`. In 1.0.17 (code 18): signed bundle built 2026-12-15 (21.2 MB), sent for review on the closed track
+      the same day on the owner's request (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols).
+      Play's quick checks were still running when sent; the review result is not yet known.
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost
