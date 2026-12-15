@@ -153,6 +153,7 @@ class SkyWorldHub(val world: SkyWorldCoordinator, private val onClose: () -> Uni
     private fun makeSession(game: SkyGame): SkyGameSession? = when (game) {
         SkyGame.STAR_CATCHER -> StarCatcherSession(world)
         SkyGame.STORM_ESCAPE -> StormEscapeSession(world)
+        SkyGame.WATER_CYCLE -> WaterCycleSession(world)
         else -> null
     }
 
@@ -176,6 +177,6 @@ class SkyWorldHub(val world: SkyWorldCoordinator, private val onClose: () -> Uni
 
     private companion object {
         /** Games that can be played now. */
-        val PLAYABLE = setOf(SkyGame.STAR_CATCHER, SkyGame.STORM_ESCAPE)
+        val PLAYABLE = setOf(SkyGame.STAR_CATCHER, SkyGame.STORM_ESCAPE, SkyGame.WATER_CYCLE)
     }
 }
