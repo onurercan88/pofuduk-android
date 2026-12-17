@@ -246,7 +246,8 @@ Updated: 2026-11-20
       umbrella warning, `WeatherIcon`; 892 core tests green (4 skipped), independent review done and fixed; `:app:compileDebugKotlin` builds
 - [x] 2026-12-17 `docs/gizlilik.html` got the two new rows of `PRIVACY.md`, date 17 Aralık 2026; published on push
 - [x] 2026-12-17 "Bursa Yıldırım hava durumu" (no apostrophe) is a place, not lightning (port of the iOS `stormWordNames`):
-      896 core tests green (4 skipped); the same 87-phrasing probe gives the same 3 left as on iOS. Not committed yet
+      896 core tests green (4 skipped); the same 87-phrasing probe gives the same 3 left as on iOS. Committed as `2e4bf88`;
+      in the 1.0.18 bundle (see below)
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
@@ -300,7 +301,16 @@ Updated: 2026-11-20
       checked on a real phone, with TalkBack, at large font sizes or in landscape. Debug-only launch extras `skyWorld`,
       `stormShowcase`. In 1.0.17 (code 18): signed bundle built 2026-12-15 (21.2 MB), sent for review on the closed track
       the same day on the owner's request (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols).
-      Play's quick checks were still running when sent; the review result is not yet known.
+      Google passed it: Play Console showed "Closed testing - Alpha: Release 18 (1.0.17)", last updated Dec 15 2026,
+      nothing left in review (checked 2026-12-17).
+- [ ] 1.0.18 (code 19; snow/sun/hail/thunder questions, places outside the provinces, real hail condition, "Bursa Yıldırım
+      hava durumu"; iOS parity up to `3eb96b2`): signed bundle built 2026-12-17 (21.3 MB; upload key, jar verified;
+      `:core:test` 896 green). The owner uploaded it in Play Console (the browser tool cannot send files over 10 MB or
+      outside this session's folders); release name "19 (1.0.18)", tr-TR notes from `PLAY_STORE.md` (396 characters),
+      100 %, only warning: native debug symbols, new-install size 6.36 MB, no device lost. Sent for review on the closed
+      track 2026-12-17 on the owner's yes; Play's quick checks (up to 14 min) were running, the review result is not yet
+      known. Release APK not tried on the emulator or a phone. Committed: `cf5474b`, `ddc9046`, `2e4bf88`, version bump +
+      notes in the commit "Version 1.0.18 (code 19)" (pushed 2026-12-17)
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost

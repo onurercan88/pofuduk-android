@@ -66,6 +66,9 @@ Release 13 (1.0.12, iOS-order home screen) sent for review 2026-12-10 (closed tr
 Release 14 (1.0.13, long-range screen, mini game follows the finger) sent for review 2026-12-10 (closed track, 100 %), published the same day.
 Release 15 (1.0.14, a number ending a sentence is read right) sent for review 2026-12-10 (closed track), published the same day.
 Release 16 (1.0.15, look closer to iOS: rounded font, own icons, softer buttons) sent for review 2026-12-10 (closed track, 100 %).
+Release 18 (1.0.17, Sky World) approved and live 2026-12-15. Release 19 (1.0.18, snow/sun/hail/thunder questions, places
+outside the provinces, real hail, Yıldırım fix) sent for review 2026-12-17 (closed track, 100 %, same warning). Upload
+note: the built-in browser cannot send a 21 MB bundle, so the owner picks the file in the upload box; Claude fills in the rest.
 1. Developer account (personal accounts: identity verification; new personal accounts must run a **closed test with ≥ 12
    testers for 14 days** before production access).
 2. Create app: name, default language Türkçe, App, Free.
