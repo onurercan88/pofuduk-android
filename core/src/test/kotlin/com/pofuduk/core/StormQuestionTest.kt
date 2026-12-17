@@ -19,6 +19,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -128,6 +129,69 @@ class StormQuestionTest {
     @Test fun aPlaceCalledYildirimOrSimsekIsNoStorm() {
         assertEquals(WeatherTopic.OVERVIEW, parser.parse("Yıldırım'da hava nasıl?").topic)
         assertEquals(WeatherTopic.OVERVIEW, parser.parse("Şimşek'te yarın hava nasıl").topic)
+    }
+
+    /** Phone report: "Bursa Yıldırım hava durumu" (no apostrophe) read as lightning. Yıldırım is a district of Bursa. */
+    @Test fun aPlaceCalledYildirimOrSimsekWithoutApostropheIsNoStorm() {
+        for (question in listOf(
+            "Bursa Yıldırım hava durumu", "bursa yıldırım hava durumu", "Yıldırım Bursa hava durumu", "Bursa Yıldırım hava nasıl",
+            "Bursa Yıldırım yarın hava nasıl", "Bursa Yıldırım nasıl", "Bursa Yıldırım ilçesi hava durumu",
+            "Bursa'nın Yıldırım ilçesinde hava nasıl", "Ankara Şimşek hava durumu",
+        )) {
+            val intent = parser.parse(question)
+            assertEquals(WeatherTopic.OVERVIEW, intent.topic, question)
+            assertNotNull(intent.province, question)
+        }
+        assertEquals("Bursa", parser.parse("Bursa Yıldırım hava durumu").province?.name)
+        assertEquals(DateReference.Tomorrow, parser.parse("Bursa Yıldırım yarın hava nasıl").date)
+        // The rain question about the district stays a rain question.
+        assertEquals(WeatherTopic.RAIN, parser.parse("Bursa Yıldırım ilçesinde yarın yağmur var mı").topic)
+    }
+
+    /** The name with another topic of the question: it is that topic's question, about a place. */
+    @Test fun aPlaceCalledYildirimKeepsTheTopicOfTheQuestion() {
+        val cases = listOf(
+            "Bursa Yıldırım yarın kaç derece" to WeatherTopic.TEMPERATURE, "Bursa Yıldırım rüzgar var mı" to WeatherTopic.WIND,
+            "Bursa Yıldırım güneşli mi" to WeatherTopic.SUNNY, "Bursa Yıldırım kar yağacak mı" to WeatherTopic.SNOW,
+            "Bursa Yıldırım ne giyeyim" to WeatherTopic.CLOTHING, "Bursa Yıldırım şemsiye lazım mı" to WeatherTopic.UMBRELLA,
+            "Bursa Yıldırım yarın nasıl" to WeatherTopic.OVERVIEW, "Yıldırım Bursa yarın nasıl" to WeatherTopic.OVERVIEW,
+            "Bursa Yıldırım Mimar Sinan hava durumu" to WeatherTopic.OVERVIEW, "Hava durumu Bursa Yıldırım" to WeatherTopic.OVERVIEW,
+            "Bursa hava durumu Yıldırım" to WeatherTopic.OVERVIEW, "Bursa Yıldırım dolu var mı" to WeatherTopic.HAIL,
+            "Yıldırım kaç derece" to WeatherTopic.TEMPERATURE, "Yıldırım Mahallesi hava durumu" to WeatherTopic.OVERVIEW,
+        )
+        for ((question, topic) in cases) assertEquals(topic, parser.parse(question).topic, question)
+    }
+
+    /** Not in the offline lists: the name is looked up like any other place. */
+    @Test fun yildirimAloneBeforeHavaIsAPlaceToLookUp() {
+        for (question in listOf(
+            "Yıldırım hava durumu", "yıldırım havası", "Yıldırım hava nasıl", "Yıldırım için hava", "Yıldırım yarın hava nasıl",
+            "Yıldırım bu akşam hava nasıl", "Hava durumu Yıldırım",
+        )) {
+            val intent = parser.parse(question)
+            assertEquals(WeatherTopic.OVERVIEW, intent.topic, question)
+            assertEquals("Yıldırım", intent.placeMention, question)
+            assertTrue(intent.placeMentionIsGuess, question)
+        }
+        assertEquals("Şimşek", parser.parse("Şimşek hava durumu").placeMention)
+    }
+
+    /** The same words asked about as lightning stay storm questions, with a province or without. */
+    @Test fun lightningAskedAboutNextToAProvinceIsStillAStormQuestion() {
+        for (question in listOf(
+            "Bursa'da yıldırım var mı", "Bursa yıldırım düşer mi", "Bursa yıldırım var mı hava",
+            "İstanbul'da hava nasıl, yıldırım var mı", "Hava nasıl olacak, yıldırım düşer mi",
+            "Hava nasıl, İstanbul'da yıldırım var mı", "Yarın Bursa Yıldırım var mı hava", "Bursa şimşek çakacak mı hava",
+            "Hava durumu İstanbul yıldırım uyarısı var mı", "Bursa yıldırım yarın var mı hava durumu",
+            "Yıldırım İstanbul düşer mi hava durumu", "Bursa yıldırım olabilir mi", "Bursa yıldırım yarın olacak mı",
+            "Yıldırım ne zaman düşecek Bursa hava", "Bursa yıldırım riski var mı hava nasıl", "Bursa yıldırım varmı hava durumu",
+            "Bursa'nın Yıldırım ilçesinde yıldırım düştü mü", "Yıldırım düşer mi", "Yıldırım çarpar mı",
+        )) {
+            assertEquals(WeatherTopic.THUNDER, parser.parse(question).topic, question)
+        }
+        // Going out and the umbrella are still those questions, as before.
+        assertEquals(WeatherTopic.GOING_OUT, parser.parse("Yıldırım olduğunda dışarı çıkabilir miyim").topic)
+        assertEquals(WeatherTopic.CLOTHING, parser.parse("Yıldırım düşerse ne giymeliyim").topic)
     }
 
     @Test fun askingWhereItFallsOrUsingOtherWordsIsStillAStormQuestion() {

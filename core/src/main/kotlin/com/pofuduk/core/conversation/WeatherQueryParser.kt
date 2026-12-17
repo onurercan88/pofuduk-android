@@ -16,13 +16,19 @@ class WeatherQueryParser {
         val date = parseDate(tokens, ::has)
         val dayPart = parseDayPart(tokens, ::has)
         val (province, city, cityPositions) = parseLocation(tokens)
+        // "Yıldırım" and "Şimşek" named as a place, not as lightning ("Bursa Yıldırım hava durumu").
+        val stormNames = stormWordNames(tokens)
         // A city's name is not a word of the question ("Montreal" is not about a "mont").
-        val words = tokens.filterIndexed { i, _ -> i !in cityPositions }
+        val words = tokens.filterIndexed { i, _ -> i !in cityPositions && i !in stormNames }
         val wording = " " + words.joinToString(" ") + " "
         fun asks(phrases: Array<String>): Boolean = phrases.any { wording.contains(" $it") }
         val (topic, hasTopic) = resolveTopic(words, date, ::asks, namesCity = city != null)
         // A name no offline list knows, but that is written like a place ("Kadıköy'de hava nasıl?").
-        val mention = if (province == null && city == null) placeMention(text, topic) else null
+        val mention = if (province == null && city == null) {
+            placeMention(text, topic, stormNames.map { tokens[it] }.toSet())
+        } else {
+            null
+        }
         val followUpMarker = tokens.firstOrNull()?.let { it in listOf("peki", "ya", "o", "bir", "ayrica") } ?: false
         // A name that is only a guess may turn out to be no place at all: it does not end a follow-up.
         val namesPlace = province != null || city != null || mention?.isGuess == false
@@ -59,10 +65,59 @@ class WeatherQueryParser {
     internal fun isStructural(token: String): Boolean {
         if (token in structureWords || token.firstOrNull()?.isDigit() == true || month(token) != null) return true
         if (weekdayNames.any { token.startsWith(it) }) return true
-        return TurkishProvinces.all.any { province ->
-            val name = TurkishProvinces.normalize(province.name)
-            token.startsWith(name) && token.substring(name.length) in caseSuffixes
+        return isProvinceToken(token)
+    }
+
+    /** A province's name with a case ending or none ("bursa", "bursada"). */
+    private fun isProvinceToken(token: String): Boolean = TurkishProvinces.all.any { province ->
+        val name = TurkishProvinces.normalize(province.name)
+        token.startsWith(name) && token.substring(name.length) in caseSuffixes
+    }
+
+    private fun isDayWord(token: String): Boolean {
+        val joined = " $token "
+        fun has(phrases: Array<String>) = phrases.any { joined.contains(" $it") }
+        return parseDate(listOf(token), ::has) != null || parseDayPart(listOf(token), ::has) != null
+    }
+
+    /**
+     * "Yıldırım" and "Şimşek" are lightning, but also a district of Bursa and a surname. The word after the name (past a
+     * day, "için" or a province) decides: lightning asked about ("var mı", "düşer mi", "riski") keeps it a storm
+     * question; "hava", "ilçesi" or "Mahallesi" make it a place, as does "hava durumu" before it. Right beside a bare
+     * province name ("Bursa Yıldırım yarın kaç derece") it is a place when the rest of the question asks about the
+     * weather or any other topic. "Bursa'da yıldırım var mı?" (the province's own ending says where it falls) and
+     * "Yıldırım düşer mi?" stay lightning questions. Returns the positions of the words read as names.
+     */
+    internal fun stormWordNames(tokens: List<String>): Set<Int> {
+        val asksWeather = tokens.any { it in weatherWords }
+        val positions = mutableSetOf<Int>()
+        for ((index, token) in tokens.withIndex()) {
+            if (token != "yildirim" && token != "simsek") continue
+            var follow = index + 1
+            while (follow < tokens.size &&
+                (isProvinceToken(tokens[follow]) || tokens[follow] in fillerBeforeFollower || isDayWord(tokens[follow]))
+            ) {
+                follow++
+            }
+            val next = tokens.getOrNull(follow)
+            if (next != null && (next in lightningFollowerWords || lightningFollowerPrefixes.any { next.startsWith(it) })) continue
+            if (next != null && (next in weatherWords || placeFollowerPrefixes.any { next.startsWith(it) })) {
+                positions += index
+                continue
+            }
+            val before = tokens.getOrNull(index - 1)
+            if (before != null && (before in weatherWords || before == "durumu")) {
+                positions += index
+                continue
+            }
+            // Any other topic named ("Yıldırım kaç derece", "Bursa Yıldırım rüzgâr var mı") says it is a look-up.
+            val rest = tokens.filterIndexed { i, _ -> i != index }
+            val wording = " " + rest.joinToString(" ") + " "
+            fun has(phrases: Array<String>) = phrases.any { wording.contains(" $it") }
+            val besideProvince = before in bareProvinceNames || tokens.getOrNull(index + 1) in bareProvinceNames
+            if (parseTopic(null, ::has) != null || (besideProvince && (asksWeather || next == "nasil"))) positions += index
         }
+        return positions
     }
 
     // Date
@@ -262,6 +317,19 @@ class WeatherQueryParser {
         internal val weatherWords = setOf(
             "hava", "havalar", "havasi", "havanin", "havada", "havayi", "havaya", "havalarin", "havadan",
         )
+
+        /** What follows lightning asked about ("yıldırım var mı", "düşer", "çakacak", "riski"): the start of the word, or the whole word. */
+        private val lightningFollowerPrefixes = listOf(
+            "var", "yok", "ol", "dus", "cak", "gorun", "risk", "uyari", "tehlike", "gelir", "geliyor", "vur",
+        )
+        private val lightningFollowerWords = setOf("mi", "mu", "ne", "nerede", "neden", "nicin")
+
+        /** What a place called Yıldırım is followed by ("Yıldırım Mahallesi", "Yıldırım ilçesi", "Yıldırım Beyazıt"). */
+        private val placeFollowerPrefixes = listOf("ilce", "mahalle", "semt", "beyazit", "bayezid")
+
+        /** Little words between the name and what follows it ("Yıldırım için hava", "Yıldırım bu akşam hava nasıl"). */
+        private val fillerBeforeFollower = setOf("icin", "bu", "su", "an")
+        private val bareProvinceNames: Set<String> by lazy { TurkishProvinces.all.map { TurkishProvinces.normalize(it.name) }.toSet() }
 
         /** Ways of asking about sun, clear sky and dry weather (normalized). Each is the start of a word or phrase. */
         private val sunnyPhrases = arrayOf(

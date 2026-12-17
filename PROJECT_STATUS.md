@@ -245,6 +245,8 @@ Updated: 2026-11-20
       hail questions look for hail first, then the thunderstorms it comes with; kind, stormy theme, "Dolu" notification,
       umbrella warning, `WeatherIcon`; 892 core tests green (4 skipped), independent review done and fixed; `:app:compileDebugKotlin` builds
 - [x] 2026-12-17 `docs/gizlilik.html` got the two new rows of `PRIVACY.md`, date 17 Aralık 2026; published on push
+- [x] 2026-12-17 "Bursa Yıldırım hava durumu" (no apostrophe) is a place, not lightning (port of the iOS `stormWordNames`):
+      896 core tests green (4 skipped); the same 87-phrasing probe gives the same 3 left as on iOS. Not committed yet
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)

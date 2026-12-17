@@ -149,8 +149,10 @@ private fun withoutLocative(token: String): String? {
  * var mı"), taken when a place is called exactly that and otherwise ignored. With two or more such words the question
  * is a sentence about something else, and nothing is guessed.
  */
-internal fun WeatherQueryParser.placeMention(text: String, topic: WeatherTopic): Mention? {
+internal fun WeatherQueryParser.placeMention(text: String, topic: WeatherTopic, stormNames: Set<String> = emptySet()): Mention? {
     if (topic == WeatherTopic.UNKNOWN || topic.isSmallTalk) return null
+    // "Yıldırım hava durumu": the lightning words that stand for a place are names here, not everyday words.
+    fun isEveryday(token: String): Boolean = token !in stormNames && isEverydayWord(token)
     val words = text.split(Regex("[^\\p{L}\\p{N}'’]+")).filter { it.isNotEmpty() }
     val turkish = Locale.forLanguageTag("tr-TR")
     fun named(name: String): String = name.lowercase(turkish).replaceFirstChar { it.titlecase(turkish) }
@@ -167,7 +169,7 @@ internal fun WeatherQueryParser.placeMention(text: String, topic: WeatherTopic):
     }
 
     val normalized = words.map { WorldCities.normalize(it) }
-    val unknown = words.indices.filter { words[it].none(::isApostrophe) && !isEverydayWord(normalized[it]) }
+    val unknown = words.indices.filter { words[it].none(::isApostrophe) && !isEveryday(normalized[it]) }
     val index = unknown.singleOrNull() ?: return null
     val next = normalized.getOrElse(index + 1) { "" }
     if (streetWords.any { next.startsWith(it) }) return null
@@ -180,6 +182,6 @@ internal fun WeatherQueryParser.placeMention(text: String, topic: WeatherTopic):
             bare = shorter
         }
     }
-    if (!bare.all { it.isLetter() } || isEverydayWord(bare)) return null
+    if (!bare.all { it.isLetter() } || isEveryday(bare)) return null
     return Mention(named(stem), isGuess = true)
 }
