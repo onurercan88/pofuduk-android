@@ -226,7 +226,10 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                         LoadState.Loading -> Text("Hava durumuna bakıyorum…", color = palette.inkSecondary)
                         LoadState.Loaded -> {
                             HourlyCard(state)
-                            EntryCard("🗺️", "Yağış Haritası", "Yağmur ve kar saat saat nereye gidiyor?", viewModel::openRainMap)
+                            // Like iOS: only where the published images reach (Turkey and its surroundings), not for Düsseldorf.
+                            if (state.snapshot?.place?.coordinate?.let(com.pofuduk.core.rainmap.RainMap.coverage::contains) != false) {
+                                EntryCard("🗺️", "Yağış Haritası", "Yağmur ve kar saat saat nereye gidiyor?", viewModel::openRainMap)
+                            }
                             TomorrowCard(state)
                             // Tomorrow's advice right under tomorrow's weather; today's is one tap away ("Bugün").
                             val tomorrowWear = remember(state.snapshot) { viewModel.clothing(dayOffset = 1) }
@@ -285,7 +288,13 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
             TravelDialog(state.travel, viewModel, onDismiss = viewModel::closeTravel)
         }
         if (state.showRainMap) {
-            RainMapDialog(viewModel.rainMap, state.snapshot?.place, onDismiss = viewModel::closeRainMap)
+            RainMapDialog(
+                viewModel.rainMap,
+                state.snapshot?.place,
+                hourly = state.snapshot?.hourly.orEmpty(),
+                hourlySource = state.snapshot?.source?.attribution.orEmpty(),
+                onDismiss = viewModel::closeRainMap,
+            )
         }
         if (state.showLongRange) {
             LongRangeDialog(

@@ -226,6 +226,16 @@ Updated: 2026-11-20
 - [x] 554 core tests green (4 opt-in skipped). Emulator, release build: live data, offline + retry, data delete; debug:
       dark, demo. Map text needs `-gpu host` (SwiftShader draws none). Not tried on a phone
 
+## Done (rain map like iOS + "Toplam yağış", 2026-12-17; uncommitted, not released)
+- [x] `RainMapDialog` restyled after the iOS screen: plain page, centred title + "Kapat", stepped thin slider, centred
+      loading/error, stale-data warning icon, status bar symbols follow the page, panel height follows the screen; Home card
+      only inside `RainMap.coverage` (not for Düsseldorf)
+- [x] New "Toplam yağış" section: rain mm / snow cm of the place's own hourly forecast, "Seçili saate kadar" or "24 saat"
+      (`core/rainmap/RainMapTotals`, 11 tests; snow = water × 0.7, "yaklaşık"). Not read from the map's colours (the images
+      carry no amounts) — the screen says so. Map-wide / tap amounts would need numbers in `build_frames.py`; iOS not done
+- [x] 907 core tests green (4 opt-in skipped). Emulator (debug `--ez rainMap true`): rain, snow, 24 h, dark, font 1.5 checked.
+      Stable emulator: `-no-window -gpu host` (`swiftshader_indirect` crashed within minutes). Not tried on a phone
+
 ## Done (wider "Pofuduk'a sor" + asking about a date, 2026-12-11; uncommitted, not released)
 - [x] The question half of iOS 8281b60 (2026-12-06) had been missed: new topics (feels like, humidity, sunrise/sunset,
       fog), greeting/thanks, "anlayamadım" instead of a guessed overview, a follow-up keeps the topic, suggestion chips

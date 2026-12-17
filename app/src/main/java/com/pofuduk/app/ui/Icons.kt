@@ -98,6 +98,14 @@ object PofudukIcons {
         )
     }
     val Drop by lazy { icon("drop", solid("M12 3.500C15.500 8 18 11 18 14.500A6 6 0 0 1 6 14.500C6 11 8.500 8 12 3.500Z")) }
+    /** Six arms with a small branch on each: snow (the rain map's "cm kar"). */
+    val Snowflake by lazy {
+        icon(
+            "snowflake",
+            line("M12 3V21M4.200 7.500L19.800 16.500M19.800 7.500L4.200 16.500", 2.2f),
+            line("M9.500 5L12 7.500L14.500 5M9.500 19L12 16.500L14.500 19", 2f),
+        )
+    }
     val Umbrella by lazy { icon("umbrella", solid("M3.500 12A8.500 8.500 0 0 1 20.500 12Z"), line("M12 12V18.500A2 2 0 0 1 8 18.500")) }
     val Bulb by lazy { icon("bulb", line("M9.500 16.500C9.500 14 6 13 6 9A6 6 0 0 1 18 9C18 13 14.500 14 14.500 16.500Z"), line("M10 20.500H14")) }
     val Trophy by lazy {
