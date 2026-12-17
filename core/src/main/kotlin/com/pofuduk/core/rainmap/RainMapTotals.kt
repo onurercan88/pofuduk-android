@@ -39,10 +39,20 @@ object RainMapTotals {
         var snowMm = 0.0
         for (hour in hours) {
             if (hour.time.isBefore(from) || !hour.time.isBefore(until)) continue
-            val mm = hour.precipitationMm?.takeIf { it > 0 } ?: continue
+            val mm = hour.precipitationMm?.takeIf { it.isFinite() && it > 0 } ?: continue
             if (hour.condition == WeatherCondition.SNOW) snowMm += mm else rain += mm
         }
         return Amount(rainMm = rain, snowCm = snowMm * SNOW_CM_PER_MM)
+    }
+
+    /**
+     * The hours the totals add up, from the running hour (the first image) to the end of the shown one: "up to the hour on
+     * the slider" ([wholeMap] false) or all the hours of the map. Null without images.
+     */
+    fun window(frameStarts: List<Instant>, shownIndex: Int, wholeMap: Boolean): Pair<Instant, Instant>? {
+        val first = frameStarts.firstOrNull() ?: return null
+        val last = if (wholeMap) frameStarts.size - 1 else shownIndex.coerceIn(0, frameStarts.size - 1)
+        return first to frameStarts[last].plusSeconds(3600)
     }
 
     /** One line per kind of precipitation, rain first: "Yaklaşık 4 mm yağmur", "Yaklaşık 3 cm kar"; one line when dry. */
@@ -54,18 +64,27 @@ object RainMapTotals {
         }
     }
 
-    /** The lines as one spoken sentence for the screen reader. */
-    fun spoken(amount: Amount): String = lines(amount).joinToString(", ").lowercase(turkish)
+    /** The lines as one sentence for the screen reader, units spelled out (a voice reads "mm" and "cm" badly). */
+    fun spoken(amount: Amount): String {
+        if (amount.isDry) return "yağış beklenmiyor"
+        return buildList {
+            if (amount.hasRain) add(if (amount.rainMm < 1) "1 milimetreden az yağmur" else "yaklaşık ${millimetres(amount.rainMm)} milimetre yağmur")
+            if (amount.hasSnow) add(if (amount.snowCm < 1) "1 santimetreden az kar" else "yaklaşık ${whole(amount.snowCm)} santimetre kar")
+        }.joinToString(", ")
+    }
 
     fun rainText(mm: Double): String =
         if (mm < 1) "1 mm'den az yağmur" else "Yaklaşık ${millimetres(mm)} mm yağmur"
 
     fun snowText(cm: Double): String =
-        if (cm < 1) "1 cm'den az kar" else "Yaklaşık ${cm.roundToInt()} cm kar"
+        if (cm < 1) "1 cm'den az kar" else "Yaklaşık ${whole(cm)} cm kar"
+
+    /** Rounded to a whole number; a made-up huge value from the network must not show as 2147483647. */
+    private fun whole(value: Double): Int = minOf(value, 1_000_000.0).roundToInt()
 
     /** Whole numbers from 10 mm on, one decimal below it with a comma and no needless ",0": "2,4", "3", "12". */
     private fun millimetres(mm: Double): String {
-        if (mm >= 10) return mm.roundToInt().toString()
+        if (mm >= 10) return whole(mm).toString()
         val text = String.format(turkish, "%.1f", mm)
         return text.removeSuffix(",0")
     }

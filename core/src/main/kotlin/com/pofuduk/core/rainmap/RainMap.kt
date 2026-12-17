@@ -112,6 +112,15 @@ object RainMap {
     fun isStale(manifest: RainMapManifest, now: Instant): Boolean =
         Duration.between(manifest.publishedAt, now) > staleAfter
 
+    /**
+     * Images loaded within the last half hour are still the right ones, unless the hour they begin with has ended:
+     * then the first image is a past hour and "Toplam yağış" would add up a finished hour (iOS `RainMap.canReuse`).
+     */
+    fun canReuse(frames: List<RainMapFrame>, loadedAt: Instant, now: Instant): Boolean {
+        val first = frames.firstOrNull() ?: return false
+        return Duration.between(loadedAt, now) < Duration.ofMinutes(30) && first.start.plusSeconds(3600).isAfter(now)
+    }
+
     /** "Şimdi", "Bugün 23.00", "Yarın 02.00", then the weekday. */
     fun hourLabel(start: Instant, now: Instant, zone: ZoneId): String {
         if (!start.isAfter(now) && now.isBefore(start.plusSeconds(3600))) return "Şimdi"

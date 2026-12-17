@@ -96,6 +96,21 @@ class RainMapTest {
         assertTrue(RainMap.isStale(manifest(), at(12.0)))
     }
 
+    @Test fun loadedImagesAreReusedForHalfAnHourUnlessTheirFirstHourHasEnded() {
+        val frames = manifest(hours = 3).frames
+        val loadedAt = at(50.0 / 60) // 23.50 in İstanbul; the first image is the 23.00 hour
+        assertTrue(RainMap.canReuse(frames, loadedAt, at(55.0 / 60)))
+        // 15 minutes later it is within half an hour but the 23.00 hour is over: load again
+        assertFalse(RainMap.canReuse(frames, loadedAt, at(65.0 / 60)))
+        // the same hour, but half an hour has passed
+        assertFalse(RainMap.canReuse(frames, at(5.0 / 60), at(36.0 / 60)))
+        assertTrue(RainMap.canReuse(frames, at(5.0 / 60), at(34.0 / 60)))
+        // the edges: exactly half an hour old, and exactly when the first hour ends, both load again
+        assertFalse(RainMap.canReuse(frames, at(5.0 / 60), at(35.0 / 60)))
+        assertFalse(RainMap.canReuse(frames, at(50.0 / 60), at(1.0)))
+        assertFalse(RainMap.canReuse(emptyList(), loadedAt, loadedAt))
+    }
+
     /** Answers the manifest request with [list] and every other one through [frame]. */
     private class Routed(private val list: ByteArray, private val frame: (String) -> HttpResponse) : HttpClient {
         val requests = CopyOnWriteArrayList<String>()

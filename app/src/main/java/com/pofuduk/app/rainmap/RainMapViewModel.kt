@@ -19,10 +19,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
@@ -72,9 +73,11 @@ class RainMapViewModel : ViewModel() {
         stop()
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            // Opened again within half an hour: the images on hand are still the right ones.
-            val age = loadedAt?.let { Duration.between(it, AppClock.now()) }
-            val fresh = _state.value.loaded != null && loadedFrom === provider && age != null && age < Duration.ofMinutes(30)
+            // Opened again within half an hour, in the same hour: the images on hand are still the right ones.
+            val loaded = _state.value.loaded
+            val at = loadedAt
+            val fresh = loaded != null && at != null && loadedFrom === provider &&
+                RainMap.canReuse(loaded.frames, at, AppClock.now())
             if (!fresh) load(provider)
             if (autoPlay && _state.value.loaded != null) play()
         }
@@ -94,6 +97,8 @@ class RainMapViewModel : ViewModel() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // A load that was cancelled (the screen closed, or opened again) must not write its late error over a newer one.
+            currentCoroutineContext().ensureActive()
             _state.value = RainMapUiState(error = explain((e as? RainMapException)?.error))
         }
     }
@@ -121,6 +126,13 @@ class RainMapViewModel : ViewModel() {
         playJob?.cancel()
         playJob = null
         _state.update { it.copy(isPlaying = false) }
+    }
+
+    /** The screen closed: a load still running must not start the hours with nobody watching. */
+    fun close() {
+        loadJob?.cancel()
+        loadJob = null
+        stop()
     }
 
     fun select(index: Int) {

@@ -58,7 +58,7 @@ class RainMapTotalsTest {
 
     @Test
     fun `hours without an amount or with zero add nothing`() {
-        val hours = listOf(hour(0, null), hour(1, 0.0), hour(2, -1.0), hour(3, 1.0))
+        val hours = listOf(hour(0, null), hour(1, 0.0), hour(2, -1.0), hour(3, 1.0), hour(4, Double.NaN), hour(5, Double.POSITIVE_INFINITY))
         assertEquals(1.0, total(hours).rainMm, 1e-9)
     }
 
@@ -94,6 +94,7 @@ class RainMapTotalsTest {
         assertEquals("Yaklaşık 3 mm yağmur", rain(3.0))
         assertEquals("Yaklaşık 3 mm yağmur", rain(2.96))
         assertEquals("Yaklaşık 10 mm yağmur", rain(9.96))
+        assertEquals("Yaklaşık 10 mm yağmur", rain(10.0))
         assertEquals("Yaklaşık 12 mm yağmur", rain(12.4))
         assertEquals("Yaklaşık 130 mm yağmur", rain(129.7))
     }
@@ -114,5 +115,40 @@ class RainMapTotalsTest {
         // 0.1 mm of snow water is 0.07 cm
         assertFalse(RainMapTotals.Amount(0.0, 0.06).hasSnow)
         assertTrue(RainMapTotals.Amount(0.0, 0.07).hasSnow)
+    }
+
+    @Test
+    fun `the spoken sentence spells the units out`() {
+        assertEquals(
+            "yaklaşık 4 milimetre yağmur, yaklaşık 2 santimetre kar",
+            RainMapTotals.spoken(RainMapTotals.Amount(4.0, 2.1)),
+        )
+        assertEquals("yaklaşık 2,4 milimetre yağmur", RainMapTotals.spoken(RainMapTotals.Amount(2.44, 0.0)))
+        assertEquals(
+            "1 milimetreden az yağmur, 1 santimetreden az kar",
+            RainMapTotals.spoken(RainMapTotals.Amount(0.5, 0.35)),
+        )
+    }
+
+    @Test
+    fun `a made up huge amount neither crashes nor shows as a giant integer`() {
+        val amount = total(listOf(hour(0, 1e300), hour(1, 1e300, WeatherCondition.SNOW)))
+        assertTrue(RainMapTotals.lines(amount).isNotEmpty())
+        assertEquals("Yaklaşık 1000000 mm yağmur", RainMapTotals.rainText(Double.MAX_VALUE))
+    }
+
+    @Test
+    fun `the window runs from the first image to the end of the shown one`() {
+        val starts = (0 until 24).map { start.plusSeconds(it * 3600L) }
+        assertEquals(start to start.plusSeconds(4 * 3600L), RainMapTotals.window(starts, 3, wholeMap = false))
+        assertEquals(start to start.plusSeconds(24 * 3600L), RainMapTotals.window(starts, 3, wholeMap = true))
+    }
+
+    @Test
+    fun `the window stays inside the images and is null without them`() {
+        val starts = (0 until 3).map { start.plusSeconds(it * 3600L) }
+        assertEquals(start.plusSeconds(3 * 3600L), RainMapTotals.window(starts, 99, wholeMap = false)?.second)
+        assertEquals(start.plusSeconds(1 * 3600L), RainMapTotals.window(starts, -5, wholeMap = false)?.second)
+        assertEquals(null, RainMapTotals.window(emptyList(), 0, wholeMap = false))
     }
 }

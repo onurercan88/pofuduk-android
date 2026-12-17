@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -104,6 +105,7 @@ fun RainMapDialog(
     place: Place?,
     hourly: List<HourlyForecast>,
     hourlySource: String,
+    forecastStale: Boolean,
     onDismiss: () -> Unit,
 ) {
     val viewModel: RainMapViewModel = viewModel()
@@ -115,7 +117,7 @@ fun RainMapDialog(
     var totalsMode by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(provider) { viewModel.open(provider, autoPlay = !reduceMotion) }
-    DisposableEffect(Unit) { onDispose { viewModel.stop() } }
+    DisposableEffect(Unit) { onDispose { viewModel.close() } }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -182,10 +184,9 @@ fun RainMapDialog(
                     // The totals of this place, from the window the slider or the switch chooses: hours that begin from the
                     // running hour (first image) until the end of the shown one (or of the last image).
                     val starts = remember(loaded) { loaded.frames.map { it.start } }
-                    val totals = if (place != null && hourly.isNotEmpty() && starts.isNotEmpty()) {
-                        val last = if (totalsMode == 0) state.index.coerceIn(0, starts.size - 1) else starts.size - 1
-                        val from = starts.first()
-                        val until = starts[last].plusSeconds(3600)
+                    val window = RainMapTotals.window(starts, state.index, wholeMap = totalsMode == 1)
+                    val totals = if (place != null && hourly.isNotEmpty() && window != null) {
+                        val (from, until) = window
                         remember(hourly, from, until) { RainMapTotals.total(hourly, from, until) }.let { Triple(it, from, until) }
                     } else {
                         null
@@ -195,7 +196,7 @@ fun RainMapDialog(
                     }
                     Legend("Yağmur", "hafif", "kuvvetli", rainColors)
                     Legend("Kar", "hafif", "yoğun", snowColors)
-                    Notes(loaded.manifest, totals?.first)
+                    Notes(loaded.manifest, totals?.first, stale = totals != null && forecastStale)
                 }
             }
         }
@@ -219,10 +220,17 @@ private fun BarIcons(dark: Boolean) {
 @Composable
 private fun Header(onDismiss: () -> Unit) {
     val palette = LocalPalette.current
+    // The title keeps clear of "Kapat" (about 50 dp wide at the normal font size, more with large text) and wraps instead.
+    val fontScale = LocalDensity.current.fontScale
+    val reserved = (24 + 50 * fontScale).dp
     Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
         Text(
             "Yağış Haritası", color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.semantics { heading() },
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+                // With large text only the "Kapat" side is kept clear, so the one word "Haritası" still fits a narrow phone.
+                .padding(start = if (fontScale >= 1.5f) 0.dp else reserved, end = reserved)
+                .semantics { heading() },
         )
         Text(
             "Kapat", color = palette.accent, fontSize = 17.sp, fontWeight = FontWeight.Medium,
@@ -291,30 +299,33 @@ private fun TotalsSection(
     val window = "${RainMap.hourLabel(from, now, RainMapUiState.TURKEY)} – ${RainMap.hourLabel(until, now, RainMapUiState.TURKEY)} arası"
     val choices = listOf("Seçili saate kadar", "$hours saat")
 
-    Column(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-            contentDescription = "Toplam yağış, $placeName, ${choices[mode]}, $window: ${RainMapTotals.spoken(amount)}"
-        },
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Toplam yağış", color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+        // Outside the merged node below: TalkBack must be able to reach and use the two choices.
         Segmented(choices, mode, onMode)
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val rows = listOfNotNull(
-                amount.takeIf { it.hasRain }?.let { PofudukIcons.Drop to RainMapTotals.rainText(it.rainMm) },
-                amount.takeIf { it.hasSnow }?.let { PofudukIcons.Snowflake to RainMapTotals.snowText(it.snowCm) },
-            )
-            if (rows.isEmpty()) {
-                Text(RainMapTotals.lines(amount).single(), color = palette.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            }
-            rows.forEach { (icon, text) ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
-                    Text(text, color = palette.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Column(
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+                contentDescription = "Toplam yağış, $placeName, ${choices[mode]}, $window: ${RainMapTotals.spoken(amount)}"
+            },
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val rows = listOfNotNull(
+                    amount.takeIf { it.hasRain }?.let { PofudukIcons.Drop to RainMapTotals.rainText(it.rainMm) },
+                    amount.takeIf { it.hasSnow }?.let { PofudukIcons.Snowflake to RainMapTotals.snowText(it.snowCm) },
+                )
+                if (rows.isEmpty()) {
+                    Text(RainMapTotals.lines(amount).single(), color = palette.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+                rows.forEach { (icon, text) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
+                        Text(text, color = palette.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
+            Text("$placeName · $window · $source", color = palette.inkSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
-        Text("$placeName · $window · $source", color = palette.inkSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -361,7 +372,7 @@ private fun Legend(name: String, from: String, to: String, colors: List<Color>) 
 }
 
 @Composable
-private fun Notes(manifest: RainMapManifest, totals: RainMapTotals.Amount?) {
+private fun Notes(manifest: RainMapManifest, totals: RainMapTotals.Amount?, stale: Boolean) {
     val palette = LocalPalette.current
     val uri = LocalUriHandler.current
 
@@ -375,7 +386,8 @@ private fun Notes(manifest: RainMapManifest, totals: RainMapTotals.Amount?) {
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (RainMap.isStale(manifest, AppClock.now())) {
+        // The map, or the forecast the totals come from, may be old (the cached forecast is served for hours when a provider fails).
+        if (stale || RainMap.isStale(manifest, AppClock.now())) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(PofudukIcons.Warning, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(14.dp))
                 note("Veriler güncel olmayabilir")

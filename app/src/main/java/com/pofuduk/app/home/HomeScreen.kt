@@ -293,6 +293,7 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                 state.snapshot?.place,
                 hourly = state.snapshot?.hourly.orEmpty(),
                 hourlySource = state.snapshot?.source?.attribution.orEmpty(),
+                forecastStale = state.isStale,
                 onDismiss = viewModel::closeRainMap,
             )
         }

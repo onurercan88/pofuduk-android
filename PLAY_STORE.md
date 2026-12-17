@@ -37,6 +37,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap.
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.19**
+Yağış Haritası yenilendi: sade bir ekran, ince kaydırıcı ve daha net, ayrıntılı yağış alanları (bilgisayar modeli tahminidir, radar değil). Yeni "Toplam yağış" bölümü: seçili saate kadar ya da 24 saatte bulunduğun yere kaç mm yağmur, kaç cm kar düşeceğini gösterir. Ana ekrandaki harita kartı Türkiye dışındaki yerlerde artık görünmüyor.
+
 **1.0.18**
 Yeni: Pofuduk'a "Kar ne zaman yağacak?", "Güneşli günler ne zaman olacak?", "Dolu ne zaman yağacak?" ve "Gök gürültüsü olacak mı?" diye sorabilirsin; önümüzdeki günlere bakıp cevap verir. Türkiye dışındaki şehirleri de buluyor ("Düsseldorf'ta hava nasıl?"). Dolu artık ayrı bir hava durumu: bildirimi ve şemsiye uyarısı var. "Bursa Yıldırım hava durumu" gibi yer adları artık yıldırım sanılmıyor.
 

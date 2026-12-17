@@ -226,14 +226,15 @@ Updated: 2026-11-20
 - [x] 554 core tests green (4 opt-in skipped). Emulator, release build: live data, offline + retry, data delete; debug:
       dark, demo. Map text needs `-gpu host` (SwiftShader draws none). Not tried on a phone
 
-## Done (rain map like iOS + "Toplam yağış", 2026-12-17; uncommitted, not released)
+## Done (rain map like iOS + "Toplam yağış", 2026-12-17; `312474c` + review fixes; 1.0.19 (code 20) prepared, not uploaded)
 - [x] `RainMapDialog` restyled after the iOS screen: plain page, centred title + "Kapat", stepped thin slider, centred
       loading/error, stale-data warning icon, status bar symbols follow the page, panel height follows the screen; Home card
       only inside `RainMap.coverage` (not for Düsseldorf)
 - [x] New "Toplam yağış" section: rain mm / snow cm of the place's own hourly forecast, "Seçili saate kadar" or "24 saat"
       (`core/rainmap/RainMapTotals`, 11 tests; snow = water × 0.7, "yaklaşık"). Not read from the map's colours (the images
       carry no amounts) — the screen says so. Map-wide / tap amounts would need numbers in `build_frames.py`; iOS not done
-- [x] 907 core tests green (4 opt-in skipped). Emulator (debug `--ez rainMap true`): rain, snow, 24 h, dark, font 1.5 checked.
+- [x] Independent review (2 reviews + skeptics), confirmed and fixed: TalkBack could not reach "24 saat" (switch moved out of the merged node), a closed screen no longer lets a running load start the hours, title no longer overlaps "Kapat" with large text, images loaded in an hour that has since ended are loaded again (`RainMap.canReuse`, same on iOS), a stale forecast shows "Veriler güncel olmayabilir", spoken text spells "milimetre/santimetre", window rule moved into core (`RainMapTotals.window`). Known, not changed: Open-Meteo hourly precipitation may be stamped at the END of its hour (app-wide convention, only the fallback source; needs its own change on both apps)
+- [x] 912 core tests green (4 opt-in skipped). Emulator (debug `--ez rainMap true`): rain, snow, 24 h, dark, font 1.5 checked (before the review fixes).
       Stable emulator: `-no-window -gpu host` (`swiftshader_indirect` crashed within minutes). Not tried on a phone
 
 ## Done (wider "Pofuduk'a sor" + asking about a date, 2026-12-11; uncommitted, not released)
