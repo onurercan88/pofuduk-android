@@ -67,6 +67,7 @@ data class DayQuarter(
             WeatherCondition.THUNDERSTORM -> "Gök gürültülü"
             WeatherCondition.SNOW -> "Karlı"
             WeatherCondition.SLEET -> "Karla karışık"
+            WeatherCondition.HAIL -> "Dolu"
             WeatherCondition.WINDY -> "Rüzgârlı"
         }
 }
@@ -309,7 +310,7 @@ class DayOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEF
         internal fun condition(conditions: List<WeatherCondition>): WeatherCondition {
             val notable = listOf(
                 WeatherCondition.DRIZZLE, WeatherCondition.RAIN, WeatherCondition.HEAVY_RAIN, WeatherCondition.SLEET,
-                WeatherCondition.SNOW, WeatherCondition.THUNDERSTORM,
+                WeatherCondition.SNOW, WeatherCondition.HAIL, WeatherCondition.THUNDERSTORM,
             )
             notable.lastOrNull { it in conditions }?.let { return it }
             val cloudier = listOf(

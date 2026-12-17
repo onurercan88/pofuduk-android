@@ -41,11 +41,13 @@ enum class WeatherCondition {
     CLEAR, PARTLY_CLOUDY, CLOUDY, FOG,
     DRIZZLE, RAIN, HEAVY_RAIN, THUNDERSTORM,
     SNOW, SLEET,
+    /** Hail ("dolu"): only Apple Weather reports it on its own; the other sources count it as a thunderstorm or not at all. */
+    HAIL,
     WINDY;
 
     val isPrecipitation: Boolean
         get() = when (this) {
-            DRIZZLE, RAIN, HEAVY_RAIN, THUNDERSTORM, SNOW, SLEET -> true
+            DRIZZLE, RAIN, HEAVY_RAIN, THUNDERSTORM, SNOW, SLEET, HAIL -> true
             else -> false
         }
 }

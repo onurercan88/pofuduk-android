@@ -73,10 +73,14 @@ HomeViewModel ──► (Phase 1: MockWeatherData | Phase A2: CachedWeatherRepos
 - Android differs from iOS in one thing: the platform geocoder gives no time zone. `PlaceLookup` asks Open-Meteo
   (`OpenMeteoTimeZone`, coordinates only) for a matched place abroad; without it there is no place.
 - Hail and thunder (2026-12-17, port of iOS): `WeatherTopic.HAIL` / `THUNDER`, no longer part of the rain words. The
-  forecast has no hail of its own (`WeatherCondition` has `THUNDERSTORM` only), so a hail question is answered from the
-  thunderstorms and says so (it never says "no hail either"; a later day counts by its own forecast or by one of its
-  hours; "yıldırım"/"şimşek" only as whole words, "Yıldırım'da" is a Bursa district): `HAIL_PREFACE` first, `HAIL_CAVEAT` last when one was found, each once however many days
-  were asked. Without a day it looks at today and the coming days (`OutlookKind.HAIL/THUNDER`, regular forecast only:
+  question looks for hail first (`WeatherCondition.HAIL`: only Apple Weather reports it on its own, `AppleWeatherConditionMapper`
+  "hail" → `HAIL`; "sleet"/"wintryMix" stay `SLEET`; Open-Meteo 96/99 stay `THUNDERSTORM` on purpose, so a thunder question
+  never loses them) and ends with `HAIL_LOCAL_CAVEAT`. Only where the forecast shows none does it take the thunderstorms hail
+  comes with: `HAIL_PREFACE` first, `HAIL_CAVEAT` last, each once however many days were asked; with neither it says "dolu ve
+  gök gürültülü sağanak görünmüyor" (never a promise of no hail). A later day counts by its own forecast or by one of its
+  hours; "yıldırım"/"şimşek" only as whole words, "Yıldırım'da" is a Bursa district. Hail is precipitation and as severe as a
+  thunderstorm (`PrecipitationKind.HAIL`, stormy theme, "Dolu" notification, `UmbrellaAdvice.hasHail`, `WeatherIcon`).
+  Without a day it looks at today and the coming days (`OutlookKind.HAIL/THUNDER`, regular forecast only:
   the long-range report has no storm likelihood, so no button); with a day, `WeatherAnswerEngine.storm`. Named with rain
   or snow, or about going out, clothes, an umbrella or when it ends, the question keeps its old topic.
 

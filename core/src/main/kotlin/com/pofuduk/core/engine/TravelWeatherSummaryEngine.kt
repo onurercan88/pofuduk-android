@@ -114,6 +114,7 @@ class TravelWeatherSummaryEngine(
                 val noun = when (p.kind) {
                     PrecipitationKind.SNOW -> "kar"
                     PrecipitationKind.THUNDERSTORM -> "gök gürültülü sağanak"
+                    PrecipitationKind.HAIL -> "dolu"
                     else -> "yağış"
                 }
                 s += if (p.isLikely) "$part $noun bekleniyor." else "$part $noun ihtimali var."

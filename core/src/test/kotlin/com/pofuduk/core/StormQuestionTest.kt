@@ -23,8 +23,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Owner's report: "dolu ne zaman yağacak" was answered with the rain's talk. Hail has no data of its own in the
- * forecast: it is answered from the thunderstorms, and says so. Port of the iOS `StormQuestionTests`.
+ * Owner's report: "dolu ne zaman yağacak" was answered with the rain's talk. Hail is looked for in the forecast first;
+ * where it shows none, the answer comes from the thunderstorms hail comes with, and says so. Port of the iOS
+ * `StormQuestionTests`; the hail condition itself is in `HailConditionTest`.
  */
 class StormQuestionTest {
     private val parser = WeatherQueryParser()
@@ -161,11 +162,10 @@ class StormQuestionTest {
 
     @Test fun hailWithNoThunderstormSaysWhatItLooksAtAndThatNoneIsSeen() {
         val answer = text("Dolu ne zaman yağacak?", snapshot(days = dryDays))
-        assertTrue(answer.startsWith(WeatherOutlookEngine.HAIL_PREFACE), answer)
-        assertContains(answer, "Önümüzdeki 9 günde gök gürültülü sağanak görünmüyor.")
-        // The forecast has no hail of its own (Apple's hail is folded into sleet): "no hail either" is not said.
-        assertFalse(answer.contains("dolu da beklemiyorum"), answer)
+        assertTrue(answer.startsWith("Önümüzdeki 9 günde dolu ve gök gürültülü sağanak görünmüyor."), answer)
+        assertFalse(answer.contains("dolu da beklemiyorum"), "what the forecast shows is said, not a promise: $answer")
         assertContains(answer, "Daha uzak günler için şu an tahminim yok.")
+        assertFalse(answer.contains(WeatherOutlookEngine.HAIL_PREFACE), "nothing was found to stand in for hail")
         assertFalse(answer.contains(WeatherOutlookEngine.HAIL_CAVEAT), "no storm, nothing to be careful about")
         assertNull(briefing("Dolu ne zaman yağacak?", snapshot(days = dryDays)).action, "no long-range data for storms")
     }
@@ -174,7 +174,7 @@ class StormQuestionTest {
         // The owner's case: it rains now, and the answer must not be "Şu an yağmur var; sürüp sürmeyeceği kesin değil".
         val days = dryDays.toMutableList().also { it[3] = WeatherCondition.THUNDERSTORM to 70 }
         val answer = text("Dolu ne zaman yağacak?", snapshot(current = WeatherCondition.RAIN, days = days))
-        assertContains(answer, "Şu an yağmur var, gök gürültülü sağanak değil.")
+        assertTrue(answer.startsWith(WeatherOutlookEngine.HAIL_PREFACE), "no hail in the forecast, the storm stands in: $answer")
         assertContains(answer, "İlk gök gürültülü sağanak ihtimali Salı günü görünüyor; yağış ihtimali yüzde 70.")
         assertTrue(answer.endsWith(WeatherOutlookEngine.HAIL_CAVEAT), answer)
         assertFalse(answer.contains("sürüp sürmeyeceği kesin değil"), answer)
@@ -218,7 +218,7 @@ class StormQuestionTest {
         assertTrue(answer.endsWith(WeatherOutlookEngine.HAIL_CAVEAT), answer)
 
         val calm = text("Yarın dolu yağacak mı?", snapshot(days = dryDays))
-        assertContains(calm, "Yarın gök gürültülü sağanak görünmüyor.")
+        assertContains(calm, "Yarın dolu ve gök gürültülü sağanak görünmüyor.")
         assertFalse(calm.contains("dolu da beklemiyorum"), calm)
         assertFalse(calm.contains(WeatherOutlookEngine.HAIL_CAVEAT), calm)
     }
@@ -232,7 +232,7 @@ class StormQuestionTest {
             )
         }
         val answer = text("Yarın dolu yağacak mı?", rainy)
-        assertContains(answer, "Yarın gök gürültülü sağanak görünmüyor.")
+        assertContains(answer, "Yarın dolu ve gök gürültülü sağanak görünmüyor.")
         assertContains(answer, "yağmur bekleniyor")
     }
 
@@ -281,7 +281,7 @@ class StormQuestionTest {
 
         val afternoonStorm = snapshot(days = dryDays, hourly = stormyHours(15..17))
         val notEvening = text("Bu akşam dolu yağacak mı?", afternoonStorm)
-        assertContains(notEvening, "Bu akşam gök gürültülü sağanak görünmüyor.")
+        assertContains(notEvening, "Bu akşam dolu ve gök gürültülü sağanak görünmüyor.")
         assertFalse(notEvening.contains(WeatherOutlookEngine.HAIL_CAVEAT), notEvening)
 
         val eveningStorm = text("Bu akşam dolu yağacak mı?", snapshot(days = dryDays, hourly = stormyHours(19..19)))
@@ -302,7 +302,7 @@ class StormQuestionTest {
     @Test fun aStrayThunderstormHourIsNotAChance() {
         val stray = text("Dolu ne zaman yağacak?", snapshot(days = dryDays, hourly = stormyHours(15..17, probability = 20)))
         assertFalse(stray.contains("Bugün saat"), stray)
-        assertContains(stray, "Önümüzdeki 9 günde gök gürültülü sağanak görünmüyor.")
+        assertContains(stray, "Önümüzdeki 9 günde dolu ve gök gürültülü sağanak görünmüyor.")
     }
 
     @Test fun severalDaysSayTheHailPrefaceAndCaveatOnce() {
@@ -314,12 +314,14 @@ class StormQuestionTest {
         assertEquals(WeatherOutlookEngine.HAIL_CAVEAT, answer.last())
         assertEquals(1, answer.count { it == WeatherOutlookEngine.HAIL_PREFACE }, "preface once")
         assertEquals(1, answer.count { it == WeatherOutlookEngine.HAIL_CAVEAT }, "caveat once")
-        assertTrue(answer.any { it.startsWith("Bugün gök gürültülü sağanak görünmüyor") }, answer.joinToString(" "))
+        assertTrue(answer.any { it.startsWith("Bugün dolu ve gök gürültülü sağanak görünmüyor") }, answer.joinToString(" "))
         assertTrue(answer.any { it.contains("gök gürültülü sağanak bekleniyor") }, answer.joinToString(" "))
 
+        // Nothing found: no preface (nothing stands in for hail) and no caveat.
         val calm = briefing("Hafta sonu dolu yağacak mı?", snapshot(days = dryDays)).sentences
-        assertEquals(1, calm.count { it == WeatherOutlookEngine.HAIL_PREFACE })
+        assertFalse(calm.contains(WeatherOutlookEngine.HAIL_PREFACE))
         assertFalse(calm.contains(WeatherOutlookEngine.HAIL_CAVEAT))
+        assertEquals(2, calm.size, "one line for each day: $calm")
     }
 
     // Thunder
@@ -371,6 +373,6 @@ class StormQuestionTest {
         val hail = text("Dolu ne zaman yağacak?", wet)
         assertNotEquals(rain, hail)
         assertFalse(hail.contains("sürüp sürmeyeceği kesin değil"), hail)
-        assertTrue(hail.startsWith(WeatherOutlookEngine.HAIL_PREFACE), hail)
+        assertContains(hail, "dolu ve gök gürültülü sağanak görünmüyor")
     }
 }

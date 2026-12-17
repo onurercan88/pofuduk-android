@@ -137,6 +137,7 @@ class MorningBriefingEngine(
             val noun = when (p.kind) {
                 PrecipitationKind.SNOW -> "kar"
                 PrecipitationKind.THUNDERSTORM -> "gök gürültülü sağanak"
+                PrecipitationKind.HAIL -> "dolu"
                 else -> "yağmur"
             }
             if (p.isLikely) {

@@ -57,6 +57,7 @@ object TurkishFormatting {
         WeatherCondition.THUNDERSTORM -> "gök gürültülü sağanaklı"
         WeatherCondition.SNOW -> "karlı"
         WeatherCondition.SLEET -> "karla karışık yağmurlu"
+        WeatherCondition.HAIL -> "dolu yağışlı"
         WeatherCondition.WINDY -> "rüzgârlı"
     }
 }

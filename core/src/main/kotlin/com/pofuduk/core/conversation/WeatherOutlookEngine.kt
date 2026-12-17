@@ -17,7 +17,10 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.max
 
-/** What a "when will it ..." question asks about. [THUNDER], [HAIL]: thunderstorms; hail has no figures of its own. */
+/**
+ * What a "when will it ..." question asks about. [THUNDER]: thunderstorms; [HAIL]: hail, looked for first and, where the
+ * forecast shows none, taken from the thunderstorms it comes with.
+ */
 enum class OutlookKind { SNOW, SUNNY, RAIN, THUNDER, HAIL }
 
 /** One coming day of the long-range report, reduced to what such a question needs. */
@@ -67,15 +70,14 @@ class WeatherOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds
         val nearby = longRange.orEmpty().filter { !it.isPartial && offset(it.date) in 1..lastDailyOffset }
 
         val sentences = mutableListOf<String>()
-        // A hail answer starts by saying what it looks at and, when a thunderstorm was found, ends with what that does
-        // not tell.
+        // A hail answer looks for hail first. Only where the forecast shows none does it look at the thunderstorms hail
+        // comes with, and then says so and ends with what that does not tell.
         val isHail = kind == OutlookKind.HAIL
-        if (isHail) sentences += HAIL_PREFACE
         if (includeToday) {
             val (lead, answered) = todaySentences(kind, snapshot, now)
             sentences += lead
             if (answered) {
-                if (isHail) sentences += HAIL_CAVEAT
+                if (isHail) sentences += HAIL_LOCAL_CAVEAT
                 return WeatherOutlook(sentences, hasLongRange)
             }
         }
@@ -93,6 +95,10 @@ class WeatherOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds
         val beyond = "Daha uzak günler için şu an tahminim yok."
         val nothingAhead = "Sonraki günler için şu an tahminim yok."
         val uncertain = "O kadar uzak günler daha belirsiz."
+        // A day counts by its own forecast or by one of its hours: a rainy day may have a thunderstorm or hail in it.
+        fun hoursOf(day: DailyForecast) = snapshot.hourly.filter { it.time.isSameDay(day.date, zone) }
+        fun stormHour(day: DailyForecast) = firstStormHour(hoursOf(day))
+        fun hailHour(day: DailyForecast) = firstHailHour(hoursOf(day))
 
         when (kind) {
             OutlookKind.SNOW -> {
@@ -152,22 +158,47 @@ class WeatherOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds
                 }
             }
 
-            OutlookKind.THUNDER, OutlookKind.HAIL -> {
+            OutlookKind.THUNDER -> {
                 // Only the regular forecast says thunderstorms: the long-range report has rain and snow likelihoods only.
-                // A day counts by its own forecast or by one of its hours: a rainy day may have a thunderstorm in it.
-                fun stormHour(day: DailyForecast) =
-                    firstStormHour(snapshot.hourly.filter { it.time.isSameDay(day.date, zone) })
                 val stormDay = ahead.firstOrNull { isStorm(it) || stormHour(it) != null }
                 if (stormDay != null) {
                     val percent = stormHour(stormDay)?.precipitationProbability ?: stormDay.precipitationProbability
                     sentences += "İlk gök gürültülü sağanak ihtimali ${`when`(stormDay.date)} görünüyor${chance(percent)}."
-                    if (isHail) sentences += HAIL_CAVEAT
                 } else if (lastDailyOffset > 0) {
-                    // Not "no hail either": the forecast has no hail of its own, and Apple's hail is folded into sleet.
                     sentences += "Önümüzdeki $lastDailyOffset günde gök gürültülü sağanak görünmüyor."
                     sentences += beyond
                 } else {
                     sentences += nothingAhead
+                }
+            }
+
+            OutlookKind.HAIL -> {
+                // Hail has its own entry in the regular forecast only (Apple Weather); the long-range report has none.
+                val hailDay = ahead.firstOrNull { isHailDay(it) || hailHour(it) != null }
+                if (hailDay != null) {
+                    val percent = hailHour(hailDay)?.precipitationProbability ?: hailDay.precipitationProbability
+                    sentences += "İlk dolu ihtimali ${`when`(hailDay.date)} görünüyor${chance(percent)}."
+                    sentences += HAIL_LOCAL_CAVEAT
+                } else {
+                    // None in the forecast: the thunderstorms hail comes with, today first. Not "no hail": other
+                    // sources do not report it on its own.
+                    val today = if (includeToday) todaySentences(OutlookKind.THUNDER, snapshot, now) else emptyList<String>() to false
+                    val stormDay = ahead.firstOrNull { isStorm(it) || stormHour(it) != null }
+                    if (today.second) {
+                        sentences += HAIL_PREFACE
+                        sentences += today.first
+                        sentences += HAIL_CAVEAT
+                    } else if (stormDay != null) {
+                        val percent = stormHour(stormDay)?.precipitationProbability ?: stormDay.precipitationProbability
+                        sentences += HAIL_PREFACE
+                        sentences += "İlk gök gürültülü sağanak ihtimali ${`when`(stormDay.date)} görünüyor${chance(percent)}."
+                        sentences += HAIL_CAVEAT
+                    } else if (lastDailyOffset > 0) {
+                        sentences += "Önümüzdeki $lastDailyOffset günde dolu ve gök gürültülü sağanak görünmüyor."
+                        sentences += beyond
+                    } else {
+                        sentences += nothingAhead
+                    }
                 }
             }
 
@@ -233,6 +264,23 @@ class WeatherOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds
         return "$day$time gök gürültülü sağanak ${if (likely) "bekleniyor" else "ihtimali var"}."
     }
 
+    /** The first of these hours with hail in the forecast that is more than a stray chance. */
+    internal fun firstHailHour(hours: List<HourlyForecast>): HourlyForecast? =
+        hours.firstOrNull {
+            it.condition == WeatherCondition.HAIL &&
+                (it.precipitationProbability ?: 100) >= thresholds.possiblePrecipitationProbability
+        }
+
+    /**
+     * "Bugün saat 17.00 civarında dolu bekleniyor."; "ihtimali var" below the likely threshold.
+     * [timed]: false when [day] already says the hour.
+     */
+    internal fun hailSentence(hour: HourlyForecast, day: String, snapshot: WeatherSnapshot, timed: Boolean = true): String {
+        val likely = (hour.precipitationProbability ?: 100) >= thresholds.likelyPrecipitationProbability
+        val time = if (timed) " saat ${TurkishFormatting.clockTime(hour.time, snapshot.place.timeZone)} civarında" else ""
+        return "$day$time dolu ${if (likely) "bekleniyor" else "ihtimali var"}."
+    }
+
     /**
      * How it is now and today for the asked kind. The second value: that settles the question (snow is falling or
      * coming today), the coming days need not be searched.
@@ -244,7 +292,14 @@ class WeatherOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds
         val hoursLeft = snapshot.hourly.filter { it.time.isSameDay(now, zone) && !it.time.isBefore(hourStart) }
         return when (kind) {
             OutlookKind.RAIN -> emptyList<String>() to false
-            OutlookKind.THUNDER, OutlookKind.HAIL -> {
+            OutlookKind.HAIL -> {
+                // Hail only: the thunderstorms it comes with are looked at by the caller, once no hail is found.
+                if (current.condition == WeatherCondition.HAIL) return listOf("Şu an dolu yağıyor.") to true
+                val hour = firstHailHour(hoursLeft)
+                if (hour != null) return listOf(hailSentence(hour, "Bugün", snapshot)) to true
+                emptyList<String>() to false
+            }
+            OutlookKind.THUNDER -> {
                 if (current.condition == WeatherCondition.THUNDERSTORM) return listOf("Şu an gök gürültülü sağanak var.") to true
                 val hour = firstStormHour(hoursLeft)
                 if (hour != null) return listOf(stormSentence(hour, "Bugün", snapshot)) to true
@@ -309,6 +364,7 @@ class WeatherOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds
     private fun isSnow(day: DailyForecast) = day.condition == WeatherCondition.SNOW && isConfirmed(day)
     private fun isSleet(day: DailyForecast) = day.condition == WeatherCondition.SLEET && isConfirmed(day)
     private fun isStorm(day: DailyForecast) = day.condition == WeatherCondition.THUNDERSTORM && isConfirmed(day)
+    private fun isHailDay(day: DailyForecast) = day.condition == WeatherCondition.HAIL && isConfirmed(day)
     private fun isWet(day: DailyForecast) = day.condition.isPrecipitation && isConfirmed(day)
     private fun isSunny(day: DailyForecast) = isSunnySky(day.condition) && isDry(day)
     private fun isDry(day: DailyForecast) = !day.condition.isPrecipitation &&
@@ -317,11 +373,12 @@ class WeatherOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds
     companion object {
         /** Said when the long-range screen can show the detail: the answer's button opens it. */
         const val DETAIL_SENTENCE = "Ayrıntıyı \"Önümüzdeki Günlerde Hava Nasıl?\" ekranında görebilirsin."
-        /** Said first in every hail answer: the forecast has hail in no field of its own, so what follows is the thunderstorms. */
-        const val HAIL_PREFACE = "Dolu genelde gök gürültülü sağanakla gelir ve ayrı bir dolu tahmini yok; " +
-            "o yüzden gök gürültülü sağanağa bakıyorum."
-        /** Said last when a thunderstorm was found: that it comes does not say where or when the hail falls. */
+        /** Said first when the forecast shows no hail but a thunderstorm was found: what follows is the thunderstorms. */
+        const val HAIL_PREFACE = "Tahminde dolu görünmüyor; dolu genelde gök gürültülü sağanakla geldiği için ona bakıyorum."
+        /** Said last in such an answer: that a thunderstorm comes does not say where or when the hail falls. */
         const val HAIL_CAVEAT = "Dolunun ne zaman ve nerede düşeceğini önceden söyleyemem."
+        /** Said last when the forecast itself shows hail. */
+        const val HAIL_LOCAL_CAVEAT = "Dolu çok yerel olur; tam yerini önceden söyleyemem."
         /** From this share (%) of the long-range scenarios a day counts as snowy. */
         const val SNOWY_CHANCE = 30
         /** Up to this share (%) of scenarios with rain a long-range day counts as dry. */

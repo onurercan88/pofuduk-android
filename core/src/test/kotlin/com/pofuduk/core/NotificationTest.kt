@@ -99,6 +99,13 @@ class RainNotificationEngineTest {
         assertEquals(NotificationCategory.SEVERE_WEATHER, plan(rainAt(15, condition = WeatherCondition.THUNDERSTORM)).firstOrNull()?.category)
     }
 
+    @Test fun hailIsASevereWeatherNoticeOfItsOwn() {
+        val planned = plan(rainAt(15, condition = WeatherCondition.HAIL)).firstOrNull()
+        assertEquals(NotificationCategory.SEVERE_WEATHER, planned?.category)
+        assertEquals("Dolu", planned?.title)
+        assertTrue(planned?.body?.contains("dolu bekleniyor") == true, planned?.body)
+    }
+
     @Test fun severeOfficialWarningHasPriorityAndBreaksQuietHours() {
         val night = TestClock.date(23)
         val snap = TestClock.snapshot(TestClock.hours { _, t -> hourly(t, 12.0, RAIN, 90, 2.0) }, now = night)

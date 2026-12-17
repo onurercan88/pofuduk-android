@@ -32,7 +32,8 @@ object AppleWeatherConditionMapper {
         "isolatedThunderstorms", "scatteredThunderstorms", "thunderstorms", "strongStorms",
         "tropicalStorm", "hurricane" -> WeatherCondition.THUNDERSTORM
         "snow", "heavySnow", "flurries", "sunFlurries", "blizzard", "blowingSnow" -> WeatherCondition.SNOW
-        "sleet", "wintryMix", "hail" -> WeatherCondition.SLEET
+        "sleet", "wintryMix" -> WeatherCondition.SLEET
+        "hail" -> WeatherCondition.HAIL
         else -> null
     }
 }
@@ -77,7 +78,7 @@ object CurrentConditionsReconciler {
         WeatherCondition.DRIZZLE -> 1
         WeatherCondition.RAIN, WeatherCondition.SNOW, WeatherCondition.SLEET -> 2
         WeatherCondition.HEAVY_RAIN -> 3
-        WeatherCondition.THUNDERSTORM -> 4
+        WeatherCondition.THUNDERSTORM, WeatherCondition.HAIL -> 4
         else -> 0
     }
 }

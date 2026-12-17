@@ -239,9 +239,12 @@ Updated: 2026-11-20
       world cities in the location picker
 - [x] 845 core tests green (4 skipped). Emulator, debug, sample weather: snow question + button + screen, Üsküdar and
       Heidelberg found by the real geocoder, an unknown name said not found, picker search. Not tried on a phone
-- [x] 2026-12-17 hail and thunder (port of the iOS change, uncommitted): `WeatherTopic.HAIL` / `THUNDER`, answered from the
-      thunderstorms of the forecast (no hail field exists), never claims "no hail"; 874 core tests green (4 skipped)
-- [ ] Before a release: the public privacy page (`docs/gizlilik.html`) needs the two new rows of `PRIVACY.md`
+- [x] 2026-12-17 hail and thunder (port of the iOS change, committed locally `cf5474b`): `WeatherTopic.HAIL` / `THUNDER`,
+      never claims "no hail"
+- [x] 2026-12-17 real `WeatherCondition.HAIL` (Apple's "hail" no longer folded into sleet; Open-Meteo 96/99 stay thunderstorm):
+      hail questions look for hail first, then the thunderstorms it comes with; kind, stormy theme, "Dolu" notification,
+      umbrella warning, `WeatherIcon`; 892 core tests green (4 skipped), independent review done and fixed; `:app:compileDebugKotlin` builds
+- [x] 2026-12-17 `docs/gizlilik.html` got the two new rows of `PRIVACY.md`, date 17 Aralık 2026; published on push
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)

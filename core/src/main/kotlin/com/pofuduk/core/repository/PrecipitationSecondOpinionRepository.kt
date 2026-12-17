@@ -56,6 +56,7 @@ object PrecipitationMerger {
         val observation = CurrentConditionsObservation(condition = second.current.condition, observedAt = second.current.time)
         var current = CurrentConditionsReconciler.reconcile(primary.current, observation, now)
         if (second.current.condition == WeatherCondition.SNOW && current.condition != WeatherCondition.THUNDERSTORM &&
+            current.condition != WeatherCondition.HAIL &&
             abs(now.secondsSince(second.current.time)) <= CurrentConditionsReconciler.MAX_OBSERVATION_AGE
         ) {
             current = current.copy(condition = WeatherCondition.SNOW)
@@ -71,6 +72,7 @@ object PrecipitationMerger {
                 (current.condition == WeatherCondition.SNOW && hour.time == hourStart)
             fun nameSnow(value: HourlyForecast): HourlyForecast {
                 if (!snow || value.condition == WeatherCondition.SNOW || value.condition == WeatherCondition.THUNDERSTORM ||
+                    value.condition == WeatherCondition.HAIL ||
                     !(value.condition.isPrecipitation || engine.isWetCandidate(value))
                 ) {
                     return value
@@ -121,7 +123,8 @@ object PrecipitationMerger {
                 )
             } ?: original
             if (!day.condition.isPrecipitation || day.condition == WeatherCondition.SNOW ||
-                day.condition == WeatherCondition.THUNDERSTORM || date !in checkedDays ||
+                day.condition == WeatherCondition.THUNDERSTORM || day.condition == WeatherCondition.HAIL ||
+                date !in checkedDays ||
                 second.daily.none { it.condition == WeatherCondition.SNOW && it.date.localDate(zone) == date }
             ) {
                 return@map day

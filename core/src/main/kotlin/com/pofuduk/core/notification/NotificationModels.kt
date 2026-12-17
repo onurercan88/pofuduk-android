@@ -22,7 +22,7 @@ enum class NotificationCategory {
             RAIN_SOON -> "Yağmur başlamadan haber ver"
             HEAVY_RAIN -> "Kuvvetli yağış"
             STRONG_WIND -> "Kuvvetli rüzgâr"
-            SEVERE_WEATHER -> "Gök gürültülü sağanak"
+            SEVERE_WEATHER -> "Gök gürültülü sağanak ve dolu"
             MGM_WARNING -> "Resmi MGM uyarıları"
             MORNING_BRIEFING -> "Pofuduk Günaydın"
             TEMPERATURE_CHANGE -> "Belirgin sıcaklık değişimi"

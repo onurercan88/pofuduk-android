@@ -20,7 +20,7 @@ import java.time.Instant
 import kotlin.math.abs
 import kotlin.math.max
 
-enum class PrecipitationKind { RAIN, SNOW, SLEET, THUNDERSTORM }
+enum class PrecipitationKind { RAIN, SNOW, SLEET, THUNDERSTORM, HAIL }
 
 enum class PrecipitationIntensity {
     /** Amount data missing and condition not specific → never call it heavy. */
@@ -149,7 +149,7 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
         // "yağmur ihtimali" because most of the following hours say rain.
         val precipitation = precipitationOutlook(remaining, dayEnd)?.let {
             if (snapshot.current.condition == WeatherCondition.SNOW && !it.start.isAfter(now) &&
-                it.kind != PrecipitationKind.THUNDERSTORM
+                it.kind != PrecipitationKind.THUNDERSTORM && it.kind != PrecipitationKind.HAIL
             ) {
                 it.copy(kind = PrecipitationKind.SNOW)
             } else {
@@ -283,6 +283,7 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
 
         val kind = when {
             run.any { it.condition == WeatherCondition.THUNDERSTORM } -> PrecipitationKind.THUNDERSTORM
+            run.any { it.condition == WeatherCondition.HAIL } -> PrecipitationKind.HAIL
             run.count { it.condition == WeatherCondition.SNOW } * 2 > run.size -> PrecipitationKind.SNOW
             run.any { it.condition == WeatherCondition.SLEET } -> PrecipitationKind.SLEET
             else -> PrecipitationKind.RAIN
@@ -357,17 +358,17 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
             return "Gün sonuna kadar toplam yaklaşık ${mm.roundedInt()} milimetre yağış bekleniyor."
         }
 
-        /** drizzle 1 · rain/snow/sleet 2 · heavy 3 · thunderstorm 4 */
+        /** drizzle 1 · rain/snow/sleet 2 · heavy 3 · thunderstorm and hail 4 */
         internal fun strength(condition: WeatherCondition): Int = when (condition) {
             WeatherCondition.DRIZZLE -> 1
             WeatherCondition.HEAVY_RAIN -> 3
-            WeatherCondition.THUNDERSTORM -> 4
+            WeatherCondition.THUNDERSTORM, WeatherCondition.HAIL -> 4
             else -> if (condition.isPrecipitation) 2 else 0
         }
 
         /** Unknown intensity counts as ordinary (2) so it never claims "heavier". */
         internal fun strength(outlook: PrecipitationOutlook): Int {
-            if (outlook.kind == PrecipitationKind.THUNDERSTORM) return 4
+            if (outlook.kind == PrecipitationKind.THUNDERSTORM || outlook.kind == PrecipitationKind.HAIL) return 4
             return when (outlook.intensity) {
                 PrecipitationIntensity.HEAVY -> 3
                 PrecipitationIntensity.LIGHT -> 1
@@ -383,7 +384,9 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
             leadTimeSeconds: Double = THEME_PRECIPITATION_LEAD_TIME,
         ): WeatherTheme {
             val imminent = precipitation?.takeIf { it.isLikely && it.start.secondsSince(now) <= leadTimeSeconds }
-            if (current.condition == WeatherCondition.THUNDERSTORM || imminent?.kind == PrecipitationKind.THUNDERSTORM) {
+            if (current.condition == WeatherCondition.THUNDERSTORM || imminent?.kind == PrecipitationKind.THUNDERSTORM ||
+                current.condition == WeatherCondition.HAIL || imminent?.kind == PrecipitationKind.HAIL
+            ) {
                 return WeatherTheme.STORMY
             }
             if (current.condition == WeatherCondition.SNOW || current.condition == WeatherCondition.SLEET ||

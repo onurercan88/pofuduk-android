@@ -162,6 +162,7 @@ class CrossCheckTest {
         assertEquals(WeatherCondition.HEAVY_RAIN, m.condition("heavyRain"))
         assertEquals(WeatherCondition.THUNDERSTORM, m.condition("scatteredThunderstorms"))
         assertEquals(WeatherCondition.SLEET, m.condition("wintryMix"))
+        assertEquals(WeatherCondition.HAIL, m.condition("hail"))
         assertEquals(WeatherCondition.SNOW, m.condition("flurries"))
         assertEquals(WeatherCondition.FOG, m.condition("haze"))
         assertNull(m.condition("somethingNew"))

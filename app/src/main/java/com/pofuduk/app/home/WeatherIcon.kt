@@ -71,6 +71,13 @@ fun WeatherIcon(condition: WeatherCondition, night: Boolean, modifier: Modifier 
                 drawLine(drop, Offset(w * 0.36f, w * 0.68f), Offset(w * 0.31f, w * 0.88f), w * 0.07f, StrokeCap.Round)
                 drawFlakes(listOf(0.62f), drop)
             }
+            WeatherCondition.HAIL -> {
+                // Cloud with a few round stones, the way snow has flakes.
+                drawCloud(Offset(w * 0.5f, w * 0.36f), w * 0.9f, cloud)
+                listOf(0.32f to 0.72f, 0.52f to 0.86f, 0.70f to 0.70f).forEach { (x, y) ->
+                    drawCircle(drop, w * 0.065f, Offset(w * x, w * y))
+                }
+            }
             WeatherCondition.WINDY -> {
                 val stroke = Stroke(w * 0.07f, cap = StrokeCap.Round)
                 listOf(0.3f to 0.7f, 0.5f to 0.9f, 0.7f to 0.6f).forEach { (y, len) ->

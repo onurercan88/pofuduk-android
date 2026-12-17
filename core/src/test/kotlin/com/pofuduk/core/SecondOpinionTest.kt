@@ -158,6 +158,23 @@ class SecondOpinionTest {
         assertEquals(WeatherCondition.CLOUDY, merged.daily[0].condition)
     }
 
+    /** Hail stays hail like a thunderstorm does: the second source's snow does not rename it (now, hours, or the day). */
+    @Test fun secondSourceSnowDoesNotRenameHail() {
+        val apple = cold(
+            WeatherDataSource.APPLE_WEATHER, current = WeatherCondition.HAIL, day = WeatherCondition.HAIL,
+            wet = mapOf(9 to (WeatherCondition.HAIL to 70), 10 to (WeatherCondition.HAIL to 60)),
+        )
+        val openMeteo = cold(
+            WeatherDataSource.OPEN_METEO, current = WeatherCondition.SNOW, day = WeatherCondition.SNOW,
+            wet = mapOf(9 to (WeatherCondition.SNOW to 60), 10 to (WeatherCondition.SNOW to 60)),
+        )
+        val merged = PrecipitationMerger.merge(apple, openMeteo, now)
+        assertEquals(WeatherCondition.HAIL, merged.current.condition)
+        assertEquals(WeatherCondition.HAIL, merged.hourly[9].condition)
+        assertEquals(WeatherCondition.HAIL, merged.hourly[10].condition)
+        assertEquals(WeatherCondition.HAIL, merged.daily[0].condition)
+    }
+
     /** The "Yarın" card shows tomorrow evening on its own, more than 24 hours ahead in the morning. */
     @Test fun tomorrowEveningIsCheckedAndTheDayAfterIsNot() {
         fun snapshot(source: WeatherDataSource, wet: Set<Int>): WeatherSnapshot {

@@ -97,6 +97,11 @@ class RainNotificationEngine(
                         "Gök gürültülü sağanak",
                         "$w $place gök gürültülü sağanak bekleniyor$prob. Açık alanlarda dikkatli ol. $source", false,
                     )
+                    p.kind == PrecipitationKind.HAIL -> PlannedNotification(
+                        key(NotificationCategory.SEVERE_WEATHER, p.start), NotificationCategory.SEVERE_WEATHER, pFire,
+                        "Dolu",
+                        "$w $place dolu bekleniyor$prob. Açık alanlarda dikkatli ol. $source", false,
+                    )
                     p.intensity == PrecipitationIntensity.HEAVY -> PlannedNotification(
                         key(NotificationCategory.HEAVY_RAIN, p.start), NotificationCategory.HEAVY_RAIN, pFire,
                         "Kuvvetli yağış bekleniyor",

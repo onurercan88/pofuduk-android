@@ -167,6 +167,7 @@ class CharacterPersonalityEngine(
             WeatherCondition.THUNDERSTORM -> "gök gürültülü sağanak"
             WeatherCondition.SNOW -> "kar"
             WeatherCondition.SLEET -> "karla karışık yağmur"
+            WeatherCondition.HAIL -> "dolu"
             else -> "yağış"
         }
         val percent = t.precipitationProbability?.let { ", ihtimali yüzde $it" } ?: ""
@@ -223,6 +224,7 @@ class CharacterPersonalityEngine(
             PrecipitationKind.SNOW -> "kar"
             PrecipitationKind.SLEET -> "karla karışık yağmur"
             PrecipitationKind.THUNDERSTORM -> "gök gürültülü sağanak"
+            PrecipitationKind.HAIL -> "dolu"
         }
 
         // Precipitating now while the forecast's period starts later (the forecast missed this shower).
@@ -257,10 +259,11 @@ class CharacterPersonalityEngine(
                 "Şu sıralar $nowNoun var$lasting."
             }
             relation == LaterPrecipitationRelation.INTENSIFIES && nowNoun != null -> {
-                val change = if (p.kind == PrecipitationKind.THUNDERSTORM && a.current.condition != WeatherCondition.THUNDERSTORM) {
-                    "gök gürültülü sağanağa dönmesi"
-                } else {
-                    "kuvvetlenmesi"
+                val change = when {
+                    p.kind == PrecipitationKind.THUNDERSTORM && a.current.condition != WeatherCondition.THUNDERSTORM ->
+                        "gök gürültülü sağanağa dönmesi"
+                    p.kind == PrecipitationKind.HAIL && a.current.condition != WeatherCondition.HAIL -> "doluya dönmesi"
+                    else -> "kuvvetlenmesi"
                 }
                 "Şu sıralar $nowNoun var; saat $start civarında $change bekleniyor$durationText."
             }
@@ -272,6 +275,7 @@ class CharacterPersonalityEngine(
 
         when {
             p.kind == PrecipitationKind.THUNDERSTORM -> result += "Gök gürültüsü sırasında açık alanlarda bulunmamaya özen göster."
+            p.kind == PrecipitationKind.HAIL -> result += "Dolu sırasında açık alanlarda bulunmamaya özen göster."
             p.intensity == PrecipitationIntensity.HEAVY -> result += "Yağışın yer yer kuvvetli olması bekleniyor."
             p.intensity == PrecipitationIntensity.MODERATE -> result += "Orta şiddette bir yağış bekleniyor."
             p.intensity == PrecipitationIntensity.LIGHT -> result += "Hafif bir yağış bekleniyor."
@@ -292,6 +296,7 @@ class CharacterPersonalityEngine(
             WeatherCondition.THUNDERSTORM -> "gök gürültülü sağanak"
             WeatherCondition.SNOW -> "kar"
             WeatherCondition.SLEET -> "karla karışık yağmur"
+            WeatherCondition.HAIL -> "dolu"
             else -> null
         }
     }

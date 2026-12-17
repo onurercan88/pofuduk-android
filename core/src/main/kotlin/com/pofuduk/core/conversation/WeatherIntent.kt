@@ -33,9 +33,9 @@ enum class WeatherTopic {
     /** "Ne zaman güneşli günler olacak?", "Hava ne zaman açılacak?". */
     SUNNY,
     /**
-     * "Dolu ne zaman yağacak?", "Dolu var mı?": the forecast has no hail of its own, so it is answered from the
-     * thunderstorms it shows (hail falls from them) and says so. Never answered with the rain talk. Without a day named
-     * it looks at the coming days.
+     * "Dolu ne zaman yağacak?", "Dolu var mı?": looks for hail in the forecast first (`WeatherCondition.HAIL`, Apple
+     * Weather only); where it shows none, it is answered from the thunderstorms hail comes with and says so. Never
+     * answered with the rain talk. Without a day named it looks at the coming days.
      */
     HAIL,
     /** "Gök gürültüsü olacak mı?", "Yıldırım düşer mi?": the thunderstorms of the forecast, with the same look ahead. */

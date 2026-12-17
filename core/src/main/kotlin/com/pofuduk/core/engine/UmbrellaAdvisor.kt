@@ -28,6 +28,8 @@ data class UmbrellaAdvice(
     /** Hourly data reaches the end of the period, so "dry the rest of the time" can be said. */
     val isComplete: Boolean,
     val hasThunder: Boolean,
+    /** Some wet hour has hail in the forecast: an umbrella is not enough against it. */
+    val hasHail: Boolean = false,
     /** Some hour is heavy by its amount, or by the provider's condition when there is none. */
     val hasHeavyRain: Boolean,
     internal val hourCount: Int,
@@ -146,6 +148,7 @@ data class UmbrellaAdvice(
     private fun strength(phrasing: Phrasing): List<String> = when {
         phrasing != Phrasing.STANDALONE -> emptyList()
         hasThunder -> listOf("Gök gürültülü sağanak olabilir; o sırada açık alanda kalma.")
+        hasHail -> listOf("Dolu olabilir; şemsiye yetmez, o sırada kapalı bir yerde kal.")
         hasHeavyRain -> listOf("Yer yer kuvvetli yağış olabilir.")
         else -> emptyList()
     }
@@ -202,6 +205,7 @@ class UmbrellaAdvisor(val thresholds: WeatherThresholds = WeatherThresholds.DEFA
             periodEnd = periodEnd,
             isComplete = hours.lastOrNull()?.let { !it.time.isBefore(periodEnd.minusSeconds(3600)) } ?: false,
             hasThunder = hours.any { isWet(it) && it.condition == WeatherCondition.THUNDERSTORM },
+            hasHail = hours.any { isWet(it) && it.condition == WeatherCondition.HAIL },
             hasHeavyRain = hours.any { hour ->
                 isWet(hour) && (hour.precipitationMm?.let { it >= thresholds.heavyRainMmPerHour }
                     ?: (hour.condition == WeatherCondition.HEAVY_RAIN))

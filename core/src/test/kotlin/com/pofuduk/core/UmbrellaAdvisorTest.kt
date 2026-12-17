@@ -186,6 +186,15 @@ class UmbrellaAdvisorTest {
         )
     }
 
+    @Test fun hailIsWarnedAboutBecauseAnUmbrellaIsNotEnough() {
+        assertTrue(
+            words(mapOf(15 to 90), hour = 8, condition = WeatherCondition.HAIL).any { it.startsWith("Dolu olabilir") },
+        )
+        assertFalse(
+            words(mapOf(15 to 90), hour = 8, condition = WeatherCondition.RAIN).any { it.startsWith("Dolu olabilir") },
+        )
+    }
+
     /**
      * The owner's morning (2026-12-11): a passing shower now, a 30 % day, dry afterwards. The old closing line
      * said "take an umbrella" without a word about when.
