@@ -92,9 +92,9 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         val askedDate = if (query.date is DateReference.CalendarDay) requested.firstOrNull() else null
 
         // "Kar ne zaman yağacak?", "Ne zaman güneşli günler olacak?": no day named, so the coming days are looked at.
-        if (query.looksAhead && (query.topic == WeatherTopic.SNOW || query.topic == WeatherTopic.SUNNY)) {
-            val kind = if (query.topic == WeatherTopic.SNOW) OutlookKind.SNOW else OutlookKind.SUNNY
-            return outlookBriefing(outlooks.outlook(kind, snapshot, longRange, now), query, snapshot, now, theme)
+        val outlookKind = outlookKindOf(query.topic)
+        if (query.looksAhead && outlookKind != null) {
+            return outlookBriefing(outlooks.outlook(outlookKind, snapshot, longRange, now), query, snapshot, now, theme)
         }
 
         if (askedDate != null && askedDate.localDate(zone).isBefore(now.localDate(zone))) {
@@ -120,15 +120,28 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
 
         val sentences = mutableListOf<String>()
         var rainOutlook: WeatherOutlook? = null
+        var stormFound = false
         for (day in covered) {
             val ctx = DayContext(day, snapshot, now, query.dayPart, multiDay = covered.size > 1, dated = askedDate != null)
-            sentences += answer(query.topic, ctx)
+            if (query.topic == WeatherTopic.HAIL || query.topic == WeatherTopic.THUNDER) {
+                val result = storm(ctx)
+                sentences += result.first
+                stormFound = stormFound || result.second
+            } else {
+                sentences += answer(query.topic, ctx)
+            }
             // "Yağmur ne zaman yağacak?" and none is coming today: the next rain is told too.
             if (query.topic == WeatherTopic.RAIN_TIMING && query.looksAhead && covered.size == 1 && rainLooksAhead(ctx)) {
                 val next = outlooks.outlook(OutlookKind.RAIN, snapshot, longRange, now, includeToday = false)
                 sentences += next.sentences
                 rainOutlook = next
             }
+        }
+        // Said once, however many days were asked: what the answer looks at, and, when a thunderstorm was found, what it
+        // does not tell.
+        if (query.topic == WeatherTopic.HAIL) {
+            sentences.add(0, WeatherOutlookEngine.HAIL_PREFACE)
+            if (stormFound) sentences += WeatherOutlookEngine.HAIL_CAVEAT
         }
         if (covered.size < requested.size) sentences += "Sonraki günler için tahmin henüz yayımlanmadı."
         rainOutlook?.let {
@@ -256,6 +269,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         WeatherTopic.SUNNY,
         -> overview(c)
         WeatherTopic.SNOW -> snow(c)
+        WeatherTopic.HAIL, WeatherTopic.THUNDER -> storm(c).first
         WeatherTopic.FEELS_LIKE -> listOf(feelsLike(c) ?: noData(c))
         WeatherTopic.HUMIDITY -> listOf(humidity(c) ?: noData(c))
         WeatherTopic.SUN -> listOf(sun(c) ?: noData(c))
@@ -481,6 +495,63 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 else listOf("${c.label} kar beklenmiyor.")
             }
         }
+    }
+
+    /** The topics that look at the coming days when no day is named. */
+    private fun outlookKindOf(topic: WeatherTopic): OutlookKind? = when (topic) {
+        WeatherTopic.SNOW -> OutlookKind.SNOW
+        WeatherTopic.SUNNY -> OutlookKind.SUNNY
+        WeatherTopic.HAIL -> OutlookKind.HAIL
+        WeatherTopic.THUNDER -> OutlookKind.THUNDER
+        else -> null
+    }
+
+    /**
+     * A hail or thunder question about a named day: the thunderstorm when one is coming, otherwise that none is. The
+     * second value: a thunderstorm is expected that day. The hail preface and caveat are not here: `compose` says them
+     * once for all the days asked.
+     */
+    private fun storm(c: DayContext): Pair<List<String>, Boolean> {
+        // Not "no hail either": the forecast has no hail of its own, and Apple's hail is folded into sleet.
+        val none = "${c.label} gök gürültülü sağanak görünmüyor."
+        val hours = c.hours
+        val current = c.snapshot.current
+        if (hours.isNotEmpty()) {
+            if (c.precipitatingNow && current.condition == WeatherCondition.THUNDERSTORM) {
+                return listOf("Şu an gök gürültülü sağanak var.") to true
+            }
+            val first = outlooks.firstStormHour(hours)
+            if (first != null) {
+                return listOf(outlooks.stormSentence(first, c.label, c.snapshot, timed = c.dayPart !is DayPart.Hour)) to true
+            }
+            // The day's own forecast says thunderstorm, the hours do not: do not say "none" over a doubtful forecast. Not
+            // for today, whose figures also cover the hours that have passed.
+            val day = c.daily
+            if (!c.isToday && c.dayPart == null && day != null && day.condition == WeatherCondition.THUNDERSTORM &&
+                (day.precipitationProbability ?: 100) >= thresholds.possiblePrecipitationProbability
+            ) {
+                val chance = day.precipitationProbability?.let { " Yağış ihtimali yüzde $it." } ?: ""
+                return listOf("${c.label} gök gürültülü sağanak ihtimali var.$chance") to true
+            }
+            val out = mutableListOf(none)
+            val noun = CharacterPersonalityEngine.precipitationNoun(current.condition)
+            if (c.precipitatingNow && noun != null) {
+                out += "Şu an $noun var, gök gürültülü sağanak değil."
+            } else if (summary.precipitationOutlook(hours) != null) {
+                out += rain(c, timing = false, repeatLabel = false)
+            }
+            return out to false
+        }
+        val day = c.daily ?: return listOf(noData(c)) to false
+        val probability = day.precipitationProbability?.let { " Yağış ihtimali yüzde $it." } ?: ""
+        if (day.condition == WeatherCondition.THUNDERSTORM &&
+            (day.precipitationProbability ?: 100) >= thresholds.possiblePrecipitationProbability
+        ) {
+            return listOf("${c.label} gök gürültülü sağanak ihtimali var.$probability") to true
+        }
+        // A doubtful thunderstorm day is "none"; it must not be named again as a chance.
+        val noun = if (day.condition == WeatherCondition.THUNDERSTORM) null else CharacterPersonalityEngine.precipitationNoun(day.condition)
+        return (if (noun != null) listOf(none, "${c.label} $noun ihtimali var.$probability") else listOf(none)) to false
     }
 
     private fun umbrella(c: DayContext): List<String> {

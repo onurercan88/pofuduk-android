@@ -168,12 +168,11 @@ class WeatherQueryParser {
         if (has(arrayOf("detayli hava analiz", "detayli analiz", "uzun vadeli", "uzun vade", "onumuzdeki gunlerde hava"))) {
             return WeatherTopic.LONG_RANGE
         }
-        val rainWords = has(
-            arrayOf(
-                "yagmur", "yagis", "yagacak", "yagar", "islan", "saganak", "kar ", "kar yag", "dolu ", "simsek", "yildirim",
-                "gok gurult",
-            ),
-        )
+        // Hail and thunder: told apart below. For the questions that pass them by, they are rain.
+        // "yildirim"/"simsek" as whole words only: "Yıldırım'da" is a district of Bursa, "Şimşek'te" a surname.
+        val stormWords = has(arrayOf("dolu ", "simsek ", "simsekler", "yildirim ", "yildirimlar", "gok gurult", "gok gurl"))
+        val rainWords = stormWords ||
+            has(arrayOf("yagmur", "yagis", "yagacak", "yagar", "islan", "saganak", "kar ", "kar yag"))
         val rainEnds = has(arrayOf("duracak", "dinecek", "biter", "bitecek", "kesilecek", "durur", "dinmesi", "sona erecek", "sona erer"))
         val clothing = arrayOf(
             "giy", "kiyafet", "mont", "ceket", "kazak", "sweatshirt", "hirka", "mont yeter", "usur", "usuyec", "bunalt", "terle",
@@ -195,9 +194,26 @@ class WeatherQueryParser {
         }
         // "kar" as a whole word: not kara, karar, karışık. Another kind of rain named too: a rain question.
         val snowFocus = has(arrayOf("kar ", "karli ", "karlar ")) &&
-            !has(arrayOf("yagmur", "saganak", "dolu ", "simsek", "yildirim", "gok gurult", "islan"))
+            !has(arrayOf("yagmur", "saganak", "islan")) && !stormWords
+        // How long a storm lasts ("Gök gürültüsü ne zaman geçecek?") is the rain's ending too.
+        val stormEnds = stormWords &&
+            has(arrayOf("gececek", "gecer", "gecmesi", "surecek", "surer", "surmesi", "bitmesi", "devam"))
+        // Going out is asked in so many words; "dışarıda" or "bahçede" only say where it falls.
+        val stormGoingOut = has(
+            arrayOf(
+                "disari cik", "cikabilir", "yuruyus", "piknik", "piknig", "kosuya", "kosu yap", "kosmak", "bisiklet", "spor ",
+                "gezmek", "gezi", "kamp ", "kampa ", "mangal", "denize", "sahil",
+            ),
+        )
+        // Hail or thunder named alone ("Dolu ne zaman yağacak?"): a question of its own, not the rain's. Named with rain
+        // or snow ("Dolu ya da kar yağacak mı?") it asks about precipitation in general. Going out, clothes and the
+        // umbrella are still those questions; how long it lasts is the rain's ending.
+        val stormFocus = stormWords && !rainEnds && !stormEnds && !clothingWords && !stormGoingOut &&
+            !has(arrayOf("semsiye")) &&
+            !has(arrayOf("yagmur", "yagis ", "saganak", "islan", "kar ", "kar yag", "karli ", "karlar "))
+        if (stormFocus) return if (has(arrayOf("dolu "))) WeatherTopic.HAIL else WeatherTopic.THUNDER
         if (rainWords && !(snowFocus && !rainEnds) &&
-            (rainEnds || has(arrayOf("kacta", "ne zaman", "saat kac", "ne vakit", "baslayacak", "baslar")))
+            (rainEnds || stormEnds || has(arrayOf("kacta", "ne zaman", "saat kac", "ne vakit", "baslayacak", "baslar")))
         ) {
             return WeatherTopic.RAIN_TIMING
         }

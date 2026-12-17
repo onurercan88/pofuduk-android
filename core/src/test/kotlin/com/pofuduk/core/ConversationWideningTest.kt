@@ -84,8 +84,8 @@ class QueryRecognitionTest {
     @Test fun morePhrasingsForTheExistingTopics() {
         assertEquals(WeatherTopic.RAIN_TIMING, topic("Yağmur ne zaman duracak?"))
         assertEquals(WeatherTopic.RAIN_TIMING, topic("Yağmur ne zaman dinecek?"))
-        assertEquals(WeatherTopic.RAIN, topic("Gök gürültüsü olacak mı?"))
-        assertEquals(WeatherTopic.RAIN, topic("Dolu yağacak mı?"))
+        assertEquals(WeatherTopic.THUNDER, topic("Gök gürültüsü olacak mı?"))
+        assertEquals(WeatherTopic.HAIL, topic("Dolu yağacak mı?"))
         assertEquals(WeatherTopic.RAIN, topic("Çamaşır asılır mı?"))
         assertEquals(WeatherTopic.RAIN, topic("Arabamı yıkatsam mı?"))
         assertEquals(WeatherTopic.GOING_OUT, topic("Koşuya çıkabilir miyim?"))

@@ -14,7 +14,7 @@ class WeatherIntentResolver {
         // "Yağmur var mı?" → "Peki akşam?": the evening is asked about the rain, not about the weather in general.
         val topic = if (inherit && !intent.hasTopic) context!!.topic else intent.topic
         // "Yarın hava nasıl?" → "Kar ne zaman yağacak?": asking when is not asking about tomorrow.
-        val keepsDay = inherit && !(intent.asksWhen && (topic == WeatherTopic.SNOW || topic == WeatherTopic.SUNNY))
+        val keepsDay = inherit && !(intent.asksWhen && topic.looksAheadWhenUndated)
         val date = intent.date ?: if (keepsDay) context!!.date else DateReference.Today
         val dayPart = intent.dayPart ?: if (keepsDay && intent.date == null) context!!.dayPart else null
         // A place named in the question replaces the one of the conversation. A name that is only a guess does not:

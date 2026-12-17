@@ -233,12 +233,14 @@ Updated: 2026-11-20
 - [x] Owner's report: a calendar date ("26 aralık") got today's report. `DateReference.CalendarDay`, as on iOS
 - [x] 583 core tests green (4 skipped). Emulator, debug: a far date, a date in the forecast, chips. Not tried on a phone
 
-## Done (outlook questions and other places, 2026-12-15 — port of the same day's iOS change; not committed, not released)
+## Done (outlook questions and other places, 2026-12-15 — port of the same day's iOS change; `934b053`, CI green, not released)
 - [x] "Kar ne zaman yağacak?" / "Ne zaman güneşli günler olacak?" answered from the coming days, with a button to the
       long-range screen; places outside the 81 provinces (city list + geocoder, never another place's weather);
       world cities in the location picker
 - [x] 845 core tests green (4 skipped). Emulator, debug, sample weather: snow question + button + screen, Üsküdar and
       Heidelberg found by the real geocoder, an unknown name said not found, picker search. Not tried on a phone
+- [x] 2026-12-17 hail and thunder (port of the iOS change, uncommitted): `WeatherTopic.HAIL` / `THUNDER`, answered from the
+      thunderstorms of the forecast (no hail field exists), never claims "no hail"; 874 core tests green (4 skipped)
 - [ ] Before a release: the public privacy page (`docs/gizlilik.html`) needs the two new rows of `PRIVACY.md`
 
 ## Open
