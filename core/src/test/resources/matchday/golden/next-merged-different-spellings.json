@@ -1,0 +1,16 @@
+{
+  "club": "Q105254",
+  "generatedAt": "2026-12-18T06:10:00Z",
+  "match": {
+    "id": "odds:5e11000000000000000000000000001e",
+    "competition": "UEFA Konferans Ligi",
+    "uefa": true,
+    "home": "FSV Mainz",
+    "away": "Zrinjski",
+    "kickoffUtc": "2027-01-22T20:00:00Z",
+    "dateOnly": null,
+    "venueName": "Mewa Arena",
+    "venueLat": null,
+    "venueLon": null
+  }
+}

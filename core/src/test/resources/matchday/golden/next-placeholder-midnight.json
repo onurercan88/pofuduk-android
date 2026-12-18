@@ -1,0 +1,16 @@
+{
+  "club": "Q1636019",
+  "generatedAt": "2026-12-18T06:10:00Z",
+  "match": {
+    "id": "odds:5e110000000000000000000000000003",
+    "competition": "Süper Lig",
+    "uefa": false,
+    "home": "Alanyaspor",
+    "away": "Antalyaspor",
+    "kickoffUtc": null,
+    "dateOnly": "2026-12-21",
+    "venueName": null,
+    "venueLat": null,
+    "venueLon": null
+  }
+}

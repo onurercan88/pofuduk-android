@@ -1,0 +1,16 @@
+{
+  "club": "Q6601875",
+  "generatedAt": "2026-12-18T06:10:00Z",
+  "match": {
+    "id": "odds:5e110000000000000000000000000001",
+    "competition": "Süper Lig",
+    "uefa": false,
+    "home": "Kasimpasa SK",
+    "away": "Fenerbahce",
+    "kickoffUtc": "2026-12-18T17:00:00Z",
+    "dateOnly": null,
+    "venueName": null,
+    "venueLat": null,
+    "venueLon": null
+  }
+}

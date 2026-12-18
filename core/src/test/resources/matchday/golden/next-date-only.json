@@ -1,0 +1,16 @@
+{
+  "club": "Q513840",
+  "generatedAt": "2026-12-18T06:10:00Z",
+  "match": {
+    "id": "sl-18-3@fixtur.test",
+    "competition": "Süper Lig",
+    "uefa": false,
+    "home": "Konyaspor",
+    "away": "Rizespor",
+    "kickoffUtc": null,
+    "dateOnly": "2026-12-20",
+    "venueName": null,
+    "venueLat": null,
+    "venueLon": null
+  }
+}

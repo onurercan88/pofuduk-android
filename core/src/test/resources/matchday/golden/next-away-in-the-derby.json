@@ -1,0 +1,16 @@
+{
+  "club": "Q495299",
+  "generatedAt": "2026-12-18T06:10:00Z",
+  "match": {
+    "id": "odds:5e110000000000000000000000000005",
+    "competition": "Süper Lig",
+    "uefa": false,
+    "home": "Fenerbahce",
+    "away": "Galatasaray",
+    "kickoffUtc": "2027-01-03T17:00:00Z",
+    "dateOnly": null,
+    "venueName": null,
+    "venueLat": null,
+    "venueLon": null
+  }
+}

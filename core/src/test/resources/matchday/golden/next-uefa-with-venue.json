@@ -1,0 +1,16 @@
+{
+  "club": "Q18711",
+  "generatedAt": "2026-12-18T06:10:00Z",
+  "match": {
+    "id": "odds:5e110000000000000000000000000014",
+    "competition": "UEFA Avrupa Ligi",
+    "uefa": true,
+    "home": "Aston Villa",
+    "away": "Besiktas JK",
+    "kickoffUtc": "2027-01-21T20:00:00Z",
+    "dateOnly": null,
+    "venueName": "Villa Park",
+    "venueLat": null,
+    "venueLon": null
+  }
+}

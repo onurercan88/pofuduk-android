@@ -1,0 +1,16 @@
+{
+  "club": "Q8682",
+  "generatedAt": "2026-12-18T06:10:00Z",
+  "match": {
+    "id": "ucl-7-2@fixtur.test",
+    "competition": "UEFA Şampiyonlar Ligi",
+    "uefa": true,
+    "home": "Real Madrid",
+    "away": "Arsenal",
+    "kickoffUtc": null,
+    "dateOnly": "2027-01-21",
+    "venueName": "Santiago Bernabéu",
+    "venueLat": null,
+    "venueLon": null
+  }
+}

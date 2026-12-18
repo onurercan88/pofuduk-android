@@ -1,0 +1,16 @@
+{
+  "club": "Q1423118",
+  "generatedAt": "2026-12-18T06:10:00Z",
+  "match": {
+    "id": "tk-5-1@fixtur.test",
+    "competition": "Türkiye Kupası",
+    "uefa": false,
+    "home": "Göztepe",
+    "away": "Genclerbirligi",
+    "kickoffUtc": "2026-12-23T17:00:00Z",
+    "dateOnly": null,
+    "venueName": null,
+    "venueLat": null,
+    "venueLon": null
+  }
+}
