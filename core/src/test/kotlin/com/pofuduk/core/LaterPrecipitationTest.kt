@@ -61,6 +61,34 @@ class LaterPrecipitationTest {
         assertTrue(t.contains("Şu anki yağmur ara verebilir; saat 10.00 civarında yeniden başlaması bekleniyor"), t)
     }
 
+    /** The hour before was wet: the forecast knew this rain and ends it with that hour, so 07.00 and 08.00 are the break. */
+    @Test fun rainTheForecastEndsWithTheLastHourMayStartAgain() {
+        fun afterRain(until: Int): WeatherSnapshot = snapshot(WeatherCondition.RAIN, wetFrom = until).let { snap ->
+            snap.copy(
+                hourly = snap.hourly.map { h ->
+                    if (h.time != TestClock.date(6)) h
+                    else h.copy(precipitationProbability = 90, precipitationMm = 1.5, condition = WeatherCondition.RAIN)
+                },
+            )
+        }
+        val snap = afterRain(until = 9)
+        assertEquals(LaterPrecipitationRelation.RESUMES, analysis(snap).laterPrecipitation)
+        val t = text(snap)
+        assertTrue(t.contains("Şu anki yağmur ara verebilir; saat 09.00 civarında yeniden başlaması bekleniyor"), t)
+        val answer = WeatherAnswerEngine().answer(ConversationManager().interpret("Bugün yağmur var mı?", at), snap, at).fullText
+        assertTrue(answer.contains("Şu an yağmur var; ara verip saat 09.00 civarında yeniden başlaması bekleniyor."), answer)
+        // Only 07.00 is dry: still no real break.
+        assertEquals(LaterPrecipitationRelation.CONTINUES, analysis(afterRain(until = 8)).laterPrecipitation)
+        // Rain in the current hour too, with a chance below 30 %: the forecast does not say that it has ended.
+        val unlikely = snap.copy(
+            hourly = snap.hourly.map { h ->
+                if (h.time != at) h
+                else h.copy(precipitationProbability = 25, precipitationMm = 0.8, condition = WeatherCondition.RAIN)
+            },
+        )
+        assertEquals(LaterPrecipitationRelation.CONTINUES, analysis(unlikely).laterPrecipitation)
+    }
+
     @Test fun heavierLaterIsToldAsIntensifying() {
         val heavy = snapshot(WeatherCondition.DRIZZLE, wetFrom = 9, mm = 9.0)
         assertEquals(LaterPrecipitationRelation.INTENSIFIES, analysis(heavy).laterPrecipitation)

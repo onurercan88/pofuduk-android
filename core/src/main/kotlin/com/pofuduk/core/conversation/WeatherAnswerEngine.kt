@@ -382,7 +382,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             // Precipitating now while the forecast's period starts later: don't announce a "start".
             val current = c.snapshot.current
             val relation = if (c.precipitatingNow) {
-                summary.laterPrecipitationRelation(current, p, hours, hours.first().time)
+                summary.laterPrecipitationRelation(current, p, c.snapshot.hourly, hours.first().time)
             } else {
                 null
             }

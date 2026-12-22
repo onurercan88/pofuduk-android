@@ -8,13 +8,16 @@ import com.pofuduk.core.model.Place
 import com.pofuduk.core.model.WeatherCondition
 import com.pofuduk.core.model.WeatherDataSource
 import com.pofuduk.core.model.WeatherSnapshot
+import com.pofuduk.core.util.endOfDay
 import com.pofuduk.core.util.plusSeconds
 import com.pofuduk.core.util.roundedInt
 import com.pofuduk.core.util.startOfHour
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.net.URLEncoder
+import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
 
@@ -26,7 +29,7 @@ class OpenMeteoProvider(
     val cacheLifetimeSeconds: Double = 30.0 * 60,
 ) : WeatherProvider {
     override val source = WeatherDataSource.OPEN_METEO
-    override val maxForecastDays = 10
+    override val maxForecastDays = FORECAST_DAYS
 
     internal fun url(place: Place): String {
         val params = listOf(
@@ -37,7 +40,8 @@ class OpenMeteoProvider(
             "hourly" to "temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index",
             "daily" to "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,uv_index_max,sunrise,sunset",
             "timezone" to place.timeZoneIdentifier,
-            "forecast_days" to maxForecastDays.toString(),
+            // One day more than is shown: the rain of the last hour is stamped with the midnight after it.
+            "forecast_days" to (maxForecastDays + 1).toString(),
             "wind_speed_unit" to "kmh",
         )
         // Commas and slashes are kept readable (same request shape as iOS).
@@ -62,6 +66,8 @@ class OpenMeteoProvider(
     }
 
     companion object {
+        private const val FORECAST_DAYS = 10
+
         private val json = Json { ignoreUnknownKeys = true }
 
         internal fun map(dto: OpenMeteoResponse, place: Place, retrievedAt: Instant, lifetimeSeconds: Double): WeatherSnapshot {
@@ -72,33 +78,24 @@ class OpenMeteoProvider(
             val curTime = LocalTimeParser.dateTime(cur.time, stamps) ?: throw WeatherException(WeatherError.NO_DATA)
             val temp = cur.temperature_2m ?: throw WeatherException(WeatherError.NO_DATA)
 
-            val hourly = mutableListOf<HourlyForecast>()
-            dto.hourly?.let { h ->
-                for ((i, t) in h.time.withIndex()) {
-                    val time = LocalTimeParser.dateTime(t, stamps) ?: continue
-                    val tt = h.temperature_2m.getOrNull(i) ?: continue
-                    hourly += HourlyForecast(
-                        time = time, temperature = tt, feelsLike = h.apparent_temperature?.getOrNull(i),
-                        condition = condition(h.weather_code?.getOrNull(i)),
-                        precipitationProbability = h.precipitation_probability?.getOrNull(i)?.roundedInt(),
-                        precipitationMm = h.precipitation?.getOrNull(i),
-                        windSpeedKmh = h.wind_speed_10m?.getOrNull(i), windGustKmh = h.wind_gusts_10m?.getOrNull(i),
-                        uvIndex = h.uv_index?.getOrNull(i),
-                    )
-                }
-            }
+            var hours = dto.hourly?.let { hours(it, stamps) } ?: emptyList()
 
             val daily = mutableListOf<DailyForecast>()
             dto.daily?.let { d ->
                 for ((i, t) in d.time.withIndex()) {
                     val date = LocalTimeParser.day(t, zone) ?: continue
+                    if (i >= FORECAST_DAYS) {
+                        hours = hours.filter { it.forecast.time.isBefore(date) }
+                        break
+                    }
                     val lo = d.temperature_2m_min?.getOrNull(i) ?: continue
                     val hi = d.temperature_2m_max?.getOrNull(i) ?: continue
+                    val own = wholeDay(date, hours, zone)
                     daily += DailyForecast(
                         date = date, minTemperature = lo, maxTemperature = hi,
-                        condition = condition(d.weather_code?.getOrNull(i)),
-                        precipitationProbability = d.precipitation_probability_max?.getOrNull(i)?.roundedInt(),
-                        precipitationSumMm = d.precipitation_sum?.getOrNull(i), maxWindKmh = d.wind_speed_10m_max?.getOrNull(i),
+                        condition = condition(own?.wmo ?: d.weather_code?.getOrNull(i)),
+                        precipitationProbability = own?.probability ?: d.precipitation_probability_max?.getOrNull(i)?.roundedInt(),
+                        precipitationSumMm = own?.mm ?: d.precipitation_sum?.getOrNull(i), maxWindKmh = d.wind_speed_10m_max?.getOrNull(i),
                         uvIndexMax = d.uv_index_max?.getOrNull(i),
                         sunrise = d.sunrise?.getOrNull(i)?.let { LocalTimeParser.dateTime(it, stamps) },
                         sunset = d.sunset?.getOrNull(i)?.let { LocalTimeParser.dateTime(it, stamps) },
@@ -107,6 +104,7 @@ class OpenMeteoProvider(
             }
 
             // `current` has no UV index → use the current hour's hourly value.
+            val hourly = hours.map { it.forecast }
             val hourStart = curTime.startOfHour(zone)
             val currentUV = hourly.firstOrNull { it.time == hourStart }?.uvIndex
 
@@ -123,6 +121,60 @@ class OpenMeteoProvider(
                 place, current, hourly, daily, WeatherDataSource.OPEN_METEO,
                 retrievedAt = retrievedAt, expiresAt = retrievedAt.plusSeconds(lifetimeSeconds),
             ).sorted()
+        }
+
+        private class Hour(val forecast: HourlyForecast, val wmo: Int?)
+
+        /**
+         * The answer's hours, each stamped with its START like everywhere else in the app. Open-Meteo stamps temperature and
+         * wind speed with their instant, but the amount, the chance, the gusts and the UV index with the END of the hour they
+         * belong to: those come from the next stamp. An hour without a next stamp is left out, its rain is not known.
+         */
+        private fun hours(h: OpenMeteoResponse.Hourly, stamps: ZoneId): List<Hour> {
+            val times = h.time.map { LocalTimeParser.dateTime(it, stamps) }
+            return times.indices.toList().dropLast(1).mapNotNull { i ->
+                val next = i + 1
+                val time = times[i]?.takeIf { times[next] == it.plusSeconds(3600L) } ?: return@mapNotNull null
+                val temperature = h.temperature_2m.getOrNull(i) ?: return@mapNotNull null
+                val wmo = hourCode(start = h.weather_code?.getOrNull(i), end = h.weather_code?.getOrNull(next))
+                val forecast = HourlyForecast(
+                    time = time, temperature = temperature, feelsLike = h.apparent_temperature?.getOrNull(i), condition = condition(wmo),
+                    precipitationProbability = h.precipitation_probability?.getOrNull(next)?.roundedInt(),
+                    precipitationMm = h.precipitation?.getOrNull(next),
+                    windSpeedKmh = h.wind_speed_10m?.getOrNull(i), windGustKmh = h.wind_gusts_10m?.getOrNull(next),
+                    uvIndex = h.uv_index?.getOrNull(next),
+                )
+                Hour(forecast, wmo)
+            }
+        }
+
+        /**
+         * The weather code of the hour between two stamps. A code from 51 names what fell in the hour BEFORE its stamp; the
+         * others are the sky or the fog at the stamp itself. So rain at the end is this hour's, and rain at the start was the
+         * hour before's: then the sky at the end is all that is known.
+         */
+        internal fun hourCode(start: Int?, end: Int?): Int? {
+            val falls = 51
+            if ((end ?: 0) >= falls || (start ?: 0) >= falls) return end
+            return start ?: end
+        }
+
+        private class DayTotals(val mm: Double?, val probability: Int?, val wmo: Int?)
+
+        /**
+         * Amount, highest chance and worst code of the day's own hours. The source's daily values add up the stamps 00:00 to
+         * 23:00, which is the rain from 23:00 the evening before to 23:00. null unless every hour of the day is there.
+         */
+        private fun wholeDay(date: Instant, hours: List<Hour>, zone: ZoneId): DayTotals? {
+            val end = date.endOfDay(zone)
+            val day = hours.filter { !it.forecast.time.isBefore(date) && it.forecast.time.isBefore(end) }
+            if (day.size * 3600L != Duration.between(date, end).seconds) return null
+            fun <T : Any> all(values: List<T?>): List<T>? = values.filterNotNull().takeIf { it.size == values.size }
+            return DayTotals(
+                mm = all(day.map { it.forecast.precipitationMm })?.let { Math.round(it.sum() * 100) / 100.0 },
+                probability = all(day.map { it.forecast.precipitationProbability })?.max(),
+                wmo = all(day.map { it.wmo })?.max(),
+            )
         }
 
         /**

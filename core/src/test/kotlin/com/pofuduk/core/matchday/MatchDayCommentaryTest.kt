@@ -623,9 +623,7 @@ class MatchDayCommentaryTest {
         )
         // Hours up to midnight there: the day's amount counts.
         assertEquals("Yağış beklenmiyor.", weather(day(forecast, hourCount = 21))[1])
-        // Beyond the autumn clock change the last day of an Open-Meteo answer stops at 22.00 and is complete all the same.
-        assertEquals("Yağış beklenmiyor.", weather(day(forecast, hourCount = 20))[1])
-        assertEquals("Yağış bekleniyor, ihtimal yüzde 70.", weather(day(forecast, hourCount = 19))[1])
+        assertEquals("Yağış bekleniyor, ihtimal yüzde 70.", weather(day(forecast, hourCount = 20))[1])
     }
 
     @Test

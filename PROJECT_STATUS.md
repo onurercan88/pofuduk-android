@@ -260,6 +260,11 @@ Updated: 2026-11-20
       896 core tests green (4 skipped); the same 87-phrasing probe gives the same 3 left as on iOS. Committed as `2e4bf88`;
       in the 1.0.18 bundle (see below)
 
+## Done (Open-Meteo rain hours, 2026-12-22 — both platforms; not released)
+- [x] Rain, chance, gusts, UV and rain codes are stamped with the END of their hour and were read as the start: rain from
+      Open-Meteo was told one hour late. Put right in `OpenMeteoProvider` (API_INTEGRATIONS.md); day sums cover the day's own
+      hours. Rain that ends on the full hour is no longer said to go on until the next rain. Core 1206 tests, 0 failed.
+
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
 - [x] Upload keystore, Play Console account + app, app content, store listing (2026-11-23)

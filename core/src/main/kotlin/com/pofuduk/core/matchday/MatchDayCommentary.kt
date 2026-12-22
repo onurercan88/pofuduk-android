@@ -469,15 +469,11 @@ class MatchDayCommentary(
             return hours.zipWithNext().all { (a, b) -> Duration.between(a.time, b.time) <= Duration.ofHours(1) }
         }
 
-        /**
-         * False when the hourly data stops inside the day that starts at [day]; a day without any hours is not cut short.
-         * Open-Meteo's last day ends an hour early beyond the autumn clock change (one offset for the whole answer): that day
-         * is complete, so one missing hour is let through.
-         */
+        /** False when the hourly data stops inside the day that starts at [day]; a day without any hours is not cut short. */
         private fun coversEnd(day: Instant, hourly: List<HourlyForecast>, zone: ZoneId): Boolean {
             val end = day.localDate(zone).plusDays(1).atStartOfDay(zone).toInstant()
             val last = hourly.lastOrNull { !it.time.isBefore(day) && it.time.isBefore(end) } ?: return true
-            return !last.time.plusSeconds(2 * 3600L).isBefore(end)
+            return !last.time.plusSeconds(3600L).isBefore(end)
         }
 
         private fun capitalized(text: String): String = text.take(1).uppercase(TurkishLocale) + text.drop(1)

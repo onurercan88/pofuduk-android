@@ -74,14 +74,15 @@ fun hourly(
 ) = HourlyForecast(time, temperature, feelsLike, condition, probability, mm, wind, gust, uv)
 
 object Fixtures {
+    /** Amount, chance, gusts, UV and rain codes belong to the hour before their stamp: the rain is that of 14.00 to 15.00. */
     const val OPEN_METEO = """
     {"utc_offset_seconds":10800,
      "current":{"time":"2026-11-14T09:15","temperature_2m":18.4,"apparent_temperature":16.9,"relative_humidity_2m":71,
                 "is_day":1,"weather_code":2,"wind_speed_10m":14.2,"wind_gusts_10m":30.1,"wind_direction_10m":200},
-     "hourly":{"time":["2026-11-14T09:00","2026-11-14T10:00","2026-11-14T14:00"],
-               "temperature_2m":[18.1,19.0,21.5],"apparent_temperature":[17.0,18.0,20.0],
-               "precipitation_probability":[5,10,75],"precipitation":[0.0,0.0,3.1],"weather_code":[2,3,63],
-               "wind_speed_10m":[14,15,20],"wind_gusts_10m":[30,31,40],"uv_index":[2.5,3.0,null]},
+     "hourly":{"time":["2026-11-14T09:00","2026-11-14T10:00","2026-11-14T11:00","2026-11-14T14:00","2026-11-14T15:00"],
+               "temperature_2m":[18.1,19.0,19.6,21.5,21.2],"apparent_temperature":[17.0,18.0,18.5,20.0,19.8],
+               "precipitation_probability":[2,5,10,20,75],"precipitation":[0.0,0.0,0.0,0.0,3.1],"weather_code":[2,3,3,3,63],
+               "wind_speed_10m":[14,15,16,20,19],"wind_gusts_10m":[29,30,31,33,40],"uv_index":[2.0,2.5,3.0,0.8,null]},
      "daily":{"time":["2026-11-14","2026-11-15"],"weather_code":[63,0],"temperature_2m_max":[22.0,20.0],
               "temperature_2m_min":[13.0,11.0],"precipitation_sum":[6.2,0.0],"precipitation_probability_max":[80,5],
               "wind_speed_10m_max":[25,12],"uv_index_max":[3.5,4.0],

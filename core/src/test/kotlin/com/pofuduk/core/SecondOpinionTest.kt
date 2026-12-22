@@ -5,6 +5,7 @@ import com.pofuduk.core.conversation.ResolvedQuery
 import com.pofuduk.core.conversation.WeatherAnswerEngine
 import com.pofuduk.core.conversation.WeatherTopic
 import com.pofuduk.core.engine.CharacterPersonalityEngine
+import com.pofuduk.core.engine.LaterPrecipitationRelation
 import com.pofuduk.core.engine.PrecipitationKind
 import com.pofuduk.core.engine.WeatherSummaryEngine
 import com.pofuduk.core.model.CurrentWeather
@@ -78,6 +79,23 @@ class SecondOpinionTest {
         assertEquals(WeatherCondition.RAIN, merged.daily[0].condition)
         assertEquals(WeatherDataSource.APPLE_WEATHER, merged.source)
         assertEquals(WeatherDataSource.OPEN_METEO, merged.crossCheckSource)
+    }
+
+    /** Open-Meteo's "now" is the quarter of an hour before the full hour: its rain fell in the hour that has just ended. */
+    @Test fun rainThatJustEndedIsKnownButCountsForNothingElse() {
+        val primary = forecast(WeatherDataSource.APPLE_WEATHER)
+        val merged = PrecipitationMerger.merge(
+            primary, forecast(WeatherDataSource.OPEN_METEO, wet = mapOf(8 to 4.0, 11 to 2.0), current = WeatherCondition.RAIN), now,
+        )
+        assertEquals(WeatherCondition.RAIN, merged.hourly[8].condition)
+        assertEquals(4.0, merged.hourly[8].precipitationMm)
+        assertEquals(2.0, merged.daily[0].precipitationSumMm, "Only what is still to come is added to the day")
+        assertEquals(LaterPrecipitationRelation.RESUMES, WeatherSummaryEngine().analyze(merged, now).laterPrecipitation)
+
+        assertEquals(
+            primary, PrecipitationMerger.merge(primary, forecast(WeatherDataSource.OPEN_METEO, wet = mapOf(8 to 4.0)), now),
+            "Nothing of it is shown: no credit",
+        )
     }
 
     @Test fun secondSourceNeverRemovesRainAndIsNotCreditedWhenUnused() {

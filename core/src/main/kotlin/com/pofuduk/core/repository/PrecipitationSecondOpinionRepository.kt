@@ -37,7 +37,8 @@ object PrecipitationMerger {
 
     /**
      * Checked: the hours from the current one to the end of tomorrow, so that tomorrow's parts on the "Yarın" card and
-     * the day as a whole say the same.
+     * the day as a whole say the same. The hour that has just ended gets missed precipitation too, so that a "now" from
+     * the second source has its hour ([WeatherSummaryEngine.laterPrecipitationRelation]); it counts for nothing else.
      */
     fun merge(
         primary: WeatherSnapshot,
@@ -65,7 +66,8 @@ object PrecipitationMerger {
 
         val added = mutableMapOf<LocalDate, Added>()
         val hourly = primary.hourly.map { hour ->
-            if (hour.time.isBefore(hourStart) || !hour.time.isBefore(checkedUntil)) return@map hour
+            val hasEnded = hour.time.isBefore(hourStart)
+            if (hour.time.isBefore(hourStart.minusSeconds(3600)) || !hour.time.isBefore(checkedUntil)) return@map hour
             val other = second.hourly.firstOrNull { abs(it.time.secondsSince(hour.time)) < 1 } ?: return@map hour
             // Snow: the second source says so, or it is snowing now and this is the current hour.
             val snow = other.condition == WeatherCondition.SNOW ||
@@ -84,7 +86,7 @@ object PrecipitationMerger {
             if (engine.isWetCandidate(hour) || !engine.isWetCandidate(other) ||
                 !(other.condition.isPrecipitation || otherMm >= thresholds.minimumWetHourMm)
             ) {
-                return@map nameSnow(hour)
+                return@map if (hasEnded) hour else nameSnow(hour)
             }
             val extra = max(0.0, otherMm - (hour.precipitationMm ?: 0.0))
             val wet = hour.copy(
@@ -97,6 +99,7 @@ object PrecipitationMerger {
                     else -> WeatherCondition.RAIN
                 },
             )
+            if (hasEnded) return@map wet
             used = true
             val merged = nameSnow(wet)
 

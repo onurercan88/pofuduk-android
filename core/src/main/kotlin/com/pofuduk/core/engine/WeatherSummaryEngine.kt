@@ -190,7 +190,7 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
             feelsLikeIsNotable = feelsNotable,
             temperatureSwingIsNotable = swingNotable,
             precipitation = precipitation,
-            laterPrecipitation = laterPrecipitationRelation(current, precipitation, remaining, hourStart),
+            laterPrecipitation = laterPrecipitationRelation(current, precipitation, snapshot.hourly, hourStart),
             umbrella = UmbrellaAdvisor(thresholds).advice(remaining, current.condition, dayEnd),
             restOfDayPrecipitationMm = wetTotalMm(remaining),
             hasHourlyCoverage = coverage,
@@ -305,7 +305,10 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
     /**
      * See [LaterPrecipitationRelation]. null unless it is precipitating now and the outlook starts after the
      * current hour. The forecast already missed the current precipitation, so a single dry hour is not trusted
-     * as a break; two or more are.
+     * as a break; two or more are. When the hour before was wet, the forecast did not miss it but says it has ended (the
+     * reading of "now" is up to half an hour old): then the current hour is part of the break, if the forecast has no rain
+     * at all in it (a small chance of rain is no end of it).
+     * [hours]: with the hour before the current one, where there is one.
      */
     fun laterPrecipitationRelation(
         current: CurrentWeather,
@@ -315,9 +318,16 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
     ): LaterPrecipitationRelation? {
         if (!current.condition.isPrecipitation || outlook == null || !outlook.start.isAfter(hourStart)) return null
         if (strength(outlook) > strength(current.condition)) return LaterPrecipitationRelation.INTENSIFIES
+        val hourBefore = hourStart.minusSeconds(3600)
+        val hasEnded = hours.any { !it.time.isBefore(hourBefore) && it.time.isBefore(hourStart) && isWetCandidate(it) }
+        fun isDry(hour: HourlyForecast) =
+            !hour.condition.isPrecipitation && (hour.precipitationMm ?: 0.0) < thresholds.minimumWetHourMm
+        val between = hours.filter {
+            (it.time.isAfter(hourStart) || (hasEnded && it.time == hourStart && isDry(it))) && it.time.isBefore(outlook.start)
+        }
         var dryRun = 0
         var longestDryRun = 0
-        for (hour in hours.filter { it.time.isAfter(hourStart) && it.time.isBefore(outlook.start) }) {
+        for (hour in between) {
             dryRun = if (isWetCandidate(hour)) 0 else dryRun + 1
             longestDryRun = max(longestDryRun, dryRun)
         }

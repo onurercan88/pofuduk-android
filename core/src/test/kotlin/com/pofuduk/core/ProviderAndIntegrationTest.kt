@@ -7,8 +7,10 @@ import com.pofuduk.core.engine.CharacterPersonalityEngine
 import com.pofuduk.core.engine.ClothingRecommendationEngine
 import com.pofuduk.core.engine.WeatherProviderFallbackEngine
 import com.pofuduk.core.engine.WeatherSummaryEngine
+import com.pofuduk.core.matchday.KickoffHours
 import com.pofuduk.core.mock.MockWeatherData
 import com.pofuduk.core.model.Coordinate
+import com.pofuduk.core.model.HourlyForecast
 import com.pofuduk.core.model.LocationSource
 import com.pofuduk.core.model.Place
 import com.pofuduk.core.model.WeatherCondition
@@ -34,6 +36,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.nio.file.Files
 import java.time.Instant
+import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -57,8 +60,8 @@ class OpenMeteoProviderTest {
         assertEquals(18.4, snap.current.temperature)
         assertEquals(WeatherCondition.PARTLY_CLOUDY, snap.current.condition)
         assertEquals(2.5, snap.current.uvIndex, "Current UV comes from the current hour")
-        assertEquals(3, snap.hourly.size)
-        assertEquals(TestClock.date(14), snap.hourly[2].time)
+        assertEquals(listOf(9, 10, 14).map { TestClock.date(it) }, snap.hourly.map { it.time }, "11.00 and 15.00 have no next stamp")
+        assertEquals(21.5, snap.hourly[2].temperature)
         assertEquals(75, snap.hourly[2].precipitationProbability)
         assertEquals(WeatherCondition.RAIN, snap.hourly[2].condition)
         assertNull(snap.hourly[2].uvIndex)
@@ -73,7 +76,7 @@ class OpenMeteoProviderTest {
         val json = """
             {"utc_offset_seconds":0,
              "current":{"time":"2027-03-25T09:00","temperature_2m":9.0,"weather_code":3},
-             "hourly":{"time":["2027-04-01T19:00"],"temperature_2m":[11.0],"weather_code":[61]},
+             "hourly":{"time":["2027-04-01T19:00","2027-04-01T20:00"],"temperature_2m":[11.0,10.0],"weather_code":[3,61]},
              "daily":{"time":["2027-04-01"],"weather_code":[61],"temperature_2m_max":[12.0],"temperature_2m_min":[5.0],
                       "sunrise":["2027-04-01T05:36"],"sunset":["2027-04-01T18:33"]}}
         """.trimIndent()
@@ -83,6 +86,123 @@ class OpenMeteoProviderTest {
         assertEquals(listOf(Instant.parse("2027-03-31T23:00:00Z")), snap.daily.map { it.date })
         assertEquals(Instant.parse("2027-04-01T05:36:00Z"), snap.daily.first().sunrise)
         assertEquals(Instant.parse("2027-04-01T18:33:00Z"), snap.daily.first().sunset)
+    }
+
+    // Values that belong to the hour before their stamp
+
+    @Test fun rainChanceGustsAndUVBelongToTheHourBeforeTheirStamp() = runTest {
+        val json = """
+            {"utc_offset_seconds":10800,"current":{"time":"2026-12-22T20:15","temperature_2m":18.0,"weather_code":3},
+             "hourly":{"time":["2026-12-22T20:00","2026-12-22T21:00","2026-12-22T22:00","2026-12-22T23:00"],
+                       "temperature_2m":[18.0,17.0,16.0,15.0],"apparent_temperature":[17.5,16.5,15.5,14.5],
+                       "precipitation":[1.5,0.0,6.0,0.0],"precipitation_probability":[80,5,95,10],"weather_code":[61,3,63,45],
+                       "wind_speed_10m":[10,20,30,40],"wind_gusts_10m":[15,25,60,45],"uv_index":[4.0,3.0,2.0,1.0]}}
+        """.trimIndent()
+        val hours = OpenMeteoProvider(StubHttpClient(json)).fetchSnapshot(place).hourly
+        fun at(hour: Int) = Instant.parse("2026-12-22T${hour - 3}:00:00Z")
+        assertEquals(
+            listOf(
+                // The rain stamped 20.00 fell before 20.00; the sky at 21.00 is all that is known of this hour.
+                HourlyForecast(at(20), 18.0, 17.5, WeatherCondition.CLOUDY, 5, 0.0, 10.0, 25.0, 3.0),
+                HourlyForecast(at(21), 17.0, 16.5, WeatherCondition.RAIN, 95, 6.0, 20.0, 60.0, 2.0),
+                HourlyForecast(at(22), 16.0, 15.5, WeatherCondition.FOG, 10, 0.0, 30.0, 45.0, 1.0),
+            ),
+            hours,
+        )
+        // A match from 20.00 to 22.00 has that rain.
+        val match = KickoffHours.during(hours, kickoff = at(20), now = at(18))
+        assertEquals(listOf(0.0, 6.0), match.map { it.precipitationMm })
+    }
+
+    @Test fun rainThatEndedOnTheHourIsNotSaidToGoOnUntilTheNextRain() = runTest {
+        // Rain from 13.00 to 14.00 and from 16.00 to 18.00; "now" (14.05) is the reading of 13.45 to 14.00.
+        val json = """
+            {"utc_offset_seconds":10800,"current":{"time":"2026-11-14T14:00","temperature_2m":12.0,"weather_code":61,"precipitation":0.4},
+             "hourly":{"time":["2026-11-14T13:00","2026-11-14T14:00","2026-11-14T15:00","2026-11-14T16:00","2026-11-14T17:00","2026-11-14T18:00","2026-11-14T19:00"],
+                       "temperature_2m":[12,12,12,12,12,12,12],"precipitation":[0,1.5,0,0,1.2,1.2,0],
+                       "precipitation_probability":[5,90,5,5,80,80,5],"weather_code":[3,61,3,3,61,61,3]}}
+        """.trimIndent()
+        val snap = OpenMeteoProvider(StubHttpClient(json)).fetchSnapshot(place)
+        val text = CharacterPersonalityEngine().briefing(WeatherSummaryEngine().analyze(snap, TestClock.date(14, 5))).fullText
+        assertTrue(text.contains("Şu anki yağmur ara verebilir; saat 16.00 civarında yeniden başlaması bekleniyor"), text)
+        assertFalse(text.contains("saat daha sürebilir"), text)
+    }
+
+    @Test fun theCodeOfAnHour() {
+        assertEquals(2, OpenMeteoProvider.hourCode(start = 2, end = 3), "the sky at the start")
+        assertEquals(45, OpenMeteoProvider.hourCode(start = 45, end = 0))
+        assertEquals(51, OpenMeteoProvider.hourCode(start = 2, end = 51))
+        assertEquals(61, OpenMeteoProvider.hourCode(start = 95, end = 61))
+        assertEquals(1, OpenMeteoProvider.hourCode(start = 63, end = 1))
+        assertNull(OpenMeteoProvider.hourCode(start = 63, end = null))
+        assertEquals(2, OpenMeteoProvider.hourCode(start = null, end = 2))
+        assertEquals(2, OpenMeteoProvider.hourCode(start = 2, end = null))
+    }
+
+    private class Wet(val mm: Double?, val chance: Int, val code: Int)
+
+    /**
+     * [days] whole days from 00:00 of [first], cloudy and dry but for [wet] (by stamp), with daily values formed as
+     * Open-Meteo forms them: from the stamps 00:00 to 23:00 (checked with live answers on 2026-12-22).
+     */
+    private fun answer(first: String, wet: Map<String, Wet> = emptyMap(), days: Int = 11, offset: Int = 10_800): String {
+        val start = LocalDate.parse(first).atStartOfDay()
+        val stamps = (0 until days * 24L).map { start.plusHours(it).toString() } // "2026-12-22T00:00"
+        val hours = stamps.map { wet[it] ?: Wet(0.0, 10, 3) }
+        val byDay = hours.chunked(24)
+        fun text(values: List<String>) = values.joinToString(",", "[", "]") { "\"$it\"" }
+        return """
+            {"utc_offset_seconds":$offset,"current":{"time":"${first}T09:15","temperature_2m":9.0,"weather_code":3},
+             "hourly":{"time":${text(stamps)},"temperature_2m":${stamps.map { 9.0 }},"precipitation":${hours.map { it.mm }},
+                       "precipitation_probability":${hours.map { it.chance }},"weather_code":${hours.map { it.code }}},
+             "daily":{"time":${text(stamps.chunked(24).map { it.first().take(10) })},
+                      "temperature_2m_max":${byDay.map { 12.0 }},"temperature_2m_min":${byDay.map { 5.0 }},
+                      "precipitation_sum":${byDay.map { day -> day.sumOf { it.mm ?: 0.0 } }},
+                      "precipitation_probability_max":${byDay.map { day -> day.maxOf { it.chance } }},
+                      "weather_code":${byDay.map { day -> day.maxOf { it.code } }}}}
+        """.trimIndent()
+    }
+
+    @Test fun theTenthDayIsCompleteAndTheEleventhIsNotShown() = runTest {
+        val http = StubHttpClient(answer("2026-12-22", mapOf("2027-01-01T00:00" to Wet(2.5, 85, 61))))
+        val snap = OpenMeteoProvider(http).fetchSnapshot(place)
+        assertTrue(http.requestedUrls[0].contains("forecast_days=11"), http.requestedUrls[0])
+        assertEquals(10, snap.daily.size)
+        assertEquals(240, snap.hourly.size)
+        // 31 December, 23.00: its rain is stamped with the midnight after it.
+        assertEquals(
+            HourlyForecast(
+                Instant.parse("2026-12-31T20:00:00Z"), 9.0, condition = WeatherCondition.RAIN, precipitationProbability = 85, precipitationMm = 2.5,
+            ),
+            snap.hourly.last(),
+        )
+        assertEquals(2.5, snap.daily.last().precipitationSumMm)
+    }
+
+    @Test fun aDayHasTheRainOfItsOwnHours() = runTest {
+        // Rain from 23.00 to midnight on the 22nd: the source's daily values give it to the 23rd.
+        val wet = mapOf("2026-12-22T00:00" to Wet(3.0, 90, 63), "2026-12-23T00:00" to Wet(4.2, 80, 65), "2026-12-24T05:00" to Wet(null, 60, 61))
+        val daily = OpenMeteoProvider(StubHttpClient(answer("2026-12-22", wet))).fetchSnapshot(place).daily
+        assertEquals(listOf<Double?>(4.2, 0.0), daily.take(2).map { it.precipitationSumMm })
+        assertEquals(listOf<Int?>(80, 10), daily.take(2).map { it.precipitationProbability })
+        assertEquals(listOf(WeatherCondition.HEAVY_RAIN, WeatherCondition.CLOUDY), daily.take(2).map { it.condition })
+        // An hour without an amount: the day keeps the source's sum, its chance and code are known.
+        assertEquals(0.0, daily[2].precipitationSumMm)
+        assertEquals(60, daily[2].precipitationProbability)
+        assertEquals(WeatherCondition.RAIN, daily[2].condition)
+    }
+
+    @Test fun daysBeyondAClockChangeAreComplete() = runTest {
+        // Berlin on 26 October 2027 (summer time, +2 h for the whole answer); the clocks go back on the 31st.
+        val berlin = Place(name = "Berlin", coordinate = Coordinate(52.52, 13.4), timeZoneIdentifier = "Europe/Berlin", source = LocationSource.MANUAL)
+        // Stamped 01:00 on 5 November = 23:00Z on the 4th = midnight in Berlin: the last hour of the 4th.
+        val json = answer("2027-10-26", mapOf("2027-11-05T01:00" to Wet(1.2, 70, 61)), offset = 7200)
+        val snap = OpenMeteoProvider(StubHttpClient(json)).fetchSnapshot(berlin)
+        assertEquals(241, snap.hourly.size, "the 31st has 25 hours")
+        assertEquals(Instant.parse("2027-11-04T22:00:00Z"), snap.hourly.last().time)
+        assertEquals(Instant.parse("2027-11-03T23:00:00Z"), snap.daily.last().date)
+        assertEquals(1.2, snap.daily.last().precipitationSumMm)
+        assertEquals(WeatherCondition.RAIN, snap.daily.last().condition)
     }
 
     @Test fun requestUsesPlaceTimeZoneAndNoKey() = runTest {

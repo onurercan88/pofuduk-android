@@ -25,10 +25,14 @@ named snow (now if its reading is ≤ 30 min old, the hours and days up to the e
   2026-12-02 (answer to the iOS e-mail) that the free, ad-free app is non-commercial use. Above the free limits a paid
   plan is needed, and its key must sit behind a proxy, never in the app.
 - Limits: 600/min, 5,000/hour, 10,000/day. Attribution CC BY 4.0 → footer link to open-meteo.com.
-- Adapter: `core/provider/OpenMeteoProvider.kt` (same request as iOS: current + hourly + daily, 10 days, place time zone,
+- Adapter: `core/provider/OpenMeteoProvider.kt` (same request as iOS: current + hourly + daily, 11 days of which 10 are shown, place time zone,
   coordinates with 2 decimals, about 1 km). Current UV from the current hour; the measured precipitation of "now"
   overrides the weather code both ways: a dry code with ≥ 0.1 mm shows drizzle/rain, a rain code (61/63/80/81) with
   under 0.1 mm shows drizzle at most (heavy rain, storm and snow codes stay; iOS 16b805d).
+- Hours (2026-12-22, same as iOS): amount, chance, gusts, UV index and precipitation codes (≥ 51) belong to the hour that ENDS at
+  their stamp; temperature, feels-like, wind speed and the sky/fog codes are the instant of the stamp. The app's hours START at
+  their stamp, so the former come from the next stamp; an hour without one is left out. A day whose hours are all there gets its
+  sum, chance and code from them (the source's daily values run from 23:00 to 23:00).
 - Cache: 30 min lifetime; offline fallback to a cache younger than 6 h, always labelled stale.
 
 ## Open-Meteo ensemble API — long range (2026-12-02)
