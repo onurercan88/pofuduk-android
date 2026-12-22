@@ -86,6 +86,17 @@ class MatchDayCatalogDataTest {
         assertEquals(emptyList<String>(), shared)
     }
 
+    // (iii b)
+    @Test
+    fun `Turkish grounds are named in Turkish and still found by their English name`() {
+        val english = listOf("stadium", "sports complex", "city", "new ")
+        val bad = catalog.clubs.filter { it.stadium.timezone == "Europe/Istanbul" }.map { it.stadium.name }
+            .filter { name -> english.any { it in name.lowercase(java.util.Locale.ROOT) } }
+        assertEquals(emptyList(), bad)
+        assertEquals("Şükrü Saracoğlu Stadyumu", catalog.stadium("Şükrü Saracoğlu Stadium")?.name)
+        assertEquals("Sivas 4 Eylül Stadyumu", catalog.stadium("New Sivas 4 Eylül Stadium")?.name)
+    }
+
     // (iv)
     @Test
     fun `every club resolves to itself by name and by each alias`() {

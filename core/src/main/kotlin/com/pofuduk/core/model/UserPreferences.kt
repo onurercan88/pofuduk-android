@@ -44,6 +44,8 @@ data class UserPreferences(
     val voiceName: String? = null,
     val subtitleSize: SubtitleSize = SubtitleSize.STANDARD,
     val voiceTone: VoiceTone = VoiceTone.POFUDUK,
+    /** The supported football club ([com.pofuduk.core.matchday.Club.id]) for "Maç günü"; null = none chosen. */
+    val favouriteClubId: String? = null,
 ) {
     val clampedSpeechRate: Double get() = speechRateMultiplier.coerceIn(SPEECH_RATE_MIN, SPEECH_RATE_MAX)
 

@@ -8,7 +8,10 @@ data class ResolvedVenue(
     val lon: Double,
     val timezone: String?,
     val source: Source,
-    /** True only when the home club was found by a prefix of its name, not by the whole name. */
+    /**
+     * True when the home club's ground is only probable: the club was found by the start of its name, not by its whole name,
+     * or the fixture names a ground that the table does not know (another spelling, or neutral ground).
+     */
     val approximate: Boolean,
 ) {
     enum class Source {
@@ -30,7 +33,8 @@ object VenueResolver {
      */
     fun resolve(fixture: MatchFixture, catalog: ClubCatalog): ResolvedVenue? {
         val venueName = fixture.venueName?.trimSpacesAndNewlines()?.takeIf { it.isNotEmpty() }
-        val named = venueName?.let { catalog.stadium(it) }
+        val home = catalog.lookup(fixture.home)
+        val named = venueName?.let { name -> catalog.stadium(name) ?: home?.let { ownGround(it.club, name) } }
 
         val lat = fixture.venueLat
         val lon = fixture.venueLon
@@ -40,8 +44,19 @@ object VenueResolver {
         if (named != null) {
             return ResolvedVenue(named.name, named.lat, named.lon, named.timezone, ResolvedVenue.Source.CATALOG_STADIUM, approximate = false)
         }
-        val home = catalog.lookup(fixture.home) ?: return null
-        val stadium = home.club.stadium
-        return ResolvedVenue(stadium.name, stadium.lat, stadium.lon, stadium.timezone, ResolvedVenue.Source.HOME_CLUB_STADIUM, home.approximate)
+        val stadium = home?.club?.stadium ?: return null
+        return ResolvedVenue(
+            stadium.name, stadium.lat, stadium.lon, stadium.timezone, ResolvedVenue.Source.HOME_CLUB_STADIUM,
+            approximate = home.approximate || venueName != null,
+        )
+    }
+
+    /**
+     * "RAMS Park, İstanbul": a ground written with its city. Only the home club's own ground is recognised by the part before
+     * the comma; the "Central Stadium" of somebody else could be anywhere.
+     */
+    private fun ownGround(club: Club, name: String): Stadium? {
+        val part = ClubName.fold(name.substringBefore(','))
+        return club.stadium.takeIf { ground -> (listOf(ground.name) + ground.aliases).any { ClubName.fold(it) == part } }
     }
 }

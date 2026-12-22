@@ -577,6 +577,19 @@ class ClubCatalogTest {
     // ---- stadiums ----------------------------------------------------------------------------------------------
 
     @Test
+    fun `finds a stadium by its alias and ignores aliases that are not a list`() {
+        fun catalog(aliases: String) = ClubCatalog.decode(
+            """{"clubs":[{"id":"a","name":"A","stadium":{"name":"Beşiktaş Stadyumu",$aliases"lat":41,"lon":29,"timezone":"Europe/Istanbul"}}]}""",
+        )
+        val named = catalog(""""aliases":[" Beşiktaş Stadium "],""")
+        assertEquals("Beşiktaş Stadyumu", named.stadium("besiktas stadium")?.name)
+        assertEquals(listOf("Beşiktaş Stadium"), named.stadium("Beşiktaş Stadyumu")?.aliases)
+        for (broken in listOf("", """"aliases":null,""", """"aliases":"x",""", """"aliases":[1],""")) {
+            assertEquals(emptyList(), catalog(broken).clubs[0].stadium.aliases, broken)
+        }
+    }
+
+    @Test
     fun `finds a stadium by its folded name`() {
         assertEquals(41.1033, catalog.stadium("RAMS PARK")?.lat)
         assertEquals(MatchDayTestData.istanbul, catalog.stadium("Ülker Stadyumu Şükrü Saracoğlu Spor Kompleksi")?.timezone)

@@ -39,17 +39,22 @@ object SpeechTextNormalizer {
 
     private val rules = listOf(
         // Clock times written as "14.00" / "09.30" (TurkishFormatting.clockTime) were read like decimals.
-        // "14.00" → "14", "09.30" → "9 30", keeping a suffix such as "'te" attached.
+        // "14.00" → "14", "09.30" → "9 30", keeping a suffix such as "'te" attached. "20.05" → "20 sıfır 5" ("20 5" is
+        // heard as 25), and midnight is "sıfır sıfır", not a bare "sıfır".
         Rule(Regex("""\b([01]?\d|2[0-3])\.([0-5]\d)\b""")) { m ->
             val hour = m.groupValues[1].toInt()
             val minute = m.groupValues[2].toInt()
-            if (minute == 0) "$hour" else "$hour $minute"
+            when {
+                minute == 0 -> if (hour == 0) "sıfır sıfır" else "$hour"
+                minute < 10 -> "$hour sıfır $minute"
+                else -> "$hour $minute"
+            }
         },
         // In Turkish "96." is "doksan altıncı": the full stop of a sentence ending in a number goes (heard on an
         // iPhone: "yağış ihtimali yüzde 96."). Before another sentence it becomes a comma, to keep the pause.
-        // "15. soru" stays an ordinal: a small letter follows it.
+        // "15. soru" stays an ordinal: a small letter follows it. So does the club name "1. FC Köln".
         word("""(?<=\d)\.(?=\s*$)""", ""),
-        word("""(?<=\d)\.(?=\s+[A-ZÇĞİÖŞÜ])""", ","),
+        word("""(?<=\d)\.(?=\s+[A-ZÇĞİÖŞÜ])(?!\s+FC\b)""", ","),
         Rule(Regex("""\bUV\b""")) { "ultraviyole" },
         Rule(Regex("""\bMGM\b""")) { "Meteoroloji" },
         // Snow was read as "kâr" (profit, soft k and a): "kâr bekleniyor", "kâr ihtimali" are finance talk. The voice

@@ -27,6 +27,10 @@ class SpeechTextNormalizerTest {
         )
         assertEquals("Saat 9 30 sonrasında kar yağışı ihtimali.", SpeechTextNormalizer.spoken("Saat 09.30 sonrasında kar ihtimali.").text)
         assertEquals("Yarın saat 7'ye kadar", SpeechTextNormalizer.spoken("Yarın saat 07.00'ye kadar").text)
+        // "20 5" would be heard as 25, and a bare "0" as nothing at all.
+        assertEquals("Maç bugün, başlama saati 20 sıfır 5", SpeechTextNormalizer.spoken("Maç bugün, başlama saati 20.05.").text)
+        assertEquals("Saat sıfır sıfır civarında", SpeechTextNormalizer.spoken("Saat 00.00 civarında").text)
+        assertEquals("Saat 0 30 civarında", SpeechTextNormalizer.spoken("Saat 00.30 civarında").text)
     }
 
     /** Phone report on iOS: "yüzde 96." was read as an ordinal, "yüzde doksan altıncı". */
@@ -37,7 +41,7 @@ class SpeechTextNormalizerTest {
         assertEquals("İhtimali yüzde 40, Şemsiyeni al.", said("İhtimali yüzde 40. Şemsiyeni al."))
         assertEquals("Yağmur saat 21", said("Yağmur saat 21.00."))
         // Real ordinals keep their full stop.
-        for (text in listOf("15. soru finaldir.", "8. günden sonrası yalnız eğilimdir.")) assertEquals(text, said(text))
+        for (text in listOf("15. soru finaldir.", "8. günden sonrası yalnız eğilimdir.", "Rakip 1. FC Köln.")) assertEquals(text, said(text))
         val spoken = SpeechTextNormalizer.spoken(subtitle)
         assertEquals(range("96", subtitle), spoken.subtitleRange(range("96", spoken.text)))
     }
@@ -135,8 +139,9 @@ class SpeechTextNormalizerTest {
         assertEquals(1.1, p.speechRateMultiplier)
         assertEquals(SubtitleSize.LARGE, p.subtitleSize)
         assertEquals(VoiceTone.POFUDUK, p.voiceTone)
+        assertEquals(null, p.favouriteClubId)
 
-        val changed = p.copy(voiceTone = VoiceTone.NATURAL)
+        val changed = p.copy(voiceTone = VoiceTone.NATURAL, favouriteClubId = "Q6601875")
         store.save(changed)
         assertEquals(changed, store.load())
         assertEquals(1.0f, VoiceTone.NATURAL.pitchMultiplier)

@@ -73,11 +73,7 @@ object MatchDayHorizon {
                 else -> MatchDayPlan.OutOfRange
             }
         }
-        // Only a day is known: its date as written, read in the stadium's zone; with no date, the local day of the kick-off
-        // (a kick-off time that is not trusted still names its day).
-        val day: LocalDate = fixture.dateOnly?.let { MatchDayDates.parseDateOnly(it) }?.let { LocalDate.of(it.year, it.month, it.day) }
-            ?: kickoff?.localDate(zoneId)
-            ?: return MatchDayPlan.OutOfRange
+        val day = localDay(fixture, zoneId) ?: return MatchDayPlan.OutOfRange
         val dayStart = day.atStartOfDay(zoneId).toInstant()
         val dayEnd = day.plusDays(1).atStartOfDay(zoneId).toInstant()
         return when {
@@ -86,6 +82,14 @@ object MatchDayHorizon {
             else -> MatchDayPlan.DayOnly(dayStart, dayEnd)
         }
     }
+
+    /**
+     * The match's day: its date as written (a date belongs to the stadium's zone). With no date it is the local day of the
+     * kick-off in [zone]; the placeholder "midnight UTC" is a date too, not the evening before in a zone west of UTC.
+     */
+    internal fun localDay(fixture: MatchFixture, zone: ZoneId): LocalDate? =
+        fixture.dateOnly?.let { MatchDayDates.parseDateOnly(it) }?.let { LocalDate.of(it.year, it.month, it.day) }
+            ?: fixture.kickoffUtc?.let { it.localDate(if (KickoffRule.isMidnightUtc(it)) ZoneOffset.UTC else zone) }
 }
 
 /** The forecast hours around a kick-off: the one before, the one it falls in, and the two after. */
@@ -104,5 +108,18 @@ object KickoffHours {
         val from = hourStart.minusSeconds(3600L)
         val until = hourStart.plusSeconds(3 * 3600L)
         return ordered.filter { !it.time.isBefore(from) && it.time.isBefore(until) }
+    }
+
+    /** How long a match keeps people at the ground: two halves, the break and the added time. */
+    val matchTime: Duration = Duration.ofHours(2)
+
+    /**
+     * The hours of the match itself, for what is said about it: every entry that overlaps the two hours from the kick-off
+     * (20.00: two entries, 20.30: three), without the ones already over at [now].
+     */
+    fun during(hourly: List<HourlyForecast>, kickoff: Instant, now: Instant): List<HourlyForecast> {
+        val from = maxOf(kickoff, now)
+        val until = kickoff.plus(matchTime)
+        return hourly.sortedBy { it.time }.filter { it.time.isBefore(until) && it.time.plusSeconds(3600L).isAfter(from) }
     }
 }

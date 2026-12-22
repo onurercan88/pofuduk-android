@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.net.URLEncoder
 import java.time.Instant
+import java.time.ZoneOffset
 import java.util.Locale
 
 /** Open-Meteo adapter. Free API is NON-COMMERCIAL only (see API_INTEGRATIONS.md); attribution CC BY 4.0. */
@@ -65,14 +66,16 @@ class OpenMeteoProvider(
 
         internal fun map(dto: OpenMeteoResponse, place: Place, retrievedAt: Instant, lifetimeSeconds: Double): WeatherSnapshot {
             val zone = place.timeZone
+            // Every stamp of an answer is written with one offset, the one in force now, also beyond a clock change.
+            val stamps = dto.utc_offset_seconds?.takeIf { it in -64_800..64_800 }?.let(ZoneOffset::ofTotalSeconds) ?: zone
             val cur = dto.current ?: throw WeatherException(WeatherError.NO_DATA)
-            val curTime = LocalTimeParser.dateTime(cur.time, zone) ?: throw WeatherException(WeatherError.NO_DATA)
+            val curTime = LocalTimeParser.dateTime(cur.time, stamps) ?: throw WeatherException(WeatherError.NO_DATA)
             val temp = cur.temperature_2m ?: throw WeatherException(WeatherError.NO_DATA)
 
             val hourly = mutableListOf<HourlyForecast>()
             dto.hourly?.let { h ->
                 for ((i, t) in h.time.withIndex()) {
-                    val time = LocalTimeParser.dateTime(t, zone) ?: continue
+                    val time = LocalTimeParser.dateTime(t, stamps) ?: continue
                     val tt = h.temperature_2m.getOrNull(i) ?: continue
                     hourly += HourlyForecast(
                         time = time, temperature = tt, feelsLike = h.apparent_temperature?.getOrNull(i),
@@ -97,8 +100,8 @@ class OpenMeteoProvider(
                         precipitationProbability = d.precipitation_probability_max?.getOrNull(i)?.roundedInt(),
                         precipitationSumMm = d.precipitation_sum?.getOrNull(i), maxWindKmh = d.wind_speed_10m_max?.getOrNull(i),
                         uvIndexMax = d.uv_index_max?.getOrNull(i),
-                        sunrise = d.sunrise?.getOrNull(i)?.let { LocalTimeParser.dateTime(it, zone) },
-                        sunset = d.sunset?.getOrNull(i)?.let { LocalTimeParser.dateTime(it, zone) },
+                        sunrise = d.sunrise?.getOrNull(i)?.let { LocalTimeParser.dateTime(it, stamps) },
+                        sunset = d.sunset?.getOrNull(i)?.let { LocalTimeParser.dateTime(it, stamps) },
                     )
                 }
             }

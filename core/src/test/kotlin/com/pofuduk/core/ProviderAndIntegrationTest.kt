@@ -8,6 +8,8 @@ import com.pofuduk.core.engine.ClothingRecommendationEngine
 import com.pofuduk.core.engine.WeatherProviderFallbackEngine
 import com.pofuduk.core.engine.WeatherSummaryEngine
 import com.pofuduk.core.mock.MockWeatherData
+import com.pofuduk.core.model.Coordinate
+import com.pofuduk.core.model.LocationSource
 import com.pofuduk.core.model.Place
 import com.pofuduk.core.model.WeatherCondition
 import com.pofuduk.core.model.WeatherDataSource
@@ -63,6 +65,24 @@ class OpenMeteoProviderTest {
         assertEquals(TestClock.date(0), snap.daily.first().date)
         assertEquals(TestClock.date(16, 52), snap.daily.first().sunset)
         assertEquals(now.plusSeconds(1800), snap.expiresAt)
+    }
+
+    @Test fun hoursBeyondAClockChangeKeepTheOffsetOfTheAnswer() = runTest {
+        // Asked on 25 March 2027, answered with London's winter offset; summer time starts on the 28th. The stamp 19:00
+        // of 1 April is 19:00 UTC (20.00 on London's clocks); the day is still London's own day.
+        val json = """
+            {"utc_offset_seconds":0,
+             "current":{"time":"2027-03-25T09:00","temperature_2m":9.0,"weather_code":3},
+             "hourly":{"time":["2027-04-01T19:00"],"temperature_2m":[11.0],"weather_code":[61]},
+             "daily":{"time":["2027-04-01"],"weather_code":[61],"temperature_2m_max":[12.0],"temperature_2m_min":[5.0],
+                      "sunrise":["2027-04-01T05:36"],"sunset":["2027-04-01T18:33"]}}
+        """.trimIndent()
+        val london = Place(name = "Emirates Stadium", coordinate = Coordinate(51.55, -0.11), timeZoneIdentifier = "Europe/London", source = LocationSource.MANUAL)
+        val snap = OpenMeteoProvider(StubHttpClient(json)).fetchSnapshot(london)
+        assertEquals(listOf(Instant.parse("2027-04-01T19:00:00Z")), snap.hourly.map { it.time })
+        assertEquals(listOf(Instant.parse("2027-03-31T23:00:00Z")), snap.daily.map { it.date })
+        assertEquals(Instant.parse("2027-04-01T05:36:00Z"), snap.daily.first().sunrise)
+        assertEquals(Instant.parse("2027-04-01T18:33:00Z"), snap.daily.first().sunset)
     }
 
     @Test fun requestUsesPlaceTimeZoneAndNoKey() = runTest {

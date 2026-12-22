@@ -130,6 +130,19 @@ class VenueResolverTest {
         val venue = assertNotNull(resolve(fixture(home = "Trabzonspor", venueName = "Some Unknown Ground")))
         assertEquals(ResolvedVenue.Source.HOME_CLUB_STADIUM, venue.source)
         assertEquals("Papara Park", venue.name)
+        assertTrue(venue.approximate) // it may be neutral ground
+    }
+
+    @Test
+    fun `the home ground is recognised with its city behind a comma`() {
+        val own = assertNotNull(resolve(fixture(home = "Trabzonspor", venueName = "Papara Park, Trabzon")))
+        assertEquals(ResolvedVenue.Source.CATALOG_STADIUM, own.source)
+        assertFalse(own.approximate)
+        // Somebody else's ground is not: the name before the comma could be anybody's.
+        val other = assertNotNull(resolve(fixture(home = "Trabzonspor", venueName = "RAMS Park, İstanbul")))
+        assertEquals("Papara Park", other.name)
+        assertTrue(other.approximate)
+        assertNull(resolve(fixture(home = "Real Madrid", venueName = ", Madrid")))
     }
 
     @Test

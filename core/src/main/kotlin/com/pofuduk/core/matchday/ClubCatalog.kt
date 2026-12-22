@@ -7,7 +7,15 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 
-data class Stadium(val name: String, val lat: Double, val lon: Double, val timezone: String)
+data class Stadium(
+    /** As shown and said: Turkish for the grounds in Turkey. */
+    val name: String,
+    val lat: Double,
+    val lon: Double,
+    val timezone: String,
+    /** Other names a fixture may use for it ("Şükrü Saracoğlu Stadium"). */
+    val aliases: List<String> = emptyList(),
+)
 
 data class Club(val id: String, val name: String, val aliases: List<String> = emptyList(), val stadium: Stadium)
 
@@ -27,7 +35,11 @@ class ClubCatalog(val clubs: List<Club>) {
     }
     private val byId: Map<String, Club> = HashMap<String, Club>().also { map -> clubs.forEach { map.putIfAbsent(it.id, it) } }
     private val stadiums: Map<String, Stadium> = HashMap<String, Stadium>().also { map ->
-        clubs.forEach { club -> ClubName.fold(club.stadium.name).takeIf { it.isNotEmpty() }?.let { map.putIfAbsent(it, club.stadium) } }
+        for (club in clubs) {
+            for (name in listOf(club.stadium.name) + club.stadium.aliases) {
+                ClubName.fold(name).takeIf { it.isNotEmpty() }?.let { map.putIfAbsent(it, club.stadium) }
+            }
+        }
     }
 
     /** The club [name] stands for, or null: see [lookup]. */
@@ -58,18 +70,18 @@ class ClubCatalog(val clubs: List<Club>) {
 
     fun club(byId: String): Club? = this.byId[byId]
 
-    /** The stadium whose name equals [named] when folded (the first one in catalog order), or null for a blank name. */
+    /** The stadium whose name or alias equals [named] when folded (the first one in catalog order), or null for a blank name. */
     fun stadium(named: String): Stadium? = stadiums[ClubName.fold(named)]
 
     companion object {
         const val MIN_PREFIX = 4
 
         /**
-         * `{"clubs":[{"id","name","aliases","stadium":{"name","lat","lon","timezone"}}]}`. Text is trimmed. A file that is not
+         * `{"clubs":[{"id","name","aliases","stadium":{"name","aliases"?,"lat","lon","timezone"}}]}`. Text is trimmed. A file that is not
          * JSON of that shape is [MatchDayException.MalformedJson]; one club without an id, name or stadium name, with a
          * latitude outside -90..90, a longitude outside -180..180, no time zone, or `aliases` that is not a list of text
          * refuses the whole file with [MatchDayException.InvalidClub] (its id, or "#" and its position when it has none).
-         * Missing `aliases` mean none.
+         * Missing `aliases` mean none; so do stadium `aliases` that are not a list of text (they only help to find it).
          */
         fun decode(json: String): ClubCatalog = MatchDayJson.guarded {
             val root = MatchDayJson.parseObject(json)
@@ -102,7 +114,9 @@ class ClubCatalog(val clubs: List<Club>) {
                 is JsonArray -> a.map { it.text() ?: invalid() }
                 else -> invalid()
             }
-            return Club(id, name, aliases, Stadium(stadiumName, lat, lon, zone))
+            val stadiumAliases = (stadium?.get("aliases") as? JsonArray)?.map { it.text() }
+                ?.takeIf { list -> list.all { it != null } }?.filterNotNull().orEmpty()
+            return Club(id, name, aliases, Stadium(stadiumName, lat, lon, zone, stadiumAliases))
         }
     }
 }

@@ -163,6 +163,31 @@ class MatchDayHorizonTest {
     }
 
     @Test
+    fun `a day without a midnight ends at the next midnight`() {
+        // In the Azores the clocks jump from 00.00 to 01.00 on 28 March 2027: that day starts at 01.00 (01:00Z) and the
+        // next one at 00.00 (00:00Z).
+        val zone = "Atlantic/Azores"
+        assertEquals(
+            MatchDayPlan.DayOnly(utc("2027-03-28T01:00:00Z"), utc("2027-03-29T00:00:00Z")),
+            plan(null, KickoffConfidence.UNKNOWN, dateOnly = "2027-03-28", at = utc("2027-03-25T12:00:00Z"), zone = zone),
+        )
+        val noon = utc("2027-03-28T12:00:00Z")
+        assertEquals(MatchDayPlan.Hourly(utc("2027-03-28T23:30:00Z")), plan(utc("2027-03-28T23:30:00Z"), at = noon, zone = zone, days = 1))
+        assertEquals(MatchDayPlan.OutOfRange, plan(utc("2027-03-29T00:30:00Z"), at = noon, zone = zone, days = 1))
+    }
+
+    @Test
+    fun `the placeholder midnight names its UTC date everywhere`() {
+        // Midnight UTC is still the evening of the 19th in the Azores, but the source means "some time on the 20th".
+        val placeholder = utc("2026-12-20T00:00:00Z")
+        assertEquals(
+            MatchDayPlan.DayOnly(utc("2026-12-20T01:00:00Z"), utc("2026-12-21T01:00:00Z")),
+            plan(placeholder, KickoffConfidence.UNKNOWN, zone = "Atlantic/Azores"),
+        )
+        assertEquals(MatchDayPlan.DayOnly(utc("2026-12-19T21:00:00Z"), utc("2026-12-20T21:00:00Z")), plan(placeholder, KickoffConfidence.UNKNOWN))
+    }
+
+    @Test
     fun `a day that ended has passed from its last instant`() {
         assertEquals(MatchDayPlan.Passed, plan(null, KickoffConfidence.UNKNOWN, dateOnly = "2026-12-17"))
         // now = 2026-12-18 23:59:59 local: the day is still on; one second later it is over

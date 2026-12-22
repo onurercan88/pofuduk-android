@@ -50,6 +50,19 @@ class KickoffHoursTest {
     }
 
     @Test
+    fun `during takes every hour the two hours of the match touch`() {
+        fun during(kickoff: Instant, now: Instant = TestClock.date(9), forecast: List<HourlyForecast> = day) =
+            hoursOf(KickoffHours.during(forecast, kickoff, now))
+        assertEquals(listOf(20, 21), during(TestClock.date(20)))
+        assertEquals(listOf(20, 21, 22), during(TestClock.date(20, 30), forecast = day.reversed()))
+        assertEquals(listOf(23), during(TestClock.date(23)))
+        // once it has started, only what is left of it
+        assertEquals(listOf(20, 21), during(TestClock.date(20), now = TestClock.date(20, 59)))
+        assertEquals(listOf(21), during(TestClock.date(20), now = TestClock.date(21)))
+        assertEquals(emptyList(), during(TestClock.date(20), now = TestClock.date(22)))
+    }
+
+    @Test
     fun `fewer hours where the forecast starts or ends`() {
         assertEquals(listOf(0, 1, 2), hours(TestClock.date(0, 30)))
         assertEquals(listOf(0, 1, 2, 3), hours(TestClock.date(1, 10)))

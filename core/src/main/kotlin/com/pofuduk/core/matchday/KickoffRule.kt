@@ -27,8 +27,10 @@ object KickoffRule {
      */
     fun classify(fixture: MatchFixture, now: Instant): KickoffConfidence {
         val kickoff = fixture.kickoffUtc ?: return KickoffConfidence.UNKNOWN
-        if (kickoff.nano == 0 && Math.floorMod(kickoff.epochSecond, 86_400L) == 0L) return KickoffConfidence.UNKNOWN
+        if (isMidnightUtc(kickoff)) return KickoffConfidence.UNKNOWN
         if (fixture.isUefa) return KickoffConfidence.FINAL
         return if (Duration.between(now, kickoff) <= finalWindow) KickoffConfidence.FINAL else KickoffConfidence.PROVISIONAL
     }
+
+    internal fun isMidnightUtc(instant: Instant): Boolean = instant.nano == 0 && Math.floorMod(instant.epochSecond, 86_400L) == 0L
 }
