@@ -43,6 +43,7 @@ android {
         versionName = "1.0.19"
         buildConfigField("String", "WEATHERKIT_PROXY_URL", quoted(buildSetting("pofuduk.weatherkitProxyUrl")))
         buildConfigField("String", "WEATHERKIT_APP_KEY", quoted(buildSetting("pofuduk.weatherkitAppKey")))
+        buildConfigField("String", "MATCHDAY_URL", quoted(buildSetting("pofuduk.matchDayUrl")))
     }
 
     signingConfigs {

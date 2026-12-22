@@ -265,6 +265,12 @@ Updated: 2026-11-20
       Open-Meteo was told one hour late. Put right in `OpenMeteoProvider` (API_INTEGRATIONS.md); day sums cover the day's own
       hours. Rain that ends on the full hour is no longer said to go on until the next rain. Core 1206 tests, 0 failed.
 
+## Done ("Maç Günü" screens, 2026-12-22 — both platforms; hidden until the fixtures Worker is deployed; not released)
+- [x] Home card, full screen, club list (search, "Takımı kaldır"), settings section, sources; `MatchDayController` in `core`.
+      Design and owner steps: MATCHDAY.md in the iOS repo. The Worker's address goes into `pofuduk.matchDayUrl` (gradle.properties).
+- [x] Checked on an emulator with demo data: choose, search, keep over a restart, remove, narration, dark theme, 1.8x text.
+- [ ] Not checked: a real phone, TalkBack, live fixtures (no Worker yet)
+
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
 - [x] Upload keystore, Play Console account + app, app content, store listing (2026-11-23)

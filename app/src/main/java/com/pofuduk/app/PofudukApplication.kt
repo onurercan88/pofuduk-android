@@ -11,6 +11,9 @@ import com.pofuduk.app.notifications.NotificationCoordinator
 import com.pofuduk.core.engine.WeatherProviderFallbackEngine
 import com.pofuduk.core.longrange.LongRangeForecastService
 import com.pofuduk.core.longrange.OpenMeteoComparisonModel
+import com.pofuduk.core.matchday.MatchDayService
+import com.pofuduk.core.matchday.OpenMeteoPastWeather
+import com.pofuduk.core.matchday.WorkerNextMatchProvider
 import com.pofuduk.core.minigame.KeyValueWeatherAdventureScoreStore
 import com.pofuduk.core.model.UserPreferencesStore
 import com.pofuduk.core.provider.OpenMeteoProvider
@@ -68,6 +71,14 @@ class AppGraph(context: Context) {
     )
     /** "Yağış Haritası": the published hourly images (the same files for every phone). */
     val rainMap = PublishedRainMapProvider(UrlConnectionHttpClient(retry = false))
+    /** "Maç Günü"; null until the owner runs the fixtures Worker (`pofuduk.matchDayUrl` in gradle.properties). */
+    val matchDay: MatchDayService? = BuildConfig.MATCHDAY_URL.trimEnd('/').takeIf { it.startsWith("https://") }?.let { url ->
+        MatchDayService(
+            WorkerNextMatchProvider(UrlConnectionHttpClient(), url), repository,
+            // The last days at the ground are an extra: the match does not wait long for them.
+            OpenMeteoPastWeather(UrlConnectionHttpClient(5_000, retry = false)),
+        )
+    }
     val userPreferences = UserPreferencesStore(keyValue)
     val quizHistory = KeyValueQuizHistoryStore(keyValue)
     val adventureScores = KeyValueWeatherAdventureScoreStore(keyValue)

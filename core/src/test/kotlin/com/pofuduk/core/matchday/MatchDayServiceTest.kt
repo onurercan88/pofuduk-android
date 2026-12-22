@@ -110,7 +110,7 @@ class MatchDayServiceTest {
         val matches = FakeMatches(Result.success(answer(match)))
         val weather = FakeWeather()
         val past = FakePast(clock)
-        val service = MatchDayService(matches, weather, past, MatchDayTestData.catalog, now = { clock.now })
+        val service = MatchDayService(matches, weather, past, { MatchDayTestData.catalog }, now = { clock.now })
 
         suspend fun report(club: Club = this@MatchDayServiceTest.club, forceRefresh: Boolean = false) = service.report(club, istanbul, forceRefresh)
         suspend fun error(): MatchDayError = assertFailsWith<MatchDayFailure> { report() }.error

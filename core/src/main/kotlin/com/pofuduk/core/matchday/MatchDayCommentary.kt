@@ -36,7 +36,7 @@ import kotlin.math.abs
  * are written "eksi". Every claim comes from [MatchDayFacts]; what is only possible is said as such.
  */
 class MatchDayCommentary(
-    private val thresholds: WeatherThresholds = WeatherThresholds.DEFAULT,
+    internal val thresholds: WeatherThresholds = WeatherThresholds.DEFAULT,
     private val clothing: ClothingRules = ClothingRules.DEFAULT,
 ) {
     private val engine = WeatherSummaryEngine(thresholds)
@@ -94,7 +94,7 @@ class MatchDayCommentary(
     // The match
 
     /** The kick-off as the user's clock and calendar have it. */
-    private class Timing(
+    internal class Timing(
         /** "bugün", "yarın", "27 Aralık Pazar günü". */
         val day: String,
         /** Days from the user's today to the match's day. */
@@ -107,6 +107,9 @@ class MatchDayCommentary(
         val isOtherDayAtGround: Boolean = false,
         val hasStarted: Boolean = false,
     ) {
+        /** [day] outside a sentence: "bugün", "yarın", "27 Aralık Pazar". */
+        val date: String get() = day.removeSuffix(" günü")
+
         companion object {
             fun of(fixture: MatchFixture, facts: MatchDayFacts, now: Instant, userZone: ZoneId): Timing {
                 val groundZone = facts.ground?.timeZone ?: ZoneOffset.UTC
@@ -235,24 +238,14 @@ class MatchDayCommentary(
 
     /** Only the day is known, or the forecast has no hours for the match yet. */
     private fun matchDay(forecast: DailyForecast, timing: Timing, snapshot: WeatherSnapshot, zone: ZoneId): Weather {
-        // Added up from the first hours only, the day's amount says nothing about the evening.
-        val day = if (coversEnd(forecast.date, snapshot.hourly, zone)) forecast else forecast.copy(precipitationSumMm = null)
+        val day = trusted(forecast, snapshot, zone)
         val lead = when {
             timing.isOtherDayAtGround -> "Maç günü statta" // the user's "bugün" is another day than the forecast's
             timing.dayOffset == 0 -> "Bugün"
             timing.dayOffset == 1 -> "Yarın"
             else -> "O gün"
         }
-        val outlook = engine.tomorrowOutlook(day)
-        val isLikely = outlook?.precipitationLikely ?: false
-        val falling = if (isLikely || outlook?.precipitationPossible == true) {
-            Falling(
-                kind(listOf(day.condition)), day.date, day.precipitationProbability, isLikely,
-                if (day.condition == WeatherCondition.HEAVY_RAIN) PrecipitationIntensity.HEAVY else PrecipitationIntensity.UNKNOWN,
-            )
-        } else {
-            null
-        }
+        val falling = falling(day)
         val sky = if (day.condition.isPrecipitation) "" else "hava ${TurkishFormatting.conditionName(day.condition)}, "
         val s = arrayListOf("$lead ${sky}sıcaklık ${range(day.minTemperature, day.maxTemperature)}.")
         s += capitalized(falling?.let { chance(it) } ?: slightChance(listOf(day.condition)) ?: "yağış beklenmiyor.")
@@ -290,9 +283,11 @@ class MatchDayCommentary(
 
     // Rain, snow and storms
 
-    private class Falling(
+    internal class Falling(
         /** null: the source gives a chance but not what falls. */
         val kind: PrecipitationKind?,
+        /** Of the first of its hours, for the symbol. */
+        val condition: WeatherCondition,
         val start: Instant,
         val chance: Int?,
         val isLikely: Boolean,
@@ -318,7 +313,7 @@ class MatchDayCommentary(
      * thunderstorm or hail that is at least possible is always told, with its own chance, and beside it the rain or snow
      * that is likely. Rain or snow that is only possible is told too, unless the storm's sentence already covers it.
      */
-    private fun falling(hours: List<HourlyForecast>): List<Falling> {
+    internal fun falling(hours: List<HourlyForecast>): List<Falling> {
         val wet = hours.filter(engine::isWetCandidate)
         val dangerous = listOf(WeatherCondition.THUNDERSTORM, WeatherCondition.HAIL)
             .map { condition -> wet.filter { it.condition == condition } }.filter { it.isNotEmpty() }
@@ -328,10 +323,21 @@ class MatchDayCommentary(
         val tellsPossible = likely.isEmpty() && storm.none(engine::isLikelyWet) && addsTo(storm, other)
         return (dangerous + listOf(if (tellsPossible) other else likely)).filter { it.isNotEmpty() }.map { group ->
             Falling(
-                kind(group.map { it.condition }), group.first().time, group.mapNotNull { it.precipitationProbability }.maxOrNull(),
+                kind(group.map { it.condition }), group.first().condition, group.first().time, group.mapNotNull { it.precipitationProbability }.maxOrNull(),
                 group.any(engine::isLikelyWet), engine.intensity(group, group.mapNotNull { it.precipitationMm }.maxOrNull()),
             )
         }
+    }
+
+    /** What falls on a day of which only the daily forecast is known. */
+    internal fun falling(day: DailyForecast): Falling? {
+        val outlook = engine.tomorrowOutlook(day)
+        val isLikely = outlook?.precipitationLikely ?: false
+        if (!isLikely && outlook?.precipitationPossible != true) return null
+        return Falling(
+            kind(listOf(day.condition)), day.condition, day.date, day.precipitationProbability, isLikely,
+            if (day.condition == WeatherCondition.HEAVY_RAIN) PrecipitationIntensity.HEAVY else PrecipitationIntensity.UNKNOWN,
+        )
     }
 
     /** "yağmur bekleniyor, ihtimal yüzde 80." / "kar yağışı ihtimali var, yüzde 40."; a second one is added with "da" / "de". */
@@ -344,7 +350,7 @@ class MatchDayCommentary(
 
     // Wind
 
-    private class Wind(val speed: Double?, val gust: Double?, thresholds: WeatherThresholds) {
+    internal class Wind(val speed: Double?, val gust: Double?, thresholds: WeatherThresholds) {
         val isStrong = (speed ?: 0.0) >= thresholds.strongWindKmh || (gust ?: 0.0) >= thresholds.strongGustKmh
 
         /** Gale force; gusts count as such from one and a half times the speed, the ratio of the "strong" thresholds. */
@@ -469,6 +475,10 @@ class MatchDayCommentary(
             return hours.zipWithNext().all { (a, b) -> Duration.between(a.time, b.time) <= Duration.ofHours(1) }
         }
 
+        /** Without its amount of rain when that was added up from the first hours only: it says nothing about the evening. */
+        internal fun trusted(day: DailyForecast, snapshot: WeatherSnapshot, zone: ZoneId): DailyForecast =
+            if (coversEnd(day.date, snapshot.hourly, zone)) day else day.copy(precipitationSumMm = null)
+
         /** False when the hourly data stops inside the day that starts at [day]; a day without any hours is not cut short. */
         private fun coversEnd(day: Instant, hourly: List<HourlyForecast>, zone: ZoneId): Boolean {
             val end = day.localDate(zone).plusDays(1).atStartOfDay(zone).toInstant()
@@ -476,6 +486,6 @@ class MatchDayCommentary(
             return !last.time.plusSeconds(3600L).isBefore(end)
         }
 
-        private fun capitalized(text: String): String = text.take(1).uppercase(TurkishLocale) + text.drop(1)
+        internal fun capitalized(text: String): String = text.take(1).uppercase(TurkishLocale) + text.drop(1)
     }
 }

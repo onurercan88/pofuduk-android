@@ -66,11 +66,14 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pofuduk.app.attribution.AppleWeatherAttributionLoader
 import com.pofuduk.app.graph
 import com.pofuduk.app.home.HomeUiState
 import com.pofuduk.app.home.HomeViewModel
+import com.pofuduk.app.matchday.ClubPickerDialog
 import com.pofuduk.core.alert.MGMOfficialPage
+import com.pofuduk.core.matchday.MatchDayTexts
 import com.pofuduk.core.model.BriefingLength
 import com.pofuduk.core.model.PersonalityStyle
 import com.pofuduk.core.model.SubtitleSize
@@ -108,6 +111,9 @@ fun SettingsDialog(
     val context = LocalContext.current
     val uri = LocalUriHandler.current
     var confirmDelete by remember { mutableStateOf(false) }
+    val offersMatchDay = viewModel.offersMatchDay(home.demoScenario != null)
+    val matchDay by viewModel.matchDay.state.collectAsStateWithLifecycle()
+    var isChoosingClub by remember { mutableStateOf(false) }
     val voices = remember(home.speechAvailable) { viewModel.availableVoices() }
     val canImproveVoice = remember(home.speechAvailable, user.voiceName) { viewModel.canImproveVoice() }
     // The TTS engine's own voice-data screen (download higher-quality voices); TTS settings as a fallback.
@@ -243,6 +249,18 @@ fun SettingsDialog(
                 }
             }
 
+            if (offersMatchDay) {
+                Section(MatchDayTexts.TITLE) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("${MatchDayTexts.CLUB_SETTING}: ${matchDay.club?.name ?: MatchDayTexts.NO_CLUB}", color = palette.ink, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { isChoosingClub = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(if (matchDay.club == null) "Seç" else "Değiştir", color = palette.accent)
+                        }
+                    }
+                    Note(MatchDayTexts.SETTINGS_NOTE)
+                }
+            }
+
             Section("Pofuduk Günaydın") {
                 SwitchRow("Pofuduk Günaydın", morning.isEnabled) { on -> coordinator.updateMorning { it.copy(isEnabled = on) } }
                 Note("Seçtiğin saatten öğlene kadar uygulamayı ilk açtığında Pofuduk günün havasını anlatır.")
@@ -362,13 +380,18 @@ fun SettingsDialog(
             }
         }
     }
+    if (isChoosingClub) {
+        ClubPickerDialog(
+            matchDay.club, onSelect = { isChoosingClub = false; viewModel.chooseClub(it) }, onDismiss = { isChoosingClub = false },
+        )
+    }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Tüm verilerin silinsin mi?") },
             text = {
                 Text(
-                    "Kayıtlı konum, önbellekteki tahminler (uzun vadeli veri dahil) ve harita parçaları, bildirim ve günaydın ayarları, kişiselleştirme, sohbet geçmişi ve oyun rekoru silinir. " +
+                    "Kayıtlı konum, önbellekteki tahminler (uzun vadeli veri dahil) ve harita parçaları, bildirim ve günaydın ayarları, kişiselleştirme${if (offersMatchDay) ", seçtiğin takım" else ""}, sohbet geçmişi ve oyun rekoru silinir. " +
                         "Bekleyen bildirimler iptal edilir.",
                 )
             },

@@ -93,6 +93,8 @@ import com.pofuduk.app.character.CharacterView
 import com.pofuduk.app.settings.SettingsDialog
 import com.pofuduk.app.settings.subtitleFontSize
 import com.pofuduk.app.longrange.LongRangeDialog
+import com.pofuduk.app.matchday.MatchDayCard
+import com.pofuduk.app.matchday.MatchDayDialog
 import com.pofuduk.app.rainmap.RainMapDialog
 import com.pofuduk.app.quiz.QuizDialog
 import com.pofuduk.app.quiz.QuizViewModel
@@ -117,8 +119,11 @@ import com.pofuduk.app.skyworld.SkyWorldHost
 import kotlinx.coroutines.delay
 import com.pofuduk.core.conversation.QuestionSuggestionEngine
 import com.pofuduk.core.datetime.TurkishFormatting
+import com.pofuduk.core.matchday.MatchDayState
+import com.pofuduk.core.matchday.MatchDayTexts
 import com.pofuduk.core.mock.MockWeatherData.Scenario
 import com.pofuduk.core.model.WeatherDataSource
+import com.pofuduk.core.model.WeatherSnapshot
 import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.quiz.QuizTexts
 import com.pofuduk.core.util.capitalizedFirstTurkish
@@ -165,6 +170,12 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
             viewModel.openQuiz()
             quiz.open(state.soundOn)
         }
+    }
+
+    // The match has a place of its own, so the card does not wait for the home forecast.
+    val matchDay by viewModel.matchDay.state.collectAsStateWithLifecycle()
+    val matchDayCard = @Composable {
+        if (viewModel.offersMatchDay(state.demoScenario != null)) MatchDayCard(matchDay, viewModel::openMatchDay)
     }
 
     val theme = state.theme
@@ -234,6 +245,7 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                             // Tomorrow's advice right under tomorrow's weather; today's is one tap away ("Bugün").
                             val tomorrowWear = remember(state.snapshot) { viewModel.clothing(dayOffset = 1) }
                             tomorrowWear?.let { ClothingHomeCard("Yarın Ne Giysem?", it) { viewModel.openClothing(dayOffset = 1) } }
+                            matchDayCard()
                             EntryCard(
                                 "🔭", "Önümüzdeki Günlerde Hava Nasıl?",
                                 "Gelecek günleri farklı senaryolarla birlikte inceleyelim.", viewModel::openLongRange,
@@ -244,9 +256,14 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                             MGMStatusCard()
                         }
                     }
-                    if (!loaded) quizCard()
+                    if (!loaded) {
+                        matchDayCard()
+                        quizCard()
+                    }
                     state.demoScenario?.let { ScenarioPicker(it, viewModel::setDemo) }
-                    Footer(state, onDemo = viewModel::setDemo)
+                    val cardSource = (matchDay as? MatchDayState.Loaded)?.report?.uncreditedSnapshot(state.snapshot)
+                        ?.takeIf { viewModel.offersMatchDay(state.demoScenario != null) }
+                    Footer(state, cardSource, onDemo = viewModel::setDemo)
                 }
                 if (loaded) {
                     // Pinned to the bottom; stays above the keyboard and the navigation bar.
@@ -295,6 +312,12 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                 hourlySource = state.snapshot?.source?.attribution.orEmpty(),
                 forecastStale = state.isStale,
                 onDismiss = viewModel::closeRainMap,
+            )
+        }
+        if (state.showMatchDay) {
+            MatchDayDialog(
+                matchDay, onSelect = viewModel::chooseClub, onLoad = viewModel.matchDay::load,
+                onNarrate = viewModel::narrateMatchDay, onDismiss = viewModel::closeMatchDay,
             )
         }
         if (state.showLongRange) {
@@ -664,29 +687,14 @@ private fun ScenarioPicker(selected: Scenario, onSelect: (Scenario?) -> Unit) {
 
 /** Source attribution (Open-Meteo CC BY 4.0 and Apple Weather both require a visible credit) + demo switch. */
 @Composable
-private fun Footer(state: HomeUiState, onDemo: (Scenario?) -> Unit) {
+private fun Footer(state: HomeUiState, matchCardSource: WeatherSnapshot?, onDemo: (Scenario?) -> Unit) {
     val palette = LocalPalette.current
     val snapshot = state.snapshot
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 16.dp)) {
-        if (snapshot != null) {
-            val time = TurkishFormatting.clockTime(snapshot.retrievedAt, snapshot.place.timeZone)
-            if (snapshot.source == WeatherDataSource.DEMO) {
-                Text("Kaynak: örnek veri — gerçek bir tahmin değil.", color = palette.inkSecondary, fontSize = 12.sp)
-            } else {
-                Text("Tahmin: ${snapshot.source.attribution} · $time itibarıyla", color = palette.inkSecondary, fontSize = 12.sp)
-                if (snapshot.source == WeatherDataSource.APPLE_WEATHER) {
-                    AppleWeatherAttribution(isPrimarySource = true, modifier = Modifier.padding(top = 4.dp))
-                } else if (snapshot.source == WeatherDataSource.OPEN_METEO) {
-                    OpenMeteoLink("Weather data by Open-Meteo.com (CC BY 4.0)")
-                }
-                if (snapshot.crossCheckSource == WeatherDataSource.APPLE_WEATHER) {
-                    AppleWeatherAttribution(isPrimarySource = false)
-                }
-                // Apple forecast whose precipitation was completed from Open-Meteo (shown only when it was used).
-                if (snapshot.crossCheckSource == WeatherDataSource.OPEN_METEO) {
-                    OpenMeteoLink("Yağış kontrolü: Open-Meteo.com (CC BY 4.0)")
-                }
-            }
+        if (snapshot != null) ForecastSource(snapshot, snapshot.place.timeZone)
+        if (matchCardSource != null) {
+            Text(MatchDayTexts.CARD_SOURCE, color = palette.inkSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            ForecastSource(matchCardSource, ZoneId.systemDefault())
         }
         TextButton(onClick = { onDemo(if (state.demoScenario == null) Scenario.SUNNY else null) }, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(if (state.demoScenario == null) "Örnek verilerle göster" else "Canlı tahmine dön", color = palette.accent)
@@ -694,9 +702,29 @@ private fun Footer(state: HomeUiState, onDemo: (Scenario?) -> Unit) {
     }
 }
 
+/** Where a forecast comes from and when it was fetched ([clockZone]'s time). For a Column that centres its content. */
+@Composable
+fun ForecastSource(snapshot: WeatherSnapshot, clockZone: ZoneId) {
+    val palette = LocalPalette.current
+    val time = TurkishFormatting.clockTime(snapshot.retrievedAt, clockZone)
+    if (snapshot.source == WeatherDataSource.DEMO) {
+        Text("Kaynak: örnek veri — gerçek bir tahmin değil.", color = palette.inkSecondary, fontSize = 12.sp)
+        return
+    }
+    Text("Tahmin: ${snapshot.source.attribution} · $time itibarıyla", color = palette.inkSecondary, fontSize = 12.sp)
+    if (snapshot.source == WeatherDataSource.APPLE_WEATHER) {
+        AppleWeatherAttribution(isPrimarySource = true, modifier = Modifier.padding(top = 4.dp))
+    } else if (snapshot.source == WeatherDataSource.OPEN_METEO) {
+        OpenMeteoLink("Weather data by Open-Meteo.com (CC BY 4.0)")
+    }
+    if (snapshot.crossCheckSource == WeatherDataSource.APPLE_WEATHER) AppleWeatherAttribution(isPrimarySource = false)
+    // Apple forecast whose precipitation was completed from Open-Meteo (shown only when it was used).
+    if (snapshot.crossCheckSource == WeatherDataSource.OPEN_METEO) OpenMeteoLink("Yağış kontrolü: Open-Meteo.com (CC BY 4.0)")
+}
+
 /** Open-Meteo credit (CC BY 4.0) linking to its site. */
 @Composable
-private fun OpenMeteoLink(text: String) {
+fun OpenMeteoLink(text: String) {
     val uri = LocalUriHandler.current
     Text(
         text,

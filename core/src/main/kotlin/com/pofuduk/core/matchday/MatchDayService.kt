@@ -3,6 +3,7 @@ package com.pofuduk.core.matchday
 import com.pofuduk.core.data.bundled
 import com.pofuduk.core.model.Briefing
 import com.pofuduk.core.model.Place
+import com.pofuduk.core.model.WeatherSnapshot
 import com.pofuduk.core.provider.WeatherError
 import com.pofuduk.core.provider.WeatherException
 import com.pofuduk.core.provider.WeatherRepository
@@ -16,14 +17,31 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
-data class MatchDayReport(val facts: MatchDayFacts, val briefing: Briefing)
+data class MatchDayReport(
+    val facts: MatchDayFacts,
+    val briefing: Briefing,
+    /** The same for the card and the screen. */
+    val overview: MatchDayOverview,
+) {
+    /**
+     * The forecast behind the weather on the home card, when the home screen does not name its sources anyway ([home]: the
+     * forecast that screen credits). Both licences want the credit wherever the data is shown.
+     */
+    fun uncreditedSnapshot(home: WeatherSnapshot?): WeatherSnapshot? {
+        val shown = facts.snapshot ?: return null
+        if (overview.condition == null) return null
+        val named = setOfNotNull(home?.source, home?.crossCheckSource)
+        return shown.takeUnless { named.containsAll(setOfNotNull(it.source, it.crossCheckSource)) }
+    }
+}
 
 /** Puts "Maç günü" together: the next match, the forecast at its ground, the last five days there, and the words. */
 class MatchDayService(
     private val matches: NextMatchProvider,
     private val weather: WeatherRepository,
     private val pastWeather: PastWeatherProvider,
-    private val catalog: ClubCatalog = ClubCatalog.bundled,
+    /** Read with the first report, not when the app starts: the bundled table is large. */
+    private val catalog: () -> ClubCatalog = { ClubCatalog.bundled },
     private val commentary: MatchDayCommentary = MatchDayCommentary(),
     private val now: () -> Instant = { Instant.now() },
 ) {
@@ -54,7 +72,7 @@ class MatchDayService(
             throw e
         }
         checkStillWanted(club)
-        val match = MatchDayFacts.of(club, answer, catalog, now())
+        val match = MatchDayFacts.of(club, answer, catalog(), now())
         val ground = match.ground
         val facts = if (match.fixture == null || match.plan == MatchDayPlan.Passed || ground == null) {
             match
@@ -66,7 +84,8 @@ class MatchDayService(
             }
         }
         checkStillWanted(club)
-        return MatchDayReport(facts, commentary.briefing(facts, now(), userZone))
+        val told = now()
+        return MatchDayReport(facts, commentary.briefing(facts, told, userZone), commentary.overview(facts, told, userZone))
     }
 
     /** Forgets the club and its match ("Verilerimi sil"). */
@@ -100,7 +119,7 @@ class MatchDayService(
     }
 
     private fun isOver(answer: NextMatchResponse, club: Club): Boolean =
-        answer.match != null && MatchDayFacts.of(club, answer, catalog, now()).plan == MatchDayPlan.Passed
+        answer.match != null && MatchDayFacts.of(club, answer, catalog(), now()).plan == MatchDayPlan.Passed
 
     private suspend fun withForecast(facts: MatchDayFacts, ground: Place, forceRefresh: Boolean): MatchDayFacts = try {
         facts.copy(snapshot = weather.snapshot(ground, forceRefresh))

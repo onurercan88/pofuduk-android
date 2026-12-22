@@ -57,12 +57,15 @@ class MainActivity : ComponentActivity() {
             viewModel.skyWorld?.debugStormShowcase()
         }
         //   --es ask "Akşam yağmur var mı?"   --es travel Bursa   --ez settings true   --ez longRange true   --ez rainMap true
+        //   --ez matchDay true   --es matchDayClub fenerbahce (shown, not kept as the favourite)
+        intent.getStringExtra("matchDayClub")?.let { viewModel.showClubForScreenshot(it) }
         val ask = intent.getStringExtra("ask")
         val travel = intent.getStringExtra("travel")?.let { com.pofuduk.core.data.TurkishProvinces.search(it).firstOrNull() }
         val settings = intent.getBooleanExtra("settings", false)
         val longRange = intent.getBooleanExtra("longRange", false)
         val rainMap = intent.getBooleanExtra("rainMap", false)
-        if (ask != null || travel != null || settings || longRange || rainMap) {
+        val matchDay = intent.getBooleanExtra("matchDay", false)
+        if (ask != null || travel != null || settings || longRange || rainMap || matchDay) {
             lifecycleScope.launch {
                 viewModel.state.first { it.loadState == com.pofuduk.app.home.LoadState.Loaded && it.speechAvailable != null }
                 kotlinx.coroutines.delay(1_500) // let the automatic briefing start first
@@ -75,6 +78,7 @@ class MainActivity : ComponentActivity() {
                 if (settings) viewModel.openSettings()
                 if (longRange) viewModel.openLongRange()
                 if (rainMap) viewModel.openRainMap()
+                if (matchDay) viewModel.openMatchDay()
             }
         }
     }

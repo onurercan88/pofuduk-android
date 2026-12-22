@@ -61,11 +61,16 @@ class ClubCatalog(val clubs: List<Club>) {
         return if (prefixed.size == 1) ClubMatch(clubs[prefixed[0]], approximate = true) else null
     }
 
-    /** Clubs for a picker: those with a name or alias that starts with [prefix] (folded), catalog order, once each. An empty prefix lists all. */
+    /**
+     * Clubs for a picker: those with a name or alias that starts with [prefix] (folded), then those with a later word that
+     * does ("madrid": Real Madrid), each group in catalog order and each club once. An empty prefix lists all.
+     */
     fun search(prefix: String): List<Club> {
         val wanted = ClubName.fold(prefix)
         if (wanted.isEmpty()) return clubs.toList()
-        return clubs.indices.filter { index -> keys[index].any { it.startsWith(wanted) } }.map { clubs[it] }
+        val (first, others) = clubs.indices.partition { index -> keys[index].any { it.startsWith(wanted) } }
+        val later = others.filter { index -> keys[index].any { " $wanted" in it } }
+        return (first + later).map { clubs[it] }
     }
 
     fun club(byId: String): Club? = this.byId[byId]

@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pofuduk.app.AppClock
+import com.pofuduk.app.BuildConfig
 import com.pofuduk.app.graph
 import com.pofuduk.app.minigame.AdventureDebug
 import com.pofuduk.app.minigame.AdventureFeedback
@@ -38,6 +39,12 @@ import com.pofuduk.core.conversation.WeatherQueryParser
 import com.pofuduk.core.engine.TravelSummary
 import java.time.LocalDate
 import java.time.ZoneId
+import com.pofuduk.core.data.bundled
+import com.pofuduk.core.matchday.Club
+import com.pofuduk.core.matchday.ClubCatalog
+import com.pofuduk.core.matchday.MatchDayController
+import com.pofuduk.core.matchday.MatchDayService
+import com.pofuduk.core.matchday.demoMatchDayService
 import com.pofuduk.core.mock.DemoWeatherRepository
 import com.pofuduk.core.engine.CharacterPersonalityEngine
 import com.pofuduk.core.engine.ClothingRecommendation
@@ -125,6 +132,7 @@ data class HomeUiState(
     val longRangePlace: Place? = null,
     val longRange: LongRangeUiState = LongRangeUiState.Loading,
     val showRainMap: Boolean = false,
+    val showMatchDay: Boolean = false,
     /** null while TextToSpeech is starting. */
     val speechAvailable: Boolean? = null,
     val lastQuestion: String? = null,
@@ -240,9 +248,22 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     /** The weather as it was last told on this screen: the speech card goes back to it after the game. */
     private var weatherBriefing: Briefing? = null
+
+    /**
+     * The bubble holds something of its own (an answer, a match, clothing advice): "Tekrar dinle" tells that again, and a
+     * forecast that arrives meanwhile leaves it alone. False for the weather and for the words around the games (iOS `spoken`).
+     */
+    private var holdsNarration = false
+
+    /** Whether that is about the home place, and which one that was: see [settleNarration]. */
+    private var isAboutHome = true
+    private var toldHome: Place? = null
     private val travelService get() = TravelWeatherService(_state.value.demoScenario?.let { DemoWeatherRepository(it, AppClock.now) } ?: repository, AppClock.now)
     private var travelSearchJob: Job? = null
     private var longRangeJob: Job? = null
+
+    /** "Maç Günü": the favourite club's next match and the weather at its ground. */
+    val matchDay = MatchDayController(viewModelScope, ::matchDayService)
 
     /**
      * A long answer ("Detaylı hava analizini anlat.") is told in parts: the parts still to come, and the job that starts
@@ -258,23 +279,33 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         shownPlace = { _state.value.takeIf { it.loadState == LoadState.Loaded && it.demoScenario == null }?.snapshot?.place },
         // Same place: only the badge goes away, a briefing being spoken goes on.
         onSamePlace = { _ -> _state.update { s -> s.copy(snapshot = s.snapshot?.let { it.copy(place = it.place.copy(source = LocationSource.GPS)) }) } },
-        onOtherPlace = { _ -> load(autoSpeak = false) },
+        onOtherPlace = { _ -> load(autoSpeak = false, isRetry = true) },
     )
 
     init {
+        restoreFavouriteClub()
         load(autoSpeak = true)
     }
 
     // Loading
 
-    private fun load(autoSpeak: Boolean, forceRefresh: Boolean = false) {
+    /** [isRetry]: nobody asked for it (the location was tried again), so it does not cut off a match being told. */
+    private fun load(autoSpeak: Boolean, forceRefresh: Boolean = false, isRetry: Boolean = false) {
         loadJob?.cancel()
         locationRetry.cancel()
-        cancelNarration()
-        speech.stop()
+        val goesOn = isRetry && holdsNarration && !isAboutHome
+        if (!goesOn) {
+            cancelNarration()
+            speech.stop()
+            holdsNarration = false
+        }
         adventure.decline()
+        matchDay.load(forceRefresh) // its own answer in its own time: it needs neither the home place nor its forecast
         loadJob = viewModelScope.launch {
-            _state.update { it.copy(loadState = LoadState.Loading, isSpeaking = false, speechCue = null, track = SubtitleTrack()) }
+            _state.update {
+                val loading = it.copy(loadState = LoadState.Loading)
+                if (goesOn) loading else loading.copy(isSpeaking = false, speechCue = null, track = SubtitleTrack())
+            }
             val demo = _state.value.demoScenario
             val started = System.currentTimeMillis()
             val place: Place = if (demo != null) {
@@ -295,12 +326,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                 val reason = ((e as? WeatherException)?.error ?: WeatherError.NETWORK).turkishExplanation
                 val briefing = personality.unavailableBriefing(reason)
                 weatherBriefing = briefing
+                settleNarration(place)
                 _state.update {
                     it.copy(
                         loadState = LoadState.Failed(reason), snapshot = null, analysis = null, clothing = null, advice = emptyList(),
-                        message = briefing, track = SubtitleTrack.load(briefing.sentences).showAllWithoutAudio(),
-                        restingMood = briefing.restingMood, isRefreshing = false, lastQuestion = null,
-                    )
+                        isRefreshing = false,
+                    ).showing(briefing)
                 }
                 return@launch
             }
@@ -309,7 +340,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             val clothing = clothingEngine.recommend(snapshot, now = now)
             val zone = snapshot.place.timeZone
             // "Pofuduk Günaydın": once per day, from the chosen time until noon (real forecasts only).
-            val morning = demo == null && notifications.shouldGreet(zone, now)
+            settleNarration(place)
+            val morning = demo == null && !holdsNarration && notifications.shouldGreet(zone, now)
             val briefing = if (morning) {
                 notifications.markGreeted(zone, now)
                 MorningBriefingEngine().briefing(snapshot, analysis, clothing = clothing, now = now)
@@ -321,34 +353,53 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             _state.update {
                 it.copy(
                     loadState = LoadState.Loaded, snapshot = snapshot, analysis = analysis, clothing = clothing,
-                    advice = briefing.advice, message = briefing,
-                    track = SubtitleTrack.load(briefing.sentences).showAllWithoutAudio(),
-                    restingMood = briefing.restingMood, isRefreshing = false, lastQuestion = null,
-                )
+                    advice = briefing.advice, isRefreshing = false,
+                ).showing(briefing)
             }
             val speaks = !morning || notifications.state.value.morning.speaksAutomatically
-            if (autoSpeak && speaks) speakWhenReady(briefing)
+            if (autoSpeak && speaks && !holdsNarration) speakWhenReady(briefing)
             if (snapshot.place.source == LocationSource.LAST_KNOWN) locationRetry.schedule()
         }
+    }
+
+    /**
+     * Something told while the weather was loading goes on undisturbed ("Maç Günü" needs no home forecast), unless it was
+     * about another home place or about none: "Önce bir konum seçmen gerekiyor." must not stay under a found city.
+     */
+    private fun settleNarration(home: Place?) {
+        if (!holdsNarration || !isAboutHome || (toldHome?.name == home?.name && toldHome?.district == home?.district)) return
+        cancelNarration()
+        speech.stop()
+        holdsNarration = false
+    }
+
+    /** The weather, or why there is none, in the bubble, if it is free (see [settleNarration]). */
+    private fun HomeUiState.showing(briefing: Briefing): HomeUiState = if (holdsNarration) {
+        copy(restingMood = if (loadState == LoadState.Loaded) message.restingMood else briefing.restingMood)
+    } else {
+        copy(
+            message = briefing, track = SubtitleTrack.load(briefing.sentences).showAllWithoutAudio(),
+            restingMood = briefing.restingMood, lastQuestion = null,
+        )
     }
 
     /** No weather is shown or spoken until the user decides how to share their location. */
     private fun enterNeedsLocation(prompt: LocationPrompt) {
         val briefing = personality.locationNeededBriefing()
         weatherBriefing = briefing
+        settleNarration(home = null)
         _state.update {
             it.copy(
                 loadState = LoadState.NeedsLocation(prompt), snapshot = null, analysis = null, clothing = null, advice = emptyList(),
-                message = briefing, track = SubtitleTrack.load(briefing.sentences).showAllWithoutAudio(),
-                restingMood = briefing.restingMood, isRefreshing = false,
-            )
+                isRefreshing = false,
+            ).showing(briefing)
         }
     }
 
     private fun speakWhenReady(briefing: Briefing) {
         when (_state.value.speechAvailable) {
             null -> pendingAutoSpeak = true
-            true -> say(briefing, question = null)
+            true -> say(briefing, question = null, repeats = false)
             false -> Unit // text is already shown
         }
     }
@@ -409,6 +460,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
      */
     fun onResume() {
         notifications.refreshPermission()
+        matchDay.load() // silent; "Yarın" may have become "Bugün"
         val current = _state.value
         if (current.showQuiz || adventure.stage.isPanelOpen) return // nothing starts talking over a quiz or the game
         // A better voice may have been downloaded in the TTS engine meanwhile: re-pick (cheap, no speech).
@@ -439,6 +491,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun setDemo(scenario: MockWeatherData.Scenario?) {
         resetConversation()
         _state.update { it.copy(demoScenario = scenario, lastQuestion = null) }
+        matchDay.restart()
         load(autoSpeak = true)
     }
 
@@ -446,9 +499,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         val s = _state.value
         if (s.loadState == LoadState.Loaded && s.analysis != null) {
             val briefing = personality.briefing(summary.analyze(s.snapshot!!, AppClock.now()), clothing = s.clothing)
-            say(briefing, question = null)
+            say(briefing, question = null, repeats = false)
         } else {
-            say(s.message.copy(), question = null)
+            say(s.message.copy(), question = null, repeats = false)
         }
     }
 
@@ -468,7 +521,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                 val spoken = s.soundOn && speech.speak(track.sentences, preferences.clampedSpeechRate, track.currentIndex ?: 0)
                 if (!spoken) showEverythingWithoutAudio()
             }
-            else -> if (s.lastQuestion == null) playBriefing() else say(s.message, s.lastQuestion)
+            // Between two parts of a long narration the rest still follows, so not say(), which would drop it.
+            else -> if (holdsNarration) speakNow(s.message, s.lastQuestion) else playBriefing()
         }
     }
 
@@ -614,14 +668,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     private fun inviteToPlay() {
         _state.update { it.copy(tapReaction = null) }
-        say(Briefing(SkyWorldTexts.invitation, CharacterMood.HAPPY, _state.value.theme), question = null)
+        say(Briefing(SkyWorldTexts.invitation, CharacterMood.HAPPY, _state.value.theme), question = null, repeats = false)
         adventure.invite()
     }
 
     /** "Şimdi değil." */
     fun declineGame() {
         if (adventure.stage != WeatherAdventureStage.INVITATION) return
-        say(Briefing(SkyWorldTexts.declined, CharacterMood.HAPPY, _state.value.theme), question = null)
+        say(Briefing(SkyWorldTexts.declined, CharacterMood.HAPPY, _state.value.theme), question = null, repeats = false)
     }
 
     /** "Hadi keşfedelim!": Pofuduk cheers, then the Sky World opens over the home screen, which stays as it was. */
@@ -674,6 +728,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     /** The speech card goes back to the start of the weather (what the invitation had replaced). */
     private fun showWeatherAgain() {
+        holdsNarration = false
         val weather = weatherBriefing
         _state.update {
             val still = it.copy(tapReaction = null, isSpeaking = false, speechCue = null)
@@ -707,10 +762,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     /**
      * Speaks a message through the subtitle/speech pipeline. A message with follow-ups is told part by part; without
-     * sound or a voice its whole text is shown at once, like any other answer.
+     * sound or a voice its whole text is shown at once, like any other answer. [repeats]: see [holdsNarration].
+     * [aboutHome]: false when it does not depend on the home place (a match has a place of its own).
      */
-    private fun say(message: Briefing, question: String?) {
+    private fun say(message: Briefing, question: String?, repeats: Boolean = true, aboutHome: Boolean = true) {
         cancelNarration()
+        holdsNarration = repeats
+        isAboutHome = aboutHome
+        toldHome = _state.value.snapshot?.place
         val s = _state.value
         var first = message.copy(followUps = emptyList())
         if (message.followUps.isNotEmpty()) {
@@ -788,7 +847,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     fun previewVoice() = say(
         Briefing(listOf("Merhaba! Ben Pofuduk. Havayı sana böyle anlatırım."), _state.value.restingMood, _state.value.theme),
-        question = null,
+        question = null, repeats = false,
     )
 
     /**
@@ -798,6 +857,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun deleteAllData() {
         cancelNarration()
         longRangeJob?.cancel()
+        matchDay.reset()
+        graph.matchDay?.clear()
         speech.stop()
         notifications.reset()
         location.reset()
@@ -819,7 +880,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             it.copy(
                 preferences = UserPreferences(), soundOn = true, showSettings = false, lastQuestion = null,
                 inputText = "", travel = TravelUiState(), showLongRange = false, longRangePlace = null,
-                longRange = LongRangeUiState.Loading, showRainMap = false,
+                longRange = LongRangeUiState.Loading, showRainMap = false, showMatchDay = false,
             )
         }
         viewModelScope.launch {
@@ -898,6 +959,58 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         val demo = _state.value.demoScenario ?: return graph.longRange
         val fixed = AppClock.now()
         return LongRangeForecastService.demo(now = { fixed }, snowy = demo == MockWeatherData.Scenario.SNOWY)
+    }
+
+    // Match day ("Maç Günü")
+
+    /**
+     * Hidden until there is a fixtures service. The sample match is for development only: in a released app it would
+     * promise something that is not there.
+     */
+    fun offersMatchDay(demo: Boolean): Boolean = graph.matchDay != null || (demo && BuildConfig.DEBUG)
+
+    private fun matchDayService(): MatchDayService? {
+        val demo = _state.value.demoScenario ?: return graph.matchDay
+        if (!offersMatchDay(demo = true)) return null
+        return demoMatchDayService(DemoWeatherRepository(demo, AppClock.now), now = AppClock.now)
+    }
+
+    /** Reading the club list takes a moment on a slow phone: not on the main thread. */
+    private fun restoreFavouriteClub() {
+        val id = preferences.favouriteClubId ?: return
+        viewModelScope.launch {
+            val club = withContext(Dispatchers.Default) { ClubCatalog.bundled.club(id) }
+            if (preferences.favouriteClubId != id) return@launch // chosen or deleted meanwhile
+            matchDay.show(club)
+            matchDay.load()
+        }
+    }
+
+    /** The favourite club; null removes it. */
+    fun chooseClub(club: Club?) {
+        updatePreferences { it.copy(favouriteClubId = club?.id) }
+        matchDay.show(club)
+        matchDay.load()
+    }
+
+    /** Debug builds only (`--es matchDayClub`): by name, without keeping it. */
+    fun showClubForScreenshot(name: String) {
+        matchDay.show(ClubCatalog.bundled.match(name))
+        matchDay.load()
+    }
+
+    fun openMatchDay() {
+        _state.update { it.copy(showMatchDay = true) }
+        matchDay.load()
+    }
+
+    fun closeMatchDay() = _state.update { it.copy(showMatchDay = false) }
+
+    /** "Pofuduk anlatsın": closes the screen and tells the match (subtitles on the home screen). */
+    fun narrateMatchDay() {
+        val briefing = matchDay.briefing() ?: return
+        closeMatchDay()
+        say(briefing, question = null, aboutHome = false)
     }
 
     /** "Yağış Haritası": sample showers in demo mode, otherwise the published images. */
@@ -991,7 +1104,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         if (pendingAutoSpeak) {
             pendingAutoSpeak = false
             val s = _state.value
-            if (available && s.loadState == LoadState.Loaded) say(s.message, question = null)
+            if (available && s.loadState == LoadState.Loaded) say(s.message, question = null, repeats = false)
         }
     }
 

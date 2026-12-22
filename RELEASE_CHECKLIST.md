@@ -98,7 +98,7 @@ adb shell wm size 1080x1920
 adb shell am start -n com.pofuduk.app/.MainActivity --es demo RAINY_AFTERNOON --es clock 2026-11-14T09:00 --es ask "'Yağmur saat kaçta başlayacak?'"
 adb shell wm size reset
 ```
-Other debug extras: `--es travel Bursa`, `--ez settings true`; dark mode via `adb shell cmd uimode night yes`.
+Other debug extras: `--es travel Bursa`, `--ez settings true`, `--ez matchDay true --es matchDayClub Fenerbahçe` ("Maç Günü", with `--es demo`); dark mode via `adb shell cmd uimode night yes`.
 Play screenshot rule: the long side may be at most twice the short side (hence 1080×1920, not the emulator's 1080×2400).
 
 ## Before release — open items
