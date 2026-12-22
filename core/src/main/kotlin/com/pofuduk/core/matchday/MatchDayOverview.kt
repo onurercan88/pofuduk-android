@@ -83,6 +83,7 @@ internal fun MatchDayCommentary.overview(facts: MatchDayFacts, now: Instant, use
     }
 
     val timing = MatchDayCommentary.Timing.of(fixture, facts, now, userZone)
+    if (timing.dayOffset > MatchDayCommentary.UNLISTED_MATCH_AFTER_DAYS) notices += "Bundan önce listede olmayan bir maç olabilir"
     val clock = (timing.userClock ?: "saati belli değil") + when {
         timing.hasStarted -> " (programa göre başladı)"
         facts.confidence == KickoffConfidence.PROVISIONAL -> " (kesinleşmedi)"

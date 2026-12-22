@@ -130,7 +130,7 @@ class MatchDayServiceTest {
         assertEquals(5, report.facts.past?.days?.size)
         assertEquals(
             listOf(
-                "Sıradaki maç Kasımpaşa ile Fenerbahçe arasında.", "Maç yarın, başlama saati 20.00.",
+                "Sıradaki Süper Lig maçı Kasımpaşa ile Fenerbahçe arasında.", "Maç yarın, başlama saati 20.00.",
                 "Fenerbahçe deplasmanda, stat Recep Tayyip Erdoğan Stadyumu.", "Maç saatinde hava bulutlu, sıcaklık 18 derece.",
                 "Maç sırasında yağış beklenmiyor.", "Futbol için güzel bir hava görünüyor.",
                 "Stadın çevresinde son 5 gün yağışsız geçti, gündüz en yüksek sıcaklık 10 derece civarındaydı.",

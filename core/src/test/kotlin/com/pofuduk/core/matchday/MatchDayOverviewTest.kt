@@ -98,6 +98,13 @@ class MatchDayOverviewTest {
     }
 
     @Test
+    fun `a match weeks away says that there may be one before it`() {
+        val notice = "Bundan önce listede olmayan bir maç olabilir"
+        assertEquals(listOf(notice), overview(facts(fixture(kickoff = utc("2027-01-20T17:45:00Z"), uefa = true))).notices)
+        assertFalse(notice in overview(facts(fixture(kickoff = utc("2026-12-29T17:00:00Z")))).notices)
+    }
+
+    @Test
     fun `a kick-off within the hour is read with its own time`() {
         val f = facts(fixture(kickoff = tomorrowEvening.plusSeconds(30 * 60L))).let { it.copy(snapshot = snapshot(it)) }
         val o = overview(f)
@@ -296,7 +303,7 @@ class MatchDayOverviewTest {
         val report = demoMatchDayService(sampleWeather, { MatchDayTestData.catalog }) { now }.report(MatchDayTestData.arsenal, istanbul)
         val o = report.overview
         assertEquals("Arsenal – Örnekspor", o.title)
-        assertEquals("Örnek maç", o.competition)
+        assertEquals("Örnek Lig", o.competition)
         assertEquals("Yarın · 23.00", o.whenText)
         assertEquals("Stadın saatiyle 20.00", o.groundClock)
         assertEquals("Emirates Stadium · Evinde", o.place)

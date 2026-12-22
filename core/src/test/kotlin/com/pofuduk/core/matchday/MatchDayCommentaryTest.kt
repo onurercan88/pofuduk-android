@@ -21,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The words about a match ([MatchDayFacts] + [MatchDayCommentary]); the twin of the iOS `MatchDayCommentaryTests` with the
@@ -97,7 +98,7 @@ class MatchDayCommentaryTest {
         val briefing = say(f)
         assertEquals(
             listOf(
-                "Sıradaki maç Kasımpaşa ile Fenerbahçe arasında.",
+                "Sıradaki Süper Lig maçı Kasımpaşa ile Fenerbahçe arasında.",
                 "Maç yarın, başlama saati 20.00.",
                 "Fenerbahçe deplasmanda, stat Recep Tayyip Erdoğan Stadyumu.",
                 "Maç saatinde hava açık, sıcaklık 6 derece, hissedilen 2 derece.",
@@ -118,7 +119,7 @@ class MatchDayCommentaryTest {
         val home = fixture(home = "Fenerbahce", away = "Rapid Wien", kickoff = utc("2026-12-22T17:45:00Z"))
         assertEquals(
             listOf(
-                "Sıradaki maç Fenerbahçe ile Rapid Wien arasında.", "Maç bugün, başlama saati 20.45.",
+                "Sıradaki Süper Lig maçı Fenerbahçe ile Rapid Wien arasında.", "Maç bugün, başlama saati 20.45.",
                 "Fenerbahçe kendi evinde, stat Ülker Stadyumu Şükrü Saracoğlu Spor Kompleksi.",
             ),
             say(facts(home)).sentences.take(3),
@@ -127,13 +128,35 @@ class MatchDayCommentaryTest {
         assertEquals("Maç 1 Ocak Cuma günü, başlama saati 11.30.", say(facts(fixture(kickoff = utc("2027-01-01T08:30:00Z")))).sentences[1])
     }
 
+    /**
+     * The Odds API lists no Turkish Cup and the league only round by round: on 2026-12-22 its next match of Fenerbahçe was
+     * in the Champions League four weeks later, with a cup match the same evening and a league round before it.
+     */
+    @Test
+    fun `the next match is the next one of its competition`() {
+        val match = fixture(home = "Fenerbahce", away = "Villarreal", kickoff = utc("2027-01-20T17:45:00Z"), uefa = true)
+            .copy(competition = "UEFA Şampiyonlar Ligi")
+        assertEquals(
+            listOf(
+                "Sıradaki UEFA Şampiyonlar Ligi maçı Fenerbahçe ile Villarreal arasında.", "Maç 20 Ocak Çarşamba günü, başlama saati 20.45.",
+                "Bundan önce listemde olmayan bir maç daha olabilir.",
+            ),
+            say(facts(match)).sentences.take(3),
+        )
+        assertEquals("Sıradaki maç Fenerbahçe ile Villarreal arasında.", say(facts(match.copy(competition = null))).sentences[0])
+        fun cautions(kickoff: String) = say(facts(fixture(kickoff = utc(kickoff)))).sentences.any { it.contains("listemde olmayan") }
+        assertFalse(cautions("2026-12-29T17:00:00Z")) // a week later: the usual rhythm
+        assertTrue(cautions("2026-12-30T17:00:00Z"))
+    }
+
     @Test
     fun `a far kick-off is called provisional and has no forecast yet`() {
         val f = facts(fixture(kickoff = utc("2027-01-10T16:00:00Z"))).copy(past = pastDays(List(5) { 0.0 }, List(5) { 9.0 }))
         assertEquals(
             listOf(
-                "Sıradaki maç Kasımpaşa ile Fenerbahçe arasında.",
+                "Sıradaki Süper Lig maçı Kasımpaşa ile Fenerbahçe arasında.",
                 "Maç 10 Ocak Pazar günü, başlama saati şimdilik 19.00.",
+                "Bundan önce listemde olmayan bir maç daha olabilir.",
                 "Fenerbahçe deplasmanda, stat Recep Tayyip Erdoğan Stadyumu.",
                 "Hava tahmini maça yaklaşık 10 gün kala geliyor, o zaman tekrar bakalım.",
                 "Stadın çevresinde son 5 gün yağışsız geçti, gündüz en yüksek sıcaklık 9 derece civarındaydı.",
@@ -254,7 +277,7 @@ class MatchDayCommentaryTest {
         val briefing = say(f)
         assertEquals(
             listOf(
-                "Sıradaki maç Bodø/Glimt ile Fenerbahçe arasında.", "Maç yarın, başlama saati 20.00.", "Fenerbahçe deplasmanda.",
+                "Sıradaki Süper Lig maçı Bodø/Glimt ile Fenerbahçe arasında.", "Maç yarın, başlama saati 20.00.", "Fenerbahçe deplasmanda.",
                 "Bu maçın stadını bulamadım, o yüzden havasını söyleyemiyorum.",
             ),
             briefing.sentences,
@@ -725,7 +748,7 @@ class MatchDayCommentaryTest {
     @Test
     fun `the last days need five days and every amount for a total`() {
         fun told(amounts: List<Double?>, highs: List<Double>): String? =
-            say(facts(fixture(kickoff = utc("2027-01-10T16:00:00Z"))).copy(past = pastDays(amounts, highs))).sentences.takeIf { it.size == 5 }?.get(4)
+            say(facts(fixture(kickoff = utc("2027-01-10T16:00:00Z"))).copy(past = pastDays(amounts, highs))).sentences.takeIf { it.size == 6 }?.get(5)
         assertEquals(
             "Stadın çevresinde son 5 gün neredeyse yağışsız geçti, gündüz en yüksek sıcaklık eksi 3 ile 2 derece arasındaydı.",
             told(listOf(0.0, 0.0, 0.3, 0.2, 0.0), listOf(-3.0, 2.0, 1.0, 0.0, 1.0)),

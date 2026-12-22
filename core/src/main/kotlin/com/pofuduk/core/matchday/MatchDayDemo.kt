@@ -23,7 +23,7 @@ internal class DemoNextMatchProvider(private val catalog: () -> ClubCatalog, pri
         val zone = ZoneId.of(club.stadium.timezone)
         val kickoff = now().localDate(zone).plusDays(1).atTime(LocalTime.of(20, 0)).atZone(zone).toInstant()
         return NextMatchResponse(
-            clubId, now(), MatchFixture(id = "demo", competition = "Örnek maç", home = club.name, away = "Örnekspor", kickoffUtc = kickoff),
+            clubId, now(), MatchFixture(id = "demo", competition = "Örnek Lig", home = club.name, away = "Örnekspor", kickoffUtc = kickoff),
         )
     }
 }

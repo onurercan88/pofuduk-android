@@ -66,8 +66,11 @@ class MatchDayCommentary(
         if (timing.hasStarted && timing.userClock != null) {
             s += "Programa göre ${facts.homeName} ile ${facts.awayName} maçının başlama saati ${timing.day} ${timing.userClock}."
         } else {
-            s += "Sıradaki maç ${facts.homeName} ile ${facts.awayName} arasında."
+            // With its competition: the sources do not list every league and cup, so it is the next one of that competition.
+            val next = fixture.competition?.let { "$it maçı" } ?: "maç"
+            s += "Sıradaki $next ${facts.homeName} ile ${facts.awayName} arasında."
             s += whenSentence(timing, facts.confidence)
+            if (timing.dayOffset > UNLISTED_MATCH_AFTER_DAYS) s += "Bundan önce listemde olmayan bir maç daha olabilir."
         }
         if (isOld) s += "Maç bilgisi birkaç gündür yenilenmedi, gün ve saat değişmiş olabilir."
         groundSentence(facts)?.let { s += it }
@@ -424,6 +427,9 @@ class MatchDayCommentary(
 
         /** The Worker refreshes twice a day; after this long without it a kick-off time may have moved unseen. */
         val staleFixturesAfter: Duration = Duration.ofHours(72)
+
+        /** Clubs play about once a week: with a longer gap there may well be a match before it that no source lists (cup, league). */
+        internal const val UNLISTED_MATCH_AFTER_DAYS = 7
 
         /** Felt temperature from which a match is hot for those who sit in the stand. */
         internal const val HOT_FEELS_LIKE = 30.0
