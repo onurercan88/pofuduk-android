@@ -18,7 +18,7 @@ core/      Pure Kotlin/JVM library (no Android imports). Port of iOS PofudukCore
   mock/           MockWeatherData — previews, tests, labelled demo mode only
   minigame/       "Pofuduk'un Hava Macerası": rules, engine, spawner, score, controller, synthesized sounds
 app/       Android app (Jetpack Compose, single activity, MVVM)
-  speech/         SpeechService — TextToSpeech tr-TR adapter
+  speech/         SpeechService — TextToSpeech tr-TR adapter; RealisticVoice — the optional model voice (LiteRT, module voice-runtime)
   location/       DeviceLocationProvider (LocationManager + Geocoder, coarse only) + LocationService (core policy)
   data/           SharedPreferencesStore (KeyValueStore)
   home/           HomeViewModel (load state machine, StateFlow) + HomeScreen + LocationViews

@@ -271,6 +271,16 @@ Updated: 2026-11-20
 - [x] Checked on an emulator with demo data: choose, search, keep over a restart, remove, narration, dark theme, 1.8x text.
 - [ ] Not checked: a real phone, TalkBack
 
+## Done ("Gerçekçi ses (deneme)", 2026-12-23 — off by default; not released)
+- [x] EMA Lightning (Apache 2.0) on the phone through LiteRT 2.5.0: `core/speech/SpokenWords` + `core/speech/voice` (all maths, same
+      goldens as iOS), `voice-runtime` (Java module: LiteRT's Kotlin metadata is too new for our compiler), `RealisticVoice` (render +
+      play threads, fallback to TextToSpeech from the failing sentence), switch in Settings, "Açık kaynak bildirimleri"
+- [x] Home screen only; quiz and games keep TextToSpeech. Needs 64 bit and ≥ 2.5 GB of memory; TalkBack on → TextToSpeech
+- [x] Emulator: 89.5 dB SNR against the PC reference, about 200 MB while loaded (let go after 60 s and in the background), first
+      sentence 0.3–0.7 s; `VoiceCheckActivity` (debug) checks the fallbacks. Package +~28 MB
+- [ ] Try it on a real arm64 phone (speed, sound, Bluetooth). Before a public release: LiteRT's notice lists a GPLv2 entry
+      ("Google Runtime Environment", LiteRT issue #13466); the shipped libraries need only Android's own ones and have no glibc symbols
+
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
 - [x] Upload keystore, Play Console account + app, app content, store listing (2026-11-23)

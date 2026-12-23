@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "PofudukAndroid"
-include(":core", ":app")
+include(":core", ":voice-runtime", ":app")

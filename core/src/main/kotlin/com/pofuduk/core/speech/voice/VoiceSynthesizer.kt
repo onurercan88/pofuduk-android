@@ -92,12 +92,12 @@ class VoiceSynthesizer(private val graphs: VoiceGraphs, private val table: Voice
         for (window in VoiceBuckets.windows(frames)) {
             go()
             val n = window.to - window.from
-            val bucket = VoiceBuckets.decoder(n)
+            val bucket = VoiceBuckets.DECODER
             val latents = FloatArray(LATENT * bucket)
             for (f in 0 until n) for (channel in 0 until LATENT) {
                 latents[channel * bucket + f] = x[(window.from + f) * LATENT + channel]
             }
-            val sound = graphs.decode(latents, VoiceBuckets.masks(n, bucket), bucket)
+            val sound = graphs.decode(latents, VoiceBuckets.masks(n), bucket)
             val from = (window.keepFrom - window.from) * VoicePlayback.SAMPLES_PER_FRAME
             val to = (window.keepTo - window.from) * VoicePlayback.SAMPLES_PER_FRAME
             if (to > sound.size) throw VoiceException(Kind.BAD_OUTPUT)

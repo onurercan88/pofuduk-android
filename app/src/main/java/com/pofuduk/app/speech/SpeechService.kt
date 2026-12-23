@@ -2,12 +2,15 @@ package com.pofuduk.app.speech
 
 import android.content.Context
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import com.pofuduk.core.model.VoiceTone
 import com.pofuduk.core.speech.SpeechTextNormalizer
 import com.pofuduk.core.speech.SpokenText
+import com.pofuduk.core.speech.SpokenWords
 import com.pofuduk.core.speech.TextRange
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
@@ -22,32 +25,56 @@ interface SpeechListener {
     fun onStopped()
 }
 
+/** An installed, offline Turkish voice the user can pick. */
+data class VoiceOption(val name: String, val label: String)
+
 /**
  * TextToSpeech (tr-TR) adapter. One utterance per sentence: `onStart` gives exact sentence sync,
  * `onRangeStart` (API 26) gives the word being spoken → subtitles and lip sync use the very strings spoken.
  * No timing estimates.
+ *
+ * With [realistic] ("Gerçekçi ses", home screen only) that voice speaks instead whenever it can; the phone's own voice takes over
+ * wherever it cannot, with the same callbacks.
  */
-/** An installed, offline Turkish voice the user can pick. */
-data class VoiceOption(val name: String, val label: String)
-
 class SpeechService(
     context: Context,
     private val listener: SpeechListener,
     preferredVoice: String? = null,
     @Volatile private var pitch: Float = VoiceTone.POFUDUK.pitchMultiplier,
+    private val realistic: RealisticVoice? = null,
+    private var isRealisticOn: Boolean = false,
+    /** Two voices at once are hard to follow: with TalkBack on, everything stays with the phone's own. */
+    private val isScreenReaderOn: () -> Boolean = { false },
 ) {
+    private val main = Handler(Looper.getMainLooper())
     private val session = AtomicInteger(0)
     @Volatile private var preferredVoice: String? = preferredVoice
     /** Spoken forms of the current session's sentences (subtitle ↔ spoken word ranges). */
     @Volatile private var spoken: List<SpokenText> = emptyList()
     @Volatile private var ready = false
+    /** TextToSpeech has answered, with a voice or without one. */
+    @Volatile private var isStarted = false
     @Volatile var isTurkishAvailable = false
         private set
 
     private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
         ready = status == TextToSpeech.SUCCESS
+        isStarted = true
         if (ready) configure()
-        listener.onReady(isTurkishAvailable)
+        reportReady()
+    }
+
+    /** Again whenever the answer may have changed: the realistic voice also speaks on a phone without a Turkish one. */
+    fun reportReady() = listener.onReady(isTurkishAvailable || usableRealistic() != null)
+
+    private fun usableRealistic(): RealisticVoice? = realistic?.takeIf { isRealisticOn && it.isUsable && !isScreenReaderOn() }
+
+    /** The user's switch. Turning it on tries again whatever went wrong before; turning it off removes its files. */
+    fun setRealistic(on: Boolean) {
+        if (realistic == null || on == isRealisticOn) return
+        isRealisticOn = on
+        if (on) realistic.retry() else realistic.remove()
+        if (isStarted) reportReady()
     }
 
     private fun configure() {
@@ -145,12 +172,31 @@ class SpeechService(
      * Returns false when speech is unavailable.
      */
     fun speak(sentences: List<String>, rate: Double, from: Int = 0): Boolean {
+        val id = session.incrementAndGet()
+        if (ready) tts.stop()
+        realistic?.stop()
+        val voice = usableRealistic() ?: return speakWithPhone(sentences, rate, from, id)
+        val texts = sentences.map(SpokenWords::spoken)
+        if (!voice.canSpeak(texts, rate)) return speakWithPhone(sentences, rate, from, id)
+        voice.speak(texts, from.coerceAtLeast(0), rate, object : RealisticVoice.Sink {
+            override fun onSentenceStart(index: Int) { if (session.get() == id) listener.onSentenceStart(index) }
+            override fun onWord(index: Int, range: TextRange) {
+                if (session.get() == id) listener.onWord(index, range.location, range.location + range.length)
+            }
+            override fun onSentenceDone(index: Int) { if (session.get() == id) listener.onSentenceDone(index) }
+            // On the main thread like every other call, so that nothing starts talking just after stop().
+            override fun onFallback(from: Int) {
+                main.post { if (session.get() == id && !speakWithPhone(sentences, rate, from, id)) listener.onStopped() }
+            }
+        })
+        return true
+    }
+
+    private fun speakWithPhone(sentences: List<String>, rate: Double, from: Int, id: Int): Boolean {
         if (!ready || !isTurkishAvailable) return false
         // Subtitles keep the written form; the voice gets the speech-friendly one ("14.00" → "14").
         val texts = sentences.map(SpeechTextNormalizer::spoken)
         spoken = texts
-        val id = session.incrementAndGet()
-        tts.stop()
         tts.setSpeechRate(rate.toFloat())
         tts.setPitch(pitch)
         for (i in from.coerceAtLeast(0) until texts.size) {
@@ -161,7 +207,7 @@ class SpeechService(
 
     /** A short sound that is not part of a briefing (e.g. a giggle). Never interrupts a briefing. */
     fun speakAside(text: String, rate: Double) {
-        if (!ready || !isTurkishAvailable || tts.isSpeaking) return
+        if (!ready || !isTurkishAvailable || tts.isSpeaking || realistic?.isSpeaking == true) return
         tts.setSpeechRate(rate.toFloat())
         tts.setPitch(pitch)
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "aside")
@@ -170,11 +216,13 @@ class SpeechService(
     fun stop() {
         session.incrementAndGet()
         if (ready) tts.stop()
+        realistic?.stop()
         listener.onStopped()
     }
 
     fun shutdown() {
         session.incrementAndGet()
+        realistic?.stop()
         tts.stop()
         tts.shutdown()
     }

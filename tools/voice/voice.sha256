@@ -1,0 +1,5 @@
+c80117ce7fcf38e7f872b80cc35237adaa290342187239e1fee0ca2433f3a6b4 *app/src/main/assets/voice/ema_align_multi_fp32.tflite
+d94569d7b3eebf12cbaebdf4248d3bb8dd10c604ac75e59fdcde56dd6cd902b3 *app/src/main/assets/voice/ema_decoder_multi_fp16.tflite
+71b98f74248127f25f6bd0f236f5c99cac729595a044be7a14701be76c091a5b *app/src/main/assets/voice/ema_step_multi_fp32.tflite
+1c90a8c4c7ebacedb79f43f51517e8a001da8509911bdeb389dbe097dfcc0e56 *app/src/main/assets/voice/ema_step_table.bin
+fbef33f9a96b4cd9f2bd68f4615421f0a0fcd99b75e1d7fcf7956665dc2ab8e6 *app/src/main/assets/voice/ema_text_multi_fp32.tflite

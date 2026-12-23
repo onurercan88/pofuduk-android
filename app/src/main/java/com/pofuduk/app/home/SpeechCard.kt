@@ -93,11 +93,11 @@ fun SubtitleCard(state: HomeUiState, onStop: () -> Unit, onTogglePause: () -> Un
         }
         // At large text each part gets a row of its own.
         if (LocalDensity.current.fontScale >= 1.5f) {
-            PlaybackButtons(track, onStop, onTogglePause)
+            PlaybackButtons(track, state.isPreparingSpeech, onStop, onTogglePause)
             transcript()
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PlaybackButtons(track, onStop, onTogglePause)
+                PlaybackButtons(track, state.isPreparingSpeech, onStop, onTogglePause)
                 ProgressDots(track, Modifier.weight(1f))
                 transcript()
             }
@@ -122,9 +122,9 @@ fun SpeechBubble(modifier: Modifier = Modifier, content: @Composable ColumnScope
 }
 
 @Composable
-private fun PlaybackButtons(track: SubtitleTrack, onStop: () -> Unit, onTogglePause: () -> Unit) {
+private fun PlaybackButtons(track: SubtitleTrack, isPreparing: Boolean, onStop: () -> Unit, onTogglePause: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        RoundIconButton(PofudukIcons.Stop, "Durdur", compact = true, enabled = track.isActive, onClick = onStop)
+        RoundIconButton(PofudukIcons.Stop, "Durdur", compact = true, enabled = track.isActive || isPreparing, onClick = onStop)
         val (icon, label) = when (track.status) {
             PlaybackStatus.SPEAKING -> PofudukIcons.Pause to "Duraklat"
             PlaybackStatus.PAUSED -> PofudukIcons.Play to "Devam et"

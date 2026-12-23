@@ -25,11 +25,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Voice model files are the ones that were checked
+        run: sha256sum -c --strict tools/voice/voice.sha256
       - name: WeatherKit proxy tests
         run: npm test
         working-directory: proxy/weatherkit-worker
       - name: Core tests + debug APK + release bundle (R8, unsigned)
         run: ./gradlew :core:test :app:assembleDebug :app:bundleRelease --console=plain
+      - name: Voice in the bundle (16 KB pages, uncompressed models)
+        run: python3 tools/voice/check_bundle.py app/build/outputs/bundle/release/app-release.aab
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4

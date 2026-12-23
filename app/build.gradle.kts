@@ -78,6 +78,8 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // The voice needs a 64-bit phone (RealisticVoice.isSupported).
+        jniLibs.excludes += setOf("lib/armeabi-v7a/libLiteRt.so", "lib/armeabi-v7a/liblitert_jni.so")
     }
 }
 
@@ -97,6 +99,8 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     // "Yağış Haritası": the map under the rain images (OpenGL build: no Vulkan needed).
     implementation(libs.maplibre.android)
+    // "Gerçekçi ses": runs the voice model on the phone.
+    implementation(project(":voice-runtime"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

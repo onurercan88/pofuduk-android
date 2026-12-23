@@ -1,0 +1,22 @@
+Gerçekçi ses
+
+EMA Lightning: Türkçe konuşma modeli.
+Canberk Aslan, github.com/canberk7/ema-lightning
+Apache Lisansı 2.0
+
+EMA-Lightning-LiteRT: aynı modelin telefonlar için hazırlanmış dosyaları.
+litert-community, huggingface.co/litert-community/EMA-Lightning-LiteRT
+Apache Lisansı 2.0
+
+Pofuduk'un değişiklikleri: modelin adım tablosu başka bir dosya biçimine çevrildi; hesapları Kotlin diliyle yeniden yazıldı; üretilen ses 1,18 kat hızlı çalınır.
+
+LiteRT: modeli telefonda çalıştıran kütüphane.
+Google, github.com/google-ai-edge/LiteRT
+Apache Lisansı 2.0
+
+Yazı tipi
+
+Nunito: The Nunito Project Authors, github.com/googlefonts/nunito
+SIL Open Font Lisansı 1.1
+
+Lisansların ve LiteRT'nin içindeki başka yazılımların bildirimleri aşağıda, özgün dilleriyle.

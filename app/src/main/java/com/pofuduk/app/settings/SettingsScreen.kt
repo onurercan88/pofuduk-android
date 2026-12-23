@@ -114,6 +114,7 @@ fun SettingsDialog(
     val offersMatchDay = viewModel.offersMatchDay(home.demoScenario != null)
     val matchDay by viewModel.matchDay.state.collectAsStateWithLifecycle()
     var isChoosingClub by remember { mutableStateOf(false) }
+    var showsNotices by remember { mutableStateOf(false) }
     val voices = remember(home.speechAvailable) { viewModel.availableVoices() }
     val canImproveVoice = remember(home.speechAvailable, user.voiceName) { viewModel.canImproveVoice() }
     // The TTS engine's own voice-data screen (download higher-quality voices); TTS settings as a fallback.
@@ -211,6 +212,20 @@ fun SettingsDialog(
                     Text("Ses tonu", color = palette.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         VoiceTone.entries.forEach { t -> Chip(t.turkishName, user.voiceTone == t) { viewModel.updatePreferences { it.copy(voiceTone = t) } } }
+                    }
+                }
+                if (viewModel.realisticVoice != null) {
+                    SwitchRow("Gerçekçi ses (deneme)", user.realisticVoice) { on -> viewModel.updatePreferences { it.copy(realisticVoice = on) } }
+                    Note(
+                        "Bu ses bir insana ait değil, yapay zekâ ile üretildi. Telefonunda çalışır; Pofuduk'un söyledikleri hiçbir yere " +
+                            "gönderilmez. Şimdilik ana ekranda konuşur, yarışmada ve oyunlarda telefonunun sesi kalır.",
+                    )
+                    if (home.realisticVoiceFailed) {
+                        Note("Gerçekçi ses şu an açılamadı, Pofuduk telefonunun sesiyle konuşuyor. Kapatıp açarak yeniden deneyebilirsin.")
+                    } else if (user.realisticVoice && viewModel.isScreenReaderOn()) {
+                        Note("TalkBack açıkken Pofuduk telefonunun sesiyle konuşur.")
+                    } else if (user.realisticVoice) {
+                        Note("Türkçe ses ve ses tonu seçimleri telefonunun sesi içindir.")
                     }
                 }
                 Text("Konuşma hızı: ${rateName(user.clampedSpeechRate)}", color = palette.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
@@ -378,9 +393,11 @@ fun SettingsDialog(
 
             Section("Hakkında") {
                 Note("Sürüm ${versionName(context)} · Pofuduk, hava durumunu Türkçe anlatan sevimli bir bulut arkadaş.")
+                LinkRow("Açık kaynak bildirimleri") { showsNotices = true }
             }
         }
     }
+    if (showsNotices) OpenSourceNoticesDialog { showsNotices = false }
     if (isChoosingClub) {
         ClubPickerDialog(
             matchDay.club, onSelect = { isChoosingClub = false; viewModel.chooseClub(it) }, onDismiss = { isChoosingClub = false },

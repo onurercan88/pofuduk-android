@@ -135,6 +135,10 @@ data class HomeUiState(
     val showMatchDay: Boolean = false,
     /** null while TextToSpeech is starting. */
     val speechAvailable: Boolean? = null,
+    /** Something is about to be said, but nothing is heard yet: the realistic voice needs a moment. */
+    val isPreparingSpeech: Boolean = false,
+    /** "Gerçekçi ses" is on but cannot be used: the phone's own voice speaks. */
+    val realisticVoiceFailed: Boolean = false,
     val lastQuestion: String? = null,
     /** Topic of the previous question: its own suggestion is not offered again. */
     val lastTopic: WeatherTopic? = null,
@@ -212,8 +216,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     )
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
+    /** null on phones that cannot run it: Settings does not offer it then. */
+    val realisticVoice = graph.realisticVoice
+
     private val speech = SpeechService(
         application, this, _state.value.preferences.voiceName, _state.value.preferences.voiceTone.pitchMultiplier,
+        realisticVoice, _state.value.preferences.realisticVoice, ::isScreenReaderOn,
     )
 
     /** The mini game's sounds and vibration; the screen tells it which view it is on. */
@@ -226,10 +234,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         feedback = adventureFeedback,
         scope = viewModelScope,
         isSoundOn = { _state.value.soundOn },
-        isScreenReaderOn = {
-            application.getSystemService(AccessibilityManager::class.java)
-                ?.let { it.isEnabled && it.isTouchExplorationEnabled } == true
-        },
+        isScreenReaderOn = ::isScreenReaderOn,
         configuration = AdventureDebug.configuration,
     )
 
@@ -283,6 +288,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     )
 
     init {
+        realisticVoice?.onUsableChanged = { showRealisticVoice(); speech.reportReady() }
+        showRealisticVoice()
         restoreFavouriteClub()
         load(autoSpeak = true)
     }
@@ -465,6 +472,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         if (current.showQuiz || adventure.stage.isPanelOpen) return // nothing starts talking over a quiz or the game
         // A better voice may have been downloaded in the TTS engine meanwhile: re-pick (cheap, no speech).
         if (current.preferences.voiceName == null && !current.isSpeaking) speech.setVoice(null)
+        if (current.preferences.realisticVoice) realisticVoice?.prepare()
         val zone = current.snapshot?.place?.timeZone
         if (current.loadState == LoadState.Loaded && current.demoScenario == null && zone != null && notifications.shouldGreet(zone)) {
             load(autoSpeak = true)
@@ -722,7 +730,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         skyWorld = null
     }
 
-    private fun isScreenReaderOn(): Boolean =
+    fun isScreenReaderOn(): Boolean =
         getApplication<Application>().getSystemService(AccessibilityManager::class.java)
             ?.let { it.isEnabled && it.isTouchExplorationEnabled } == true
 
@@ -809,7 +817,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         _state.update {
             val sentences = it.track.sentences + rest
             val track = if (rest.isEmpty()) it.track else SubtitleTrack.load(sentences)
-            it.copy(track = track.showAllWithoutAudio(), message = it.message.copy(sentences = sentences), isSpeaking = false, speechCue = null)
+            it.copy(
+                track = track.showAllWithoutAudio(), message = it.message.copy(sentences = sentences),
+                isSpeaking = false, isPreparingSpeech = false, speechCue = null,
+            )
         }
     }
 
@@ -821,7 +832,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             it.copy(
                 message = message, track = SubtitleTrack.load(message.sentences),
                 restingMood = if (it.loadState == LoadState.Loaded) message.restingMood else it.restingMood,
-                lastQuestion = question, speechCue = null, isSpeaking = false,
+                lastQuestion = question, speechCue = null, isSpeaking = false, isPreparingSpeech = true,
             )
         }
         val spoken = s.soundOn && !s.showQuiz && !adventure.stage.isPanelOpen &&
@@ -838,6 +849,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         graph.userPreferences.save(new)
         if (new.voiceName != old.voiceName) speech.setVoice(new.voiceName)
         if (new.voiceTone != old.voiceTone) speech.setPitch(new.voiceTone.pitchMultiplier)
+        if (new.realisticVoice != old.realisticVoice) switchRealisticVoice(new.realisticVoice)
+    }
+
+    private fun switchRealisticVoice(on: Boolean) {
+        speech.stop() // what is being said belongs to the other voice
+        speech.setRealistic(on)
+        showRealisticVoice()
+    }
+
+    private fun showRealisticVoice() = _state.update {
+        it.copy(realisticVoiceFailed = it.preferences.realisticVoice && realisticVoice?.isUsable == false)
     }
 
     fun availableVoices(): List<VoiceOption> = speech.availableVoices()
@@ -875,12 +897,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         resetConversation()
         speech.setVoice(null)
         speech.setPitch(VoiceTone.POFUDUK.pitchMultiplier)
+        speech.setRealistic(false)
         clearMapCache(getApplication())
         _state.update {
             it.copy(
                 preferences = UserPreferences(), soundOn = true, showSettings = false, lastQuestion = null,
                 inputText = "", travel = TravelUiState(), showLongRange = false, longRangePlace = null,
-                longRange = LongRangeUiState.Loading, showRainMap = false, showMatchDay = false,
+                longRange = LongRangeUiState.Loading, showRainMap = false, showMatchDay = false, realisticVoiceFailed = false,
             )
         }
         viewModelScope.launch {
@@ -1109,7 +1132,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     }
 
     override fun onSentenceStart(index: Int) {
-        _state.update { it.copy(track = it.track.didStart(index), isSpeaking = true, speechCue = null) }
+        _state.update { it.copy(track = it.track.didStart(index), isSpeaking = true, isPreparingSpeech = false, speechCue = null) }
     }
 
     override fun onWord(index: Int, start: Int, end: Int) {
@@ -1134,12 +1157,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     }
 
     override fun onStopped() {
-        _state.update { it.copy(track = it.track.didStop(), isSpeaking = false, speechCue = null) }
+        _state.update { it.copy(track = it.track.didStop(), isSpeaking = false, isPreparingSpeech = false, speechCue = null) }
     }
 
     override fun onCleared() {
         adventure.quit()
         recognizer.stop()
+        realisticVoice?.onUsableChanged = {}
         speech.shutdown()
     }
 

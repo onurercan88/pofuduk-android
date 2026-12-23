@@ -8,6 +8,7 @@ import com.pofuduk.app.location.DeviceLocationProvider
 import com.pofuduk.app.location.LocationService
 import com.pofuduk.app.notifications.NotificationChannels
 import com.pofuduk.app.notifications.NotificationCoordinator
+import com.pofuduk.app.speech.RealisticVoice
 import com.pofuduk.core.engine.WeatherProviderFallbackEngine
 import com.pofuduk.core.longrange.LongRangeForecastService
 import com.pofuduk.core.longrange.OpenMeteoComparisonModel
@@ -85,6 +86,8 @@ class AppGraph(context: Context) {
     /** The Sky World's stars, badges, accessories and settings, on this device only. */
     val skyWorldProgress = StoredSkyWorldProgressStore(keyValue)
     val notifications = NotificationCoordinator(app, keyValue)
+    /** "Gerçekçi ses"; null on phones that cannot run it. */
+    val realisticVoice: RealisticVoice? by lazy { if (RealisticVoice.isSupported(app)) RealisticVoice(app) else null }
 }
 
 class PofudukApplication : Application() {
@@ -94,6 +97,11 @@ class PofudukApplication : Application() {
         super.onCreate()
         NotificationChannels.create(this)
         RefreshWorker.schedule(this)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_UI_HIDDEN) graph.realisticVoice?.release()
     }
 }
 

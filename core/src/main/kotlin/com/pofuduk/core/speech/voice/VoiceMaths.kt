@@ -18,7 +18,9 @@ object VoiceBuckets {
 
     private val texts = listOf(32, 64, 128, 256)
     private val sounds = listOf(Size(32, 48), Size(64, 96), Size(128, 192), Size(256, 384), Size(256, 512))
-    private const val CORE = 100
+
+    /** Frames per decoding. The model file also has a size of 120, which needs 380 MB more memory for the same sound. */
+    const val DECODER = 48
     private const val CONTEXT = 8
 
     /** Stretch and kernel of the decoder's steps, from frames to samples. */
@@ -26,16 +28,23 @@ object VoiceBuckets {
 
     fun text(letters: Int): Int? = texts.firstOrNull { letters <= it }
     fun sound(letters: Int, frames: Int): Size? = sounds.firstOrNull { letters <= it.letters && frames <= it.frames }
-    fun decoder(frames: Int): Int = if (frames <= 48) 48 else 120
 
-    fun windows(frames: Int): List<VoiceWindow> = (0 until frames step CORE).map { start ->
-        val end = minOf(frames, start + CORE)
-        VoiceWindow(maxOf(0, start - CONTEXT), minOf(frames, end + CONTEXT), start, end)
+    fun windows(frames: Int): List<VoiceWindow> {
+        val out = ArrayList<VoiceWindow>()
+        var start = 0
+        while (start < frames) {
+            val from = maxOf(0, start - CONTEXT)
+            val to = minOf(frames, from + DECODER)
+            val keepTo = if (to == frames) to else to - CONTEXT
+            out += VoiceWindow(from, to, start, keepTo)
+            start = keepTo
+        }
+        return out
     }
 
     /** One mask per decoder step: 1 where there is sound, 0 in the padding. */
-    fun masks(frames: Int, bucket: Int): List<FloatArray> =
-        lengths(bucket).zip(lengths(frames)) { full, real -> FloatArray(full).also { it.fill(1f, 0, real) } }
+    fun masks(frames: Int): List<FloatArray> =
+        lengths(DECODER).zip(lengths(frames)) { full, real -> FloatArray(full).also { it.fill(1f, 0, real) } }
 
     private fun lengths(frames: Int): List<Int> =
         stages.runningFold(frames) { n, (stretch, kernel) -> (n - 1) * stretch - 2 * ((kernel - stretch) / 2) + kernel }

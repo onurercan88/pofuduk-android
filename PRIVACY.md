@@ -28,5 +28,6 @@ Same principles as iOS: **no accounts, no ads, no analytics, no data collection,
 - No background location, no continuous microphone.
 - Cloud backup and device transfer are disabled for all app data (`data_extraction_rules.xml`).
 - TextToSpeech: an installed offline Turkish voice is preferred; network voices are not selected.
+- Optional built-in voice (EMA Lightning, LiteRT; off by default): runs on the phone; no text or audio is sent or stored.
 - "Delete my data" will clear cache, history and saved places (Phase A5).
 - Play "Data safety": no data collected or shared. Privacy policy: reuse the Turkish iOS policy page, adding Android specifics.

@@ -145,8 +145,8 @@ class RealisticVoiceTest {
     @Test fun sizes() {
         for (w in golden.windows) assertEquals(w.windows, VoiceBuckets.windows(w.frames).map { listOf(it.from, it.to, it.keepFrom, it.keepTo) })
         for (m in golden.masks) {
-            assertEquals(m.bucket, VoiceBuckets.decoder(m.frames))
-            val masks = VoiceBuckets.masks(m.frames, m.bucket)
+            assertEquals(m.bucket, VoiceBuckets.DECODER)
+            val masks = VoiceBuckets.masks(m.frames)
             assertEquals(m.full, masks.map { it.size })
             assertEquals(m.real, masks.map { it.sum().toInt() })
             assertTrue(masks.all { mask -> (1 until mask.size).all { mask[it - 1] >= mask[it] } })
