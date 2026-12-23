@@ -109,8 +109,9 @@ Pofuduk Android'de! Konuşan hava durumu, yağmur bildirimleri, kıyafet öneril
 Regenerate: see RELEASE_CHECKLIST.md › "Store graphics".
 
 ## Data safety form (proposal — the user confirms when filling it in)
-Reasoning: the app has **no account, no analytics, no ads SDK**, and no server that stores anything (the optional
-WeatherKit proxy only forwards rounded coordinates to Apple, without logs or storage). Everything below is sent by the app itself
+Reasoning: the app has **no account, no analytics, no ads SDK**, and no server that stores anything about the user (the
+WeatherKit proxy only forwards rounded coordinates to Apple and the fixtures Worker only answers for a club id, both
+without logs or storage). Everything below is sent by the app itself
 only to answer the user's request in real time.
 
 | Question | Answer |
@@ -120,8 +121,9 @@ only to answer the user's request in real time.
 | Can users request that data be deleted? | **Yes** — in-app "Verilerimi sil" (no server-side data exists) |
 | Location › Approximate location | Collected: **yes**; Shared: **no** (the proxy / Apple Weather / Open-Meteo, and OpenFreeMap for the rain map's tiles, act as service providers answering the request); Processed ephemerally: **yes**; Required: **no** (a city can be picked instead); Purpose: **App functionality** |
 | Location › Precise location | **Not collected** (only `ACCESS_COARSE_LOCATION`; fixes rounded to ~1 km) |
+| App activity › Other actions (**new with "Maç Günü"**, prepared 2026-12-23) | The chosen football club's id goes to our fixtures Worker. Collected: **yes**; Shared: **no**; Processed ephemerally: **yes** (never logged or stored); Required: **no** (only when a club is chosen); Purpose: **App functionality**. Google wants data that is processed ephemerally in the form too, but does not show it on the store page (https://support.google.com/googleplay/android-developer/answer/10787469, read 2026-12-23) |
 | Audio / Voice | **Not collected by the app**: speech recognition is done by the device's recognition service (on-device when available); no audio leaves through the app |
-| Personal info, financial, health, messages, photos, contacts, app activity, web history, device IDs | **Not collected** |
+| Personal info, financial, health, messages, photos, contacts, other app activity (interactions, search history, installed apps), web history, device IDs | **Not collected** |
 | Crash logs / diagnostics | **Not collected** (no crash SDK) |
 
 ## Other Play Console declarations
