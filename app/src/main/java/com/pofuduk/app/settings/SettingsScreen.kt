@@ -200,7 +200,9 @@ fun SettingsDialog(
                         Chip("Otomatik (en iyi)", user.voiceName == null) { viewModel.updatePreferences { it.copy(voiceName = null) } }
                         voices.forEach { v -> Chip(v.label, user.voiceName == v.name) { viewModel.updatePreferences { it.copy(voiceName = v.name) } } }
                     }
-                    if (canImproveVoice) {
+                    val speaksRealistically = viewModel.realisticVoice != null && user.realisticVoice &&
+                        !home.realisticVoiceFailed && !viewModel.isScreenReaderOn()
+                    if (canImproveVoice && !speaksRealistically) {
                         Note(
                             "Daha doğal bir ses için: metin okuma motorunun ses verilerinden Türkçe için daha yüksek kaliteli " +
                                 "bir sesi indir. Pofuduk onu kendiliğinden kullanır.",

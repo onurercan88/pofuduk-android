@@ -349,12 +349,18 @@ Updated: 2026-11-20
       notes in the commit "Version 1.0.18 (code 19)" (pushed 2026-12-17)
 - [x] 1.0.19 (code 20; rain map like iOS, "Toplam yağış"): uploaded by the owner 2026-12-17, released to the testers
       2026-12-18 00:12 (Play Console, seen 2026-12-23). **Code 20 is used up.**
-- [ ] 1.0.20 (code 21; "Maç Günü", Open-Meteo rain hours, privacy policy link in the settings, which Google asks for inside
+- [x] 1.0.20 (code 21; "Maç Günü", Open-Meteo rain hours, privacy policy link in the settings, which Google asks for inside
       the app): signed bundle built 2026-12-23 on the owner's OK (21.5 MB, jar verified; `:core:test` 1235, 0 failed, 4
       skipped). Release APK checked on the emulator (update over 1.0.19 keeps the club, live forecast, rain map, link; no
       crash), not on a phone. Uploaded by the owner and sent to Google review for the
       closed track on 2026-12-23 19:30, on his yes, with the new Data safety row (App activity, Other actions). Second
-      application for production access sent 2026-12-23 19:33 on his word; Google answers by e-mail, usually within 7 days
+      application for production access sent 2026-12-23 19:33 on his word; Google answers by e-mail, usually within 7 days.
+      Passed review, live on the closed track the same evening. **Code 21 is used up.**
+- [ ] 1.0.21 (code 22; "Gerçekçi ses (deneme)" on by default; nothing is spoken outside the app): signed bundle built
+      2026-12-23 (52.6 MB; `:core:test` 1254, 0 failed). Release APK checked on the emulator (fresh install speaks with the new
+      voice, a nearly full disk falls back to the phone's voice, no crash), not on a phone. Independent review: no blocker,
+      confirmed findings fixed (disk, TalkBack loading, morning greeting used up off screen, weights made again at every launch,
+      hint in the settings, release notes)
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost

@@ -37,6 +37,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap.
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.21**
+Yeni: Pofuduk'un artık kendi sesi var! Sana daha doğal bir sesle konuşuyor. Bu ses bir insana ait değil, yapay zekâ ile üretildi; telefonunda çalışır, Pofuduk'un söyledikleri hiçbir yere gönderilmez. Açık gelir; istersen Ayarlar'da "Gerçekçi ses" düğmesinden kapatabilirsin. Eski ya da belleği 3 GB'tan az telefonlarda bu ses yok, orada eski ses kalır. Yarışmada ve oyunlarda da telefonunun sesi kalır. Pofuduk artık sen uygulamadan çıktıktan sonra konuşmaya başlamıyor.
+
 **1.0.20**
 Yeni: Maç Günü! Takımını seç; Pofuduk sıradaki maçını, maça yaklaşık 10 gün kala da stadın havasını söylesin. Lig arasında ya da listede olmayan kupalarda maç görünmeyebilir. Yağmur saatleri artık daha doğru söyleniyor. Ayarlar'a gizlilik politikası bağlantısı eklendi.
 

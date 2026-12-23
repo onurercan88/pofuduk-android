@@ -351,9 +351,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             val analysis = summary.analyze(snapshot, now)
             val clothing = clothingEngine.recommend(snapshot, now = now)
             val zone = snapshot.place.timeZone
-            // "Pofuduk Günaydın": once per day, from the chosen time until noon (real forecasts only).
+            // "Pofuduk Günaydın": once per day, from the chosen time until noon (real forecasts only). Off screen nobody would hear
+            // it: onResume then greets.
             settleNarration(place)
-            val morning = demo == null && !holdsNarration && notifications.shouldGreet(zone, now)
+            val morning = demo == null && isOnScreen && !holdsNarration && notifications.shouldGreet(zone, now)
             val briefing = if (morning) {
                 notifications.markGreeted(zone, now)
                 MorningBriefingEngine().briefing(snapshot, analysis, clothing = clothing, now = now)
@@ -477,7 +478,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         if (current.showQuiz || skyWorld != null || adventure.stage.isPanelOpen) return // nothing starts talking over a quiz or the game
         // A better voice may have been downloaded in the TTS engine meanwhile: re-pick (cheap, no speech).
         if (current.preferences.voiceName == null && !current.isSpeaking) speech.setVoice(null)
-        if (current.preferences.realisticVoice && current.soundOn) realisticVoice?.prepare()
+        if (current.preferences.realisticVoice && current.soundOn && !isScreenReaderOn()) realisticVoice?.prepare()
         val zone = current.snapshot?.place?.timeZone
         if (current.loadState == LoadState.Loaded && current.demoScenario == null && zone != null && notifications.shouldGreet(zone)) {
             load(autoSpeak = true)

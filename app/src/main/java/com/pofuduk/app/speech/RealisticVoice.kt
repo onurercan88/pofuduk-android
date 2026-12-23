@@ -27,6 +27,7 @@ import com.pofuduk.core.speech.voice.VoiceRun
 import com.pofuduk.core.speech.voice.VoiceSentence
 import com.pofuduk.core.speech.voice.VoiceSynthesizer
 import java.io.File
+import java.io.IOException
 import java.util.ArrayDeque
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicInteger
@@ -79,10 +80,12 @@ class RealisticVoice(
     private val unload = Runnable { unload() }
 
     init {
-        // The app died while the voice was working: the prepared weights may be the reason, so they are made again.
-        if (guard.stored != NO_CRASH) packed.deleteRecursively()
-        // Written down at once: the system does not remember for long how the app ended.
-        if (storedGuard != null && guard.stored != storedGuard) saveGuard()
+        if (storedGuard != null && guard.stored != storedGuard) {
+            // The app died while the voice was working: the prepared weights may be the reason, so they are made again (once).
+            if (guard.stored != NO_CRASH) packed.deleteRecursively()
+            // Written down at once: the system does not remember for long how the app ended.
+            saveGuard()
+        }
     }
 
     /** False after an error, or when this phone turned out to be too slow; until [retry]. */
@@ -172,8 +175,10 @@ class RealisticVoice(
     private fun synthesizer(): VoiceSynthesizer {
         render.removeCallbacks(unload)
         synthesizer?.let { return it }
+        packed.mkdirs()
+        // LiteRT ends the whole app when the disk fills up while it writes the weights.
+        if (packed.usableSpace < ROOM_FOR_WEIGHTS) throw IOException("no room for the weights")
         return guarded {
-            packed.mkdirs()
             val opened = open(context, packed)
             graphs = opened
             VoiceSynthesizer(opened, checkNotNull(LiteRtVoiceGraphs.stepTable(context.assets))).also { synthesizer = it }
@@ -421,6 +426,9 @@ class RealisticVoice(
         private const val TAG = "Pofuduk"
         private const val NO_CRASH = "0 0"
         private const val IDLE_MILLIS = 60_000L
+
+        /** Bytes that must be free, twice what the weights take. */
+        private const val ROOM_FOR_WEIGHTS = 64_000_000L
 
         /** Samples written at a time, about 20 ms. */
         private const val BLOCK = VoicePlayback.PLAYBACK_RATE / 50
