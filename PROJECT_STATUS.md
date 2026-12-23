@@ -226,7 +226,7 @@ Updated: 2026-11-20
 - [x] 554 core tests green (4 opt-in skipped). Emulator, release build: live data, offline + retry, data delete; debug:
       dark, demo. Map text needs `-gpu host` (SwiftShader draws none). Not tried on a phone
 
-## Done (rain map like iOS + "Toplam yağış", 2026-12-17; `312474c` + review fixes; 1.0.19 (code 20) prepared, not uploaded)
+## Done (rain map like iOS + "Toplam yağış", 2026-12-17; `312474c` + review fixes; 1.0.19 (code 20) on the closed track since 2026-12-18)
 - [x] `RainMapDialog` restyled after the iOS screen: plain page, centred title + "Kapat", stepped thin slider, centred
       loading/error, stale-data warning icon, status bar symbols follow the page, panel height follows the screen; Home card
       only inside `RainMap.coverage` (not for Düsseldorf)
@@ -297,8 +297,8 @@ Updated: 2026-11-20
 - [x] 1.0.10 (code 11; meteorology quiz, snow pronunciation) approved and live on the closed track 2026-12-08 17:00
       (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols)
 - [ ] Production access refused 2026-12-09 18:31 ("more testing"): 14 more days with ≥ 12 testers, reapply from the
-      evening of 2026-12-23; do not pause the closed track or change the tester list. Seen 2026-12-23 18:08: 12 testers
-      for 13 days without a break (14 needed), installed audience 17 on 2026-12-21 (5-8 before the refusal), no crash or
+      evening of 2026-12-23; do not pause the closed track or change the tester list. The 14 days were complete and "Apply
+      for production" active on 2026-12-23 18:33. Seen 18:08: 12 testers (no spare), installed audience 17 on 2026-12-21 (5-8 before the refusal), no crash or
       ANR in 28 days, **no testing feedback in Play Console and no GitHub issue**, though the form asks for a summary of it
 - [x] 1.0.11 (code 12; mini game) and the store description with the quiz and mini game bullets published on
       2026-12-08 (closed track, 100 %); privacy page row live
@@ -327,13 +327,18 @@ Updated: 2026-11-20
       the same day on the owner's request (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols).
       Google passed it: Play Console showed "Closed testing - Alpha: Release 18 (1.0.17)", last updated Dec 15 2026,
       nothing left in review (checked 2026-12-17).
-- [ ] 1.0.18 (code 19; snow/sun/hail/thunder questions, places outside the provinces, real hail condition, "Bursa Yıldırım
+- [x] 1.0.18 (code 19; snow/sun/hail/thunder questions, places outside the provinces, real hail condition, "Bursa Yıldırım
       hava durumu"; iOS parity up to `3eb96b2`): signed bundle built 2026-12-17 (21.3 MB; upload key, jar verified;
       `:core:test` 896 green). The owner uploaded it in Play Console (the browser tool cannot send files over 10 MB or
       outside this session's folders); release name "19 (1.0.18)", tr-TR notes from `PLAY_STORE.md` (396 characters),
       100 %, only warning: native debug symbols, new-install size 6.36 MB, no device lost. Sent for review on the closed
-      track 2026-12-17 on the owner's yes; published 2026-12-18 (Play Console, seen 2026-12-23). Release APK not tried on the emulator or a phone. Committed: `cf5474b`, `ddc9046`, `2e4bf88`, version bump +
+      track 2026-12-17 on the owner's yes; replaced the next day by 1.0.19. Release APK not tried on the emulator or a phone. Committed: `cf5474b`, `ddc9046`, `2e4bf88`, version bump +
       notes in the commit "Version 1.0.18 (code 19)" (pushed 2026-12-17)
+- [x] 1.0.19 (code 20; rain map like iOS, "Toplam yağış"): uploaded by the owner 2026-12-17, released to the testers
+      2026-12-18 00:12 (Play Console, seen 2026-12-23). **Code 20 is used up.**
+- [ ] Next build is 1.0.20 (code 21, owner decides): "Maç Günü", Open-Meteo rain hours, privacy policy link in the settings
+      (Google asks for one inside the app). Release build of this code checked on the emulator 2026-12-23 (club, live
+      forecast, rain map, link; no crash), not on a phone. Data safety form gets its new row with this build
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost

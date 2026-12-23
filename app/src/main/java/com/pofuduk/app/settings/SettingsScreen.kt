@@ -370,6 +370,7 @@ fun SettingsDialog(
                     "Konumun yalnızca uygulama açıkken ve sadece hava durumu için kullanılır; takip edilmez, satılmaz, paylaşılmaz. " +
                         "Mikrofon yalnızca sen düğmeye bastığında açılır. Tüm tercihler bu cihazda saklanır; hesap gerekmez.",
                 )
+                LinkRow("Gizlilik politikası") { uri.openUri("https://onurercan88.github.io/pofuduk-android/gizlilik.html") }
                 OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Verilerimi sil", color = Color(0xFFD32F2F))
                 }
@@ -391,7 +392,7 @@ fun SettingsDialog(
             title = { Text("Tüm verilerin silinsin mi?") },
             text = {
                 Text(
-                    "Kayıtlı konum, önbellekteki tahminler (uzun vadeli veri dahil) ve harita parçaları, bildirim ve günaydın ayarları, kişiselleştirme${if (offersMatchDay) ", seçtiğin takım" else ""}, sohbet geçmişi ve oyun rekoru silinir. " +
+                    "Kayıtlı konum, önbellekteki tahminler (uzun vadeli veri dahil) ve harita parçaları, bildirim ve günaydın ayarları, kişiselleştirme${if (offersMatchDay) ", seçtiğin takım" else ""}, sohbet geçmişi, oyun rekoru, bilgi yarışması geçmişi ve Gökyüzü Dünyası'ndaki ilerlemen silinir. " +
                         "Bekleyen bildirimler iptal edilir.",
                 )
             },

@@ -37,6 +37,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap.
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.20** (code 21, not uploaded yet)
+Yeni: Maç Günü! Takımını seç; Pofuduk sıradaki maçını, maça yaklaşık 10 gün kala da stadın havasını söylesin. Lig arasında ya da listede olmayan kupalarda maç görünmeyebilir. Yağmur saatleri artık daha doğru söyleniyor. Ayarlar'a gizlilik politikası bağlantısı eklendi.
+
 **1.0.19**
 Yağış Haritası yenilendi: sade bir ekran, ince kaydırıcı ve daha net, ayrıntılı yağış alanları (bilgisayar modeli tahminidir, radar değil). Yeni "Toplam yağış" bölümü: seçili saate kadar ya da 24 saatte bulunduğun yere kaç mm yağmur, kaç cm kar düşeceğini gösterir. Ana ekrandaki harita kartı Türkiye dışındaki yerlerde artık görünmüyor.
 
@@ -131,8 +134,9 @@ only to answer the user's request in real time.
 - **App access:** All functionality is available without special access (no login).
 - **Content rating (IARC):** no violence, no user interaction/chat with other users, no location sharing with others,
   no purchases → expected "3+ / Herkes".
-- **Target audience:** recommend **13+** (avoids the Families policy track; the app is still fine for children). If you
-  choose younger ages too, the app already meets the main Families rules (no ads, no data collection), but review takes longer.
+- **Target audience:** declared 13-15, 16-17, 18+. Adding an under-13 group brings in the Families policy: speech
+  recognition, Apple Weather, Open-Meteo, OpenFreeMap and the geocoder would first have to be checked for child-directed
+  use (or put behind a neutral age screen), and the Data safety answers and privacy texts reviewed.
 - **News app:** No. **Health app:** No. **Government app:** No. **Financial features:** None.
 - **Permissions:** `ACCESS_COARSE_LOCATION`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `INTERNET` — each asked only when the
   related feature is used; no background location, no exact alarms.
