@@ -324,7 +324,7 @@ private class SpokenWordsScanner(private val raw: String) {
         )
 
         /** Names whose first letter is a foreign I (dotted), not the Turkish ı. */
-        val foreign = listOf("istra", "ivan", "ibrox", "iduna", "ion", "iraklis", "idrottsparken", "illovszky", "imps")
+        val foreign = listOf("istra", "ivan", "ibrox", "iduna", "ion", "iraklis", "idrottsparken", "illovszky", "imps", "innsbruck")
 
         /** Longest first. */
         val units = listOf(
@@ -344,7 +344,7 @@ private class SpokenWordsScanner(private val raw: String) {
         val folds = mapOf(
             'â' to "a", 'î' to "i", 'û' to "u", 'ø' to "ö", 'ő' to "ö", 'œ' to "ö", 'ű' to "ü", 'ä' to "e", 'æ' to "e", 'å' to "o",
             'š' to "ş", 'ș' to "ş", 'ś' to "s", 'č' to "ç", 'ć' to "ç", 'ž' to "j", 'ż' to "j", 'ź' to "z", 'ñ' to "ny", 'ț' to "ts",
-            'ţ' to "ts", 'ł' to "l", 'đ' to "c", 'ð' to "d", 'þ' to "t", 'ß' to "ss", 'ħ' to "h", 'ŋ' to "n", 'w' to "v", 'q' to "k",
+            'ţ' to "ts", 'ł' to "l", 'đ' to "c", 'ð' to "d", 'þ' to "t", 'ß' to "ss", 'ə' to "e", 'ħ' to "h", 'ŋ' to "n", 'w' to "v", 'q' to "k",
             'x' to "ks",
         )
         val clean = mapOf(
