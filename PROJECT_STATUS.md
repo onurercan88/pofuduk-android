@@ -336,9 +336,10 @@ Updated: 2026-11-20
       notes in the commit "Version 1.0.18 (code 19)" (pushed 2026-12-17)
 - [x] 1.0.19 (code 20; rain map like iOS, "Toplam yağış"): uploaded by the owner 2026-12-17, released to the testers
       2026-12-18 00:12 (Play Console, seen 2026-12-23). **Code 20 is used up.**
-- [ ] Next build is 1.0.20 (code 21, owner decides): "Maç Günü", Open-Meteo rain hours, privacy policy link in the settings
-      (Google asks for one inside the app). Release build of this code checked on the emulator 2026-12-23 (club, live
-      forecast, rain map, link; no crash), not on a phone. Data safety form gets its new row with this build
+- [ ] 1.0.20 (code 21; "Maç Günü", Open-Meteo rain hours, privacy policy link in the settings, which Google asks for inside
+      the app): signed bundle built 2026-12-23 on the owner's OK (21.5 MB, jar verified; `:core:test` 1235, 0 failed, 4
+      skipped). Release APK checked on the emulator (update over 1.0.19 keeps the club, live forecast, rain map, link; no
+      crash), not on a phone. Not uploaded yet; the Data safety form gets its new row with this build
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost

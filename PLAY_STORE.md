@@ -37,7 +37,7 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap.
 
 ## Release notes (tr-TR, max 500 characters)
-**1.0.20** (code 21, not uploaded yet)
+**1.0.20**
 Yeni: Maç Günü! Takımını seç; Pofuduk sıradaki maçını, maça yaklaşık 10 gün kala da stadın havasını söylesin. Lig arasında ya da listede olmayan kupalarda maç görünmeyebilir. Yağmur saatleri artık daha doğru söyleniyor. Ayarlar'a gizlilik politikası bağlantısı eklendi.
 
 **1.0.19**
