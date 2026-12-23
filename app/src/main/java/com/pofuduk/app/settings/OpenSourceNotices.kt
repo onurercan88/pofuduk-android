@@ -60,6 +60,6 @@ fun OpenSourceNoticesDialog(onDismiss: () -> Unit) {
 }
 
 private fun noticeLines(context: Context): List<String> =
-    listOf("bildirimler.txt", "LiteRT-LICENSE.txt", "Nunito-OFL.txt", "LiteRT-THIRD_PARTY_NOTICE.txt").flatMap { name ->
+    listOf("bildirimler.txt", "LiteRT-LICENSE.txt", "Nunito-OFL.txt", "MapLibre-LICENSE.txt", "LiteRT-THIRD_PARTY_NOTICE.txt").flatMap { name ->
         context.assets.open("licenses/$name").bufferedReader().useLines { it.map(String::trimEnd).toList() } + listOf("", "")
     }

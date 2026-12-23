@@ -193,7 +193,7 @@ fun SettingsDialog(
             Section("Ses") {
                 SwitchRow("Ses", home.soundOn) { viewModel.toggleSound() }
                 if (voices.isEmpty()) {
-                    Note("Türkçe ses yüklü değil. Android ayarlarında Metin okuma (TTS) bölümünden Türkçe sesi indirebilirsin. O zamana kadar altyazılar gösterilir.")
+                    Note("Türkçe ses yüklü değil. Android ayarlarında Metin okuma (TTS) bölümünden Türkçe sesi indirebilirsin.${if (home.speechAvailable == true) "" else " O zamana kadar altyazılar gösterilir."}")
                 } else {
                     Text("Türkçe ses", color = palette.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -221,7 +221,8 @@ fun SettingsDialog(
                             "gönderilmez. Şimdilik ana ekranda konuşur, yarışmada ve oyunlarda telefonunun sesi kalır.",
                     )
                     if (home.realisticVoiceFailed) {
-                        Note("Gerçekçi ses şu an açılamadı, Pofuduk telefonunun sesiyle konuşuyor. Kapatıp açarak yeniden deneyebilirsin.")
+                        val phone = if (voices.isEmpty()) "" else ", Pofuduk telefonunun sesiyle konuşuyor"
+                        Note("Gerçekçi ses şu an açılamadı$phone. Kapatıp açarak yeniden deneyebilirsin.")
                     } else if (user.realisticVoice && viewModel.isScreenReaderOn()) {
                         Note("TalkBack açıkken Pofuduk telefonunun sesiyle konuşur.")
                     } else if (user.realisticVoice) {

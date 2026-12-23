@@ -14,6 +14,12 @@ LiteRT: modeli telefonda çalıştıran kütüphane.
 Google, github.com/google-ai-edge/LiteRT
 Apache Lisansı 2.0
 
+Yağış haritası
+
+MapLibre Native ve MapLibre Gestures: haritayı çizen kütüphaneler.
+MapLibre contributors, MapTiler.com, Mapbox, github.com/maplibre
+BSD 2-Clause Lisansı
+
 Yazı tipi
 
 Nunito: The Nunito Project Authors, github.com/googlefonts/nunito

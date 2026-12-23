@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        viewModel.isOnScreen = true
         quiz.appDidReturn()
     }
 
@@ -112,6 +113,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // Never keep talking in the background.
         if (!isChangingConfigurations) {
+            viewModel.isOnScreen = false
             viewModel.stop()
             quiz.appDidLeave()
         }

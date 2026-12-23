@@ -28,6 +28,8 @@ import com.pofuduk.core.speech.voice.VoiceSentence
 import com.pofuduk.core.speech.voice.VoiceSynthesizer
 import java.io.File
 import java.util.ArrayDeque
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
@@ -52,16 +54,22 @@ class RealisticVoice(
         fun onFallback(from: Int)
     }
 
-    /** Called on any thread. */
-    @Volatile var onUsableChanged: () -> Unit = {}
+    /** Called on any thread when [isUsable] changes. A set: a second home screen may open before the first one is gone. */
+    val usableListeners = CopyOnWriteArraySet<() -> Unit>()
 
     /** The weights as this phone's processor wants them, 31 MB; the system deletes this folder when the app is updated. */
     private val packed = File(context.codeCacheDir, "voice")
     private val guardFile = File(context.noBackupFilesDir, "voice-guard")
-    private val guard = VoiceGuard(runCatching { guardFile.readText() }.getOrNull(), lastExitWasCrash())
+    private val storedGuard = runCatching { guardFile.readText() }.getOrNull()
+    private val guard = VoiceGuard(storedGuard, lastExitWasCrash())
     private val health = VoiceHealth()
     private val render by lazy { Handler(HandlerThread("voice-render").apply { start() }.looper) }
     @Volatile private var speaking: Speaking? = null
+
+    /** The render thread has had work, so there may be something to let go. */
+    @Volatile private var hasRendered = false
+    /** Counts [release]: work that nobody asked for since then stops. */
+    private val releases = AtomicInteger()
 
     // The render thread's own.
     @Volatile private var graphs: VoiceGraphs? = null
@@ -73,6 +81,8 @@ class RealisticVoice(
     init {
         // The app died while the voice was working: the prepared weights may be the reason, so they are made again.
         if (guard.stored != NO_CRASH) packed.deleteRecursively()
+        // Written down at once: the system does not remember for long how the app ended.
+        if (storedGuard != null && guard.stored != storedGuard) saveGuard()
     }
 
     /** False after an error, or when this phone turned out to be too slow; until [retry]. */
@@ -82,13 +92,16 @@ class RealisticVoice(
     /** Loads the model, and the first time renders a sentence nobody hears, so that the first real one comes quickly. */
     fun prepare() {
         if (!isUsable) return
+        hasRendered = true
+        val release = releases.get()
+        val isUnwanted = { speaking != null || releases.get() != release }
         render.post {
-            if (speaking != null) return@post
+            if (isUnwanted()) return@post
             try {
                 val voice = synthesizer()
                 while (!isWarm) {
                     val started = SystemClock.elapsedRealtime()
-                    guarded { voice.sentence(SpokenWords.spoken(VoiceSynthesizer.WARM_UP_TEXT), 1.0) { speaking != null } }
+                    guarded { voice.sentence(SpokenWords.spoken(VoiceSynthesizer.WARM_UP_TEXT), 1.0, isUnwanted) }
                     val measureAgain = changing { health.warmedUp(secondsSince(started)) }
                     isWarm = !measureAgain
                 }
@@ -101,8 +114,9 @@ class RealisticVoice(
 
     /** Gives the memory back; the next sentence loads the model again. */
     fun release() {
-        if (graphs == null) return
-        render.post {
+        if (!hasRendered) return
+        releases.incrementAndGet()
+        render.post { // after a load that is still going on
             unload()
             cache.clear()
         }
@@ -120,7 +134,7 @@ class RealisticVoice(
 
     /** The user turned the voice off: its files go too. */
     fun remove() {
-        stop()
+        silence()
         render.post {
             unload()
             cache.clear()
@@ -137,13 +151,18 @@ class RealisticVoice(
     /** Speaks [texts] from the one at [from]; replaces whatever is being said. */
     @Synchronized
     fun speak(texts: List<SpokenWordsText>, from: Int, rate: Double, sink: Sink) {
-        stop()
+        silence()
         Speaking(texts, from, rate, sink).also { speaking = it }.start()
     }
 
-    /** Silent at once. The sink hears nothing more, apart from a call already on its way. */
+    /** Silent at once, unless somebody else is speaking by now. [sink] hears nothing more, apart from a call already on its way. */
     @Synchronized
-    fun stop() {
+    fun stop(sink: Sink) {
+        if (speaking?.sink === sink) silence()
+    }
+
+    @Synchronized
+    private fun silence() {
         speaking?.cancel()
         speaking = null
     }
@@ -197,7 +216,7 @@ class RealisticVoice(
     private fun <T> changing(change: () -> T): T {
         val before = isUsable
         val result = synchronized(health) { change() }
-        if (isUsable != before) onUsableChanged()
+        if (isUsable != before) usableListeners.forEach { it() }
         return result
     }
 
@@ -217,8 +236,11 @@ class RealisticVoice(
 
     /** One [speak], until its end, [cancel] or the change to the phone's voice. */
     private inner class Speaking(
-        private val texts: List<SpokenWordsText>, private val first: Int, private val rate: Double, private val sink: Sink,
+        private val texts: List<SpokenWordsText>, private val first: Int, private val rate: Double, val sink: Sink,
     ) {
+        /** Being late says something about the phone only when the model was already loaded. */
+        private val isFair = graphs != null
+        private var wasLate = false
         private val lock = Object()
         private val order = VoiceRun(texts.size, first)
         private val rendered = arrayOfNulls<VoiceSentence>(texts.size)
@@ -227,6 +249,7 @@ class RealisticVoice(
 
         fun start() {
             val began = SystemClock.elapsedRealtime()
+            hasRendered = true
             render.post(::renderAll)
             thread(name = "voice-play") { play(began) }
         }
@@ -289,7 +312,10 @@ class RealisticVoice(
                 output = null
                 cancelled
             }
-            if (wasCancelled) return
+            if (wasCancelled) {
+                if (position > 0 && !wasLate) synchronized(health) { health.onTime() } // it kept up for as long as anyone listened
+                return
+            }
             synchronized(this@RealisticVoice) { if (speaking === this) speaking = null }
             if (!isComplete) sink.onFallback(current)
         }
@@ -299,7 +325,8 @@ class RealisticVoice(
             var waitingSince = began
             while (!isOver) {
                 when (val step = synchronized(lock) { order.next(secondsSince(waitingSince)) }) {
-                    VoiceRun.Step.Wait -> if (written == 0L) synchronized(lock) { if (!isOver) lock.wait(BLOCK_MILLIS) } else silence(BLOCK)
+                    VoiceRun.Step.Wait ->
+                        if (written == 0L) synchronized(lock) { if (!isOver) lock.wait(BLOCK_MILLIS) } else if (!silence(BLOCK)) return false
                     is VoiceRun.Step.Play -> {
                         val i = step.index
                         val sentence = synchronized(lock) { checkNotNull(rendered[i]).also { rendered[i] = null } }
@@ -331,6 +358,8 @@ class RealisticVoice(
 
         private fun isLate() {
             Log.i(TAG, "Realistic voice late")
+            if (wasLate || !isFair) return
+            wasLate = true
             changing { health.late() }
         }
 
@@ -359,8 +388,8 @@ class RealisticVoice(
                 val head = track.playbackHeadPosition.toLong() and 0xFFFF_FFFFL
                 if (head != position) { position = head; movedAt = now }
                 while (!isOver && events.isNotEmpty() && events.first().at < position) events.removeFirst().happen()
-                // Starting takes longer than going on (Bluetooth).
-                val patience = if (position == 0L) VoiceRun.START_PATIENCE else VoiceRun.STALL_PATIENCE
+                // Starting takes longer than going on (Bluetooth), and the player counts what it took, not what was heard.
+                val patience = if (position < STARTED) VoiceRun.START_PATIENCE else VoiceRun.STALL_PATIENCE
                 if (count == 0 && secondsSince(movedAt) > patience) {
                     isLate()
                     return false
@@ -395,6 +424,9 @@ class RealisticVoice(
         /** Samples written at a time, about 20 ms. */
         private const val BLOCK = VoicePlayback.PLAYBACK_RATE / 50
         private const val BLOCK_MILLIS = 20L
+
+        /** Samples; more than the player takes at once. */
+        private const val STARTED = VoicePlayback.PLAYBACK_RATE / 2
 
         /** Samples between two sentences. */
         private const val PAUSE = (VoicePlayback.SENTENCE_PAUSE * VoicePlayback.PLAYBACK_RATE).toInt()

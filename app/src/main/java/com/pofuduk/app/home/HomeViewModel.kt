@@ -200,6 +200,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     private var tapCount = 0
     private var pendingAutoSpeak = false
+    /** Whatever arrives after the app was left (the forecast, an answer) is only shown, never spoken. */
+    var isOnScreen = true
     private var loadJob: Job? = null
     private var searchJob: Job? = null
     private var listenTimeout: Job? = null
@@ -287,8 +289,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         onOtherPlace = { _ -> load(autoSpeak = false, isRetry = true) },
     )
 
+    private val voiceListener = { showRealisticVoice(); speech.reportReady() }
+
     init {
-        realisticVoice?.onUsableChanged = { showRealisticVoice(); speech.reportReady() }
+        realisticVoice?.usableListeners?.add(voiceListener)
         showRealisticVoice()
         restoreFavouriteClub()
         load(autoSpeak = true)
@@ -472,7 +476,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         if (current.showQuiz || adventure.stage.isPanelOpen) return // nothing starts talking over a quiz or the game
         // A better voice may have been downloaded in the TTS engine meanwhile: re-pick (cheap, no speech).
         if (current.preferences.voiceName == null && !current.isSpeaking) speech.setVoice(null)
-        if (current.preferences.realisticVoice) realisticVoice?.prepare()
+        if (current.preferences.realisticVoice && current.soundOn) realisticVoice?.prepare()
         val zone = current.snapshot?.place?.timeZone
         if (current.loadState == LoadState.Loaded && current.demoScenario == null && zone != null && notifications.shouldGreet(zone)) {
             load(autoSpeak = true)
@@ -835,7 +839,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                 lastQuestion = question, speechCue = null, isSpeaking = false, isPreparingSpeech = true,
             )
         }
-        val spoken = s.soundOn && !s.showQuiz && !adventure.stage.isPanelOpen &&
+        val spoken = s.soundOn && isOnScreen && !s.showQuiz && !adventure.stage.isPanelOpen &&
             speech.speak(message.sentences, preferences.clampedSpeechRate)
         if (!spoken) showEverythingWithoutAudio()
     }
@@ -1156,6 +1160,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         if (track.status == PlaybackStatus.FINISHED) viewModelScope.launch { scheduleNextPart(track.sentences) }
     }
 
+    override fun onVoiceLost() = showEverythingWithoutAudio()
+
     override fun onStopped() {
         _state.update { it.copy(track = it.track.didStop(), isSpeaking = false, isPreparingSpeech = false, speechCue = null) }
     }
@@ -1163,7 +1169,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     override fun onCleared() {
         adventure.quit()
         recognizer.stop()
-        realisticVoice?.onUsableChanged = {}
+        realisticVoice?.usableListeners?.remove(voiceListener)
         speech.shutdown()
     }
 

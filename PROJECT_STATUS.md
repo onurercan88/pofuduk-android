@@ -278,6 +278,9 @@ Updated: 2026-11-20
 - [x] Home screen only; quiz and games keep TextToSpeech. Needs 64 bit and ≥ 2.5 GB of memory; TalkBack on → TextToSpeech
 - [x] Emulator: 89.5 dB SNR against the PC reference, about 200 MB while loaded (let go after 60 s and in the background), first
       sentence 0.3–0.7 s; `VoiceCheckActivity` (debug) checks the fallbacks. Package +~28 MB
+- [x] Review: every finding fixed (launch briefing cancelled when the model failed first, one home screen silencing another,
+      memory kept after leaving during the load, crash guard not stored, MapLibre notice …). Also: nothing is spoken any more
+      when the forecast or an answer arrives after the app was left (this happened with TextToSpeech too)
 - [ ] Try it on a real arm64 phone (speed, sound, Bluetooth). Before a public release: LiteRT's notice lists a GPLv2 entry
       ("Google Runtime Environment", LiteRT issue #13466); the shipped libraries need only Android's own ones and have no glibc symbols
 

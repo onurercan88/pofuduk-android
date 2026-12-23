@@ -23,6 +23,8 @@ interface SpeechListener {
     fun onWord(index: Int, start: Int, end: Int)
     fun onSentenceDone(index: Int)
     fun onStopped()
+    /** Neither voice can go on: the text has to do. On the main thread. */
+    fun onVoiceLost() = onStopped()
 }
 
 /** An installed, offline Turkish voice the user can pick. */
@@ -51,6 +53,8 @@ class SpeechService(
     @Volatile private var preferredVoice: String? = preferredVoice
     /** Spoken forms of the current session's sentences (subtitle ↔ spoken word ranges). */
     @Volatile private var spoken: List<SpokenText> = emptyList()
+    /** What the realistic voice is saying for this screen. */
+    private var sink: RealisticVoice.Sink? = null
     @Volatile private var ready = false
     /** TextToSpeech has answered, with a voice or without one. */
     @Volatile private var isStarted = false
@@ -65,7 +69,9 @@ class SpeechService(
     }
 
     /** Again whenever the answer may have changed: the realistic voice also speaks on a phone without a Turkish one. */
-    fun reportReady() = listener.onReady(isTurkishAvailable || usableRealistic() != null)
+    fun reportReady() {
+        if (isStarted) listener.onReady(isTurkishAvailable || usableRealistic() != null) // before that nobody knows
+    }
 
     private fun usableRealistic(): RealisticVoice? = realistic?.takeIf { isRealisticOn && it.isUsable && !isScreenReaderOn() }
 
@@ -74,7 +80,7 @@ class SpeechService(
         if (realistic == null || on == isRealisticOn) return
         isRealisticOn = on
         if (on) realistic.retry() else realistic.remove()
-        if (isStarted) reportReady()
+        reportReady()
     }
 
     private fun configure() {
@@ -174,11 +180,11 @@ class SpeechService(
     fun speak(sentences: List<String>, rate: Double, from: Int = 0): Boolean {
         val id = session.incrementAndGet()
         if (ready) tts.stop()
-        realistic?.stop()
+        stopRealistic()
         val voice = usableRealistic() ?: return speakWithPhone(sentences, rate, from, id)
         val texts = sentences.map(SpokenWords::spoken)
         if (!voice.canSpeak(texts, rate)) return speakWithPhone(sentences, rate, from, id)
-        voice.speak(texts, from.coerceAtLeast(0), rate, object : RealisticVoice.Sink {
+        val sink = object : RealisticVoice.Sink {
             override fun onSentenceStart(index: Int) { if (session.get() == id) listener.onSentenceStart(index) }
             override fun onWord(index: Int, range: TextRange) {
                 if (session.get() == id) listener.onWord(index, range.location, range.location + range.length)
@@ -186,10 +192,17 @@ class SpeechService(
             override fun onSentenceDone(index: Int) { if (session.get() == id) listener.onSentenceDone(index) }
             // On the main thread like every other call, so that nothing starts talking just after stop().
             override fun onFallback(from: Int) {
-                main.post { if (session.get() == id && !speakWithPhone(sentences, rate, from, id)) listener.onStopped() }
+                main.post { if (session.get() == id && !speakWithPhone(sentences, rate, from, id)) listener.onVoiceLost() }
             }
-        })
+        }
+        this.sink = sink
+        voice.speak(texts, from.coerceAtLeast(0), rate, sink)
         return true
+    }
+
+    private fun stopRealistic() {
+        sink?.let { realistic?.stop(it) }
+        sink = null
     }
 
     private fun speakWithPhone(sentences: List<String>, rate: Double, from: Int, id: Int): Boolean {
@@ -216,13 +229,13 @@ class SpeechService(
     fun stop() {
         session.incrementAndGet()
         if (ready) tts.stop()
-        realistic?.stop()
+        stopRealistic()
         listener.onStopped()
     }
 
     fun shutdown() {
         session.incrementAndGet()
-        realistic?.stop()
+        stopRealistic()
         tts.stop()
         tts.shutdown()
     }

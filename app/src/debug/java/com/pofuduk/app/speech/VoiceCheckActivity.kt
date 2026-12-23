@@ -134,7 +134,7 @@ class VoiceCheckActivity : Activity() {
         case("stopped", "start0", usable = true) { voice, heard ->
             while (heard.at.isEmpty()) Thread.sleep(5)
             Thread.sleep(300)
-            voice.stop()
+            voice.stop(heard)
             Thread.sleep(1_500)
             heard.end.countDown()
         }
