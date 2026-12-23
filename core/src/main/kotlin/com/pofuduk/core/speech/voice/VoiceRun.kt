@@ -1,0 +1,126 @@
+package com.pofuduk.core.speech.voice
+
+/**
+ * The order of one `speak()` with the on-device voice, and when to give up on it: the system voice then takes over from the
+ * sentence that is not there. Only counts; the caller renders, plays and measures the waiting.
+ */
+class VoiceRun(sentences: Int, private val first: Int = 0) {
+    sealed interface Step {
+        data object Wait : Step
+        data class Play(val index: Int) : Step
+
+        /** The system voice speaks from here on. [late]: the sentence took too long, as opposed to an error. */
+        data class System(val from: Int, val late: Boolean) : Step
+        data object Done : Step
+    }
+
+    private enum class State { WAITING, RENDERED, FAILED }
+
+    private val states = Array(sentences) { State.WAITING }
+    private var current = first
+
+    fun rendered(i: Int) = set(i, State.RENDERED)
+    fun failed(i: Int) = set(i, State.FAILED)
+    private fun set(i: Int, state: State) { if (i in states.indices && states[i] == State.WAITING) states[i] = state }
+    fun played(i: Int) { current = maxOf(current, i + 1) }
+    fun mayRender(i: Int): Boolean = i in states.indices && i in current..current + PREFETCH
+
+    /** @param waited seconds since `speak()`, or since the pause after the sentence before; not while in the background. */
+    fun next(waited: Double): Step = when {
+        current >= states.size -> Step.Done
+        states[current] == State.RENDERED -> Step.Play(current)
+        states[current] == State.FAILED -> Step.System(current, late = false)
+        waited >= (if (current == first) START_PATIENCE else GAP_PATIENCE) -> Step.System(current, late = true)
+        else -> Step.Wait
+    }
+
+    companion object {
+        /** Seconds to wait for the first sentence and for each following one, and for a player that stands still. */
+        const val START_PATIENCE = 2.5
+        const val GAP_PATIENCE = 1.5
+        const val STALL_PATIENCE = 1.0
+
+        /** Sentences rendered ahead of the one being heard. */
+        const val PREFETCH = 2
+    }
+}
+
+/** Whether the voice is worth trying in this run of the app: off after an error, or when the phone is too slow for it. */
+class VoiceHealth {
+    var isUsable = true
+        private set
+    private var lates = 0
+    private var slowStarts = 0
+
+    fun failed() { isUsable = false }
+    fun late() { if (++lates >= 2) isUsable = false }
+    fun onTime() { lates = 0 }
+
+    /** True: measure once more, the phone may just have been busy. */
+    fun warmedUp(seconds: Double): Boolean {
+        if (seconds <= SLOW_WARM_UP) { slowStarts = 0; return false }
+        if (++slowStarts >= 2) isUsable = false
+        return slowStarts == 1
+    }
+
+    fun reset() { isUsable = true; lates = 0; slowStarts = 0 }
+
+    companion object {
+        /** Seconds the unheard first sentence may take. */
+        const val SLOW_WARM_UP = 2.0
+    }
+}
+
+/**
+ * Remembers across launches that the app died while the voice was working: an error in native code cannot be caught, and must not
+ * stop the app from opening again and again. [stored] goes to a small file before and after each piece of work.
+ *
+ * @param lastExitWasCrash what the system says about it; null when it does not say.
+ */
+class VoiceGuard(stored: String?, lastExitWasCrash: Boolean?) {
+    private var crashes = 0
+    private var isBusy = false
+
+    init {
+        val parts = stored.orEmpty().split(' ').filter { it.isNotEmpty() }.mapNotNull { it.toIntOrNull() }
+        if (parts.size == 2 && parts[0] >= 0) {
+            crashes = minOf(parts[0], 9)
+            if (parts[1] == 1 && lastExitWasCrash != false) crashes++
+        }
+    }
+
+    val isUsable: Boolean get() = crashes < 2
+    val stored: String get() = "$crashes ${if (isBusy) 1 else 0}"
+    fun begin() { isBusy = true }
+    fun end() { isBusy = false }
+
+    /** A sentence was heard to its end. */
+    fun proven() { crashes = 0 }
+
+    /** The user switched the voice off and on. */
+    fun reset() { crashes = 0; isBusy = false }
+}
+
+/** Rendered sentences, so that a repeated briefing starts at once. The oldest go first. */
+class VoiceCache {
+    private class Entry(val subtitle: String, val rate: Double, val sentence: VoiceSentence)
+
+    private val entries = ArrayList<Entry>()
+
+    fun sentence(subtitle: String, rate: Double): VoiceSentence? =
+        entries.firstOrNull { it.subtitle == subtitle && it.rate == rate }?.sentence
+
+    fun store(sentence: VoiceSentence, subtitle: String, rate: Double) {
+        entries.removeAll { it.subtitle == subtitle && it.rate == rate }
+        if (sentence.samples.size > CAPACITY) return
+        entries += Entry(subtitle, rate, sentence)
+        while (entries.sumOf { it.sentence.samples.size } > CAPACITY) entries.removeAt(0)
+    }
+
+    fun clear() = entries.clear()
+
+    companion object {
+        /** Samples: 8 MB, about 70 seconds. */
+        const val CAPACITY = 4_000_000
+    }
+}

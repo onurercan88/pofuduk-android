@@ -46,6 +46,8 @@ data class UserPreferences(
     val voiceTone: VoiceTone = VoiceTone.POFUDUK,
     /** The supported football club ([com.pofuduk.core.matchday.Club.id]) for "Maç günü"; null = none chosen. */
     val favouriteClubId: String? = null,
+    /** "Gerçekçi ses (deneme)": the voice model on the phone instead of the system voice, on the home screen. */
+    val realisticVoice: Boolean = false,
 ) {
     val clampedSpeechRate: Double get() = speechRateMultiplier.coerceIn(SPEECH_RATE_MIN, SPEECH_RATE_MAX)
 
