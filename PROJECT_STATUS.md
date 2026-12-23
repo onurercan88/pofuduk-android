@@ -297,7 +297,9 @@ Updated: 2026-11-20
 - [x] 1.0.10 (code 11; meteorology quiz, snow pronunciation) approved and live on the closed track 2026-12-08 17:00
       (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols)
 - [ ] Production access refused 2026-12-09 18:31 ("more testing"): 14 more days with ≥ 12 testers, reapply from the
-      evening of 2026-12-23; do not pause the closed track or change the tester list
+      evening of 2026-12-23; do not pause the closed track or change the tester list. Seen 2026-12-23 18:08: 12 testers
+      for 13 days without a break (14 needed), installed audience 17 on 2026-12-21 (5-8 before the refusal), no crash or
+      ANR in 28 days, **no testing feedback in Play Console and no GitHub issue**, though the form asks for a summary of it
 - [x] 1.0.11 (code 12; mini game) and the store description with the quiz and mini game bullets published on
       2026-12-08 (closed track, 100 %); privacy page row live
 - [x] 1.0.12 (code 13; iOS-order home screen, closing sentence) published on the closed track 2026-12-10 (100 %;
@@ -330,8 +332,7 @@ Updated: 2026-11-20
       `:core:test` 896 green). The owner uploaded it in Play Console (the browser tool cannot send files over 10 MB or
       outside this session's folders); release name "19 (1.0.18)", tr-TR notes from `PLAY_STORE.md` (396 characters),
       100 %, only warning: native debug symbols, new-install size 6.36 MB, no device lost. Sent for review on the closed
-      track 2026-12-17 on the owner's yes; Play's quick checks (up to 14 min) were running, the review result is not yet
-      known. Release APK not tried on the emulator or a phone. Committed: `cf5474b`, `ddc9046`, `2e4bf88`, version bump +
+      track 2026-12-17 on the owner's yes; published 2026-12-18 (Play Console, seen 2026-12-23). Release APK not tried on the emulator or a phone. Committed: `cf5474b`, `ddc9046`, `2e4bf88`, version bump +
       notes in the commit "Version 1.0.18 (code 19)" (pushed 2026-12-17)
 - [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
