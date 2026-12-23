@@ -94,7 +94,10 @@ class VoiceGuard(stored: String?, lastExitWasCrash: Boolean?) {
     fun begin() { isBusy = true }
     fun end() { isBusy = false }
 
-    /** A sentence was heard to its end. */
+    /**
+     * Everything that was to be said was heard to its end. Not after each sentence: an error that always comes at the fourth one
+     * would never count twice.
+     */
     fun proven() { crashes = 0 }
 
     /** The user switched the voice off and on. */

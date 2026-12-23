@@ -334,7 +334,6 @@ class RealisticVoice(
                         for (word in sentence.words) events += Event(written + word.sample) { sink.onWord(i, word.subtitle) }
                         events += Event(written + sentence.samples.size) {
                             current = i + 1
-                            synchronized(health) { if (!guard.stored.startsWith("0")) { guard.proven(); saveGuard() } }
                             sink.onSentenceDone(i)
                         }
                         if (!write(sentence.samples)) return false
@@ -349,7 +348,9 @@ class RealisticVoice(
                     }
                     VoiceRun.Step.Done -> {
                         synchronized(health) { health.onTime() }
-                        return finish()
+                        if (!finish()) return false
+                        if (!isOver) synchronized(health) { if (!guard.stored.startsWith("0")) { guard.proven(); saveGuard() } }
+                        return true
                     }
                 }
             }

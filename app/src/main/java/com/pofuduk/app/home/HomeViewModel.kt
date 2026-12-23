@@ -289,7 +289,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         onOtherPlace = { _ -> load(autoSpeak = false, isRetry = true) },
     )
 
-    private val voiceListener = { showRealisticVoice(); speech.reportReady() }
+    /** On the main thread, so that it never comes in the middle of TextToSpeech's own start. */
+    private val voiceListener: () -> Unit = { viewModelScope.launch { showRealisticVoice(); speech.reportReady() } }
 
     init {
         realisticVoice?.usableListeners?.add(voiceListener)
@@ -473,7 +474,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         notifications.refreshPermission()
         matchDay.load() // silent; "Yarın" may have become "Bugün"
         val current = _state.value
-        if (current.showQuiz || adventure.stage.isPanelOpen) return // nothing starts talking over a quiz or the game
+        if (current.showQuiz || skyWorld != null || adventure.stage.isPanelOpen) return // nothing starts talking over a quiz or the game
         // A better voice may have been downloaded in the TTS engine meanwhile: re-pick (cheap, no speech).
         if (current.preferences.voiceName == null && !current.isSpeaking) speech.setVoice(null)
         if (current.preferences.realisticVoice && current.soundOn) realisticVoice?.prepare()
@@ -839,7 +840,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                 lastQuestion = question, speechCue = null, isSpeaking = false, isPreparingSpeech = true,
             )
         }
-        val spoken = s.soundOn && isOnScreen && !s.showQuiz && !adventure.stage.isPanelOpen &&
+        val spoken = s.soundOn && isOnScreen && !s.showQuiz && skyWorld == null && !adventure.stage.isPanelOpen &&
             speech.speak(message.sentences, preferences.clampedSpeechRate)
         if (!spoken) showEverythingWithoutAudio()
     }
