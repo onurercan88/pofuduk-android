@@ -902,7 +902,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         resetConversation()
         speech.setVoice(null)
         speech.setPitch(VoiceTone.POFUDUK.pitchMultiplier)
-        speech.setRealistic(false)
+        speech.setRealistic(false) // its files go
+        speech.setRealistic(UserPreferences().realisticVoice)
         clearMapCache(getApplication())
         _state.update {
             it.copy(

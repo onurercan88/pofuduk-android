@@ -140,9 +140,9 @@ class SpeechTextNormalizerTest {
         assertEquals(SubtitleSize.LARGE, p.subtitleSize)
         assertEquals(VoiceTone.POFUDUK, p.voiceTone)
         assertEquals(null, p.favouriteClubId)
-        assertEquals(false, p.realisticVoice)
+        assertEquals(true, p.realisticVoice, "on until the user turns it off")
 
-        val changed = p.copy(voiceTone = VoiceTone.NATURAL, favouriteClubId = "Q6601875", realisticVoice = true)
+        val changed = p.copy(voiceTone = VoiceTone.NATURAL, favouriteClubId = "Q6601875", realisticVoice = false)
         store.save(changed)
         assertEquals(changed, store.load())
         assertEquals(1.0f, VoiceTone.NATURAL.pitchMultiplier)

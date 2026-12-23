@@ -271,7 +271,7 @@ Updated: 2026-11-20
 - [x] Checked on an emulator with demo data: choose, search, keep over a restart, remove, narration, dark theme, 1.8x text.
 - [ ] Not checked: a real phone, TalkBack
 
-## Done ("Gerçekçi ses (deneme)", 2026-12-23 — off by default; not released)
+## Done ("Gerçekçi ses (deneme)", 2026-12-23 — on by default; not released)
 - [x] EMA Lightning (Apache 2.0) on the phone through LiteRT 2.5.0: `core/speech/SpokenWords` + `core/speech/voice` (all maths, same
       goldens as iOS), `voice-runtime` (Java module: LiteRT's Kotlin metadata is too new for our compiler), `RealisticVoice` (render +
       play threads, fallback to TextToSpeech from the failing sentence), switch in Settings, "Açık kaynak bildirimleri"
