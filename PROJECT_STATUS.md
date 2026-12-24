@@ -269,6 +269,8 @@ Updated: 2026-11-20
 - [x] Home card, full screen, club list (search, "Takımı kaldır"), settings section, sources; `MatchDayController` in `core`.
       Design and owner steps: MATCHDAY.md in the iOS repo. The Worker's address is in `pofuduk.matchDayUrl` (gradle.properties) since 2026-12-22; checked on an emulator with real fixtures and a real forecast. Known gap: no cup, league only round by round (MATCHDAY.md 5b).
 - [x] Checked on an emulator with demo data: choose, search, keep over a restart, remove, narration, dark theme, 1.8x text.
+- [x] 2026-12-24: the club table knows the feed's old names for Konyaspor and Erzurumspor (`Torku Konyaspor`, `Erzurum BB`; not in
+      1.0.22, which gets the known names from the Worker after its next deploy: MATCHDAY.md 5b)
 - [ ] Not checked: a real phone, TalkBack
 
 ## Done ("Gerçekçi ses (deneme)", 2026-12-23 — on by default; first release: 1.0.21)

@@ -1,6 +1,6 @@
 // GENERATED FILE - do not edit by hand.
 // Source: tools/club-catalog in the WeatherTalking repo (build.mjs reads data/*.json and overrides.json). Regenerate there: node tools/club-catalog/build.mjs
-// 652 clubs, sha256 9f50dc00cb03. iOS embeds the identical JSON text (PofudukCore/Data/FootballClubs.swift).
+// 652 clubs, sha256 2331ff58ea25. iOS embeds the identical JSON text (PofudukCore/Data/FootballClubs.swift).
 package com.pofuduk.core.data
 
 import com.pofuduk.core.matchday.ClubCatalog
@@ -46,7 +46,7 @@ internal object FootballClubsData {
         """{"id":"Q19613395","name":"Çorum FK","aliases":["Çorum Belediyespor"],"stadium":{"name":"Çorum Şehir Stadyumu","aliases":["Çorum City Stadium"],"lat":40.53453,"lon":34.92282,"timezone":"Europe/Istanbul"}},""",
         """{"id":"Q643107","name":"Denizlispor","aliases":[],"stadium":{"name":"Denizli Atatürk Stadyumu","aliases":["Denizli Atatürk Stadium"],"lat":37.7659,"lon":29.0823,"timezone":"Europe/Istanbul"}},""",
         """{"id":"Q1127498","name":"Elazığspor","aliases":["Çimentaş Elazığspor"],"stadium":{"name":"Elazığ Atatürk Stadyumu","aliases":["Elazığ Atatürk Stadium"],"lat":38.67111,"lon":39.19778,"timezone":"Europe/Istanbul"}},""",
-        """{"id":"Q2426819","name":"Erzurumspor FK","aliases":["Erzurumspor Futbol Kulübü"],"stadium":{"name":"Kâzım Karabekir Stadyumu","aliases":["Kazım Karabekir Stadium"],"lat":39.911,"lon":41.238,"timezone":"Europe/Istanbul"}},""",
+        """{"id":"Q2426819","name":"Erzurumspor FK","aliases":["Erzurumspor Futbol Kulübü","Erzurum BB"],"stadium":{"name":"Kâzım Karabekir Stadyumu","aliases":["Kazım Karabekir Stadium"],"lat":39.911,"lon":41.238,"timezone":"Europe/Istanbul"}},""",
         """{"id":"Q31192116","name":"Esenler Erokspor","aliases":["Erokspor"],"stadium":{"name":"Esenler Stadyumu","aliases":["Esenler Stadium"],"lat":41.05389,"lon":28.88001,"timezone":"Europe/Istanbul"}},""",
         """{"id":"Q748445","name":"Eskişehirspor","aliases":[],"stadium":{"name":"Fethi Heper Stadyumu","aliases":["New Eskişehir Stadium"],"lat":39.7625,"lon":30.4677,"timezone":"Europe/Istanbul"}},""",
         """{"id":"Q118919","name":"Eyüpspor","aliases":["İkas Eyüpspor"],"stadium":{"name":"Esenyurt Necmi Kadıoğlu Stadyumu","aliases":["Esenyurt Necmi Kadıoğlu Stadium"],"lat":41.02417,"lon":28.69778,"timezone":"Europe/Istanbul"}},""",
@@ -64,7 +64,7 @@ internal object FootballClubsData {
         """{"id":"Q608122","name":"Kayserispor","aliases":[],"stadium":{"name":"Kadir Has Şehir Stadyumu","aliases":["Kadir Has Stadium"],"lat":38.73694,"lon":35.42306,"timezone":"Europe/Istanbul"}},""",
         """{"id":"Q1536956","name":"Keçiörengücü","aliases":["Ankara Keçiörengücü"],"stadium":{"name":"Ankara Aktepe Stadyumu","aliases":["Ankara Aktepe Stadium"],"lat":39.99916,"lon":32.88074,"timezone":"Europe/Istanbul"}},""",
         """{"id":"Q513237","name":"Kocaelispor","aliases":[],"stadium":{"name":"Kocaeli Stadyumu","aliases":["Kocaeli Stadium"],"lat":40.77472,"lon":30.0175,"timezone":"Europe/Istanbul"}},""",
-        """{"id":"Q513840","name":"Konyaspor","aliases":["Tümosan Konyaspor"],"stadium":{"name":"Konya Büyükşehir Belediye Stadyumu","aliases":["Konya Metropolitan Municipality Stadium"],"lat":37.9462,"lon":32.4881,"timezone":"Europe/Istanbul"}},""",
+        """{"id":"Q513840","name":"Konyaspor","aliases":["Tümosan Konyaspor","Torku Konyaspor"],"stadium":{"name":"Konya Büyükşehir Belediye Stadyumu","aliases":["Konya Metropolitan Municipality Stadium"],"lat":37.9462,"lon":32.4881,"timezone":"Europe/Istanbul"}},""",
         """{"id":"Q18411460","name":"Manisa FK","aliases":["Manisa Büyükşehir Belediyespor"],"stadium":{"name":"Manisa 19 Mayıs Stadyumu","aliases":["Manisa 19 Mayıs Stadium"],"lat":38.6233,"lon":27.4396,"timezone":"Europe/Istanbul"}},""",
         """{"id":"Q97205551","name":"Mardin 1969","aliases":[],"stadium":{"name":"21 Kasım Stadyumu","aliases":["21 Kasım Stadium"],"lat":37.3155,"lon":40.727,"timezone":"Europe/Istanbul"}},""",
         """{"id":"Q302263","name":"Menemen FK","aliases":["Menemenspor","Menemen Belediyespor"],"stadium":{"name":"Menemen İlçe Stadyumu","aliases":["Menemen Town Stadium"],"lat":38.60191,"lon":27.07363,"timezone":"Europe/Istanbul"}},""",

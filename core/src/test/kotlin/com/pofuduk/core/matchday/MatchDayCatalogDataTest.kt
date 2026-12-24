@@ -163,6 +163,7 @@ class MatchDayCatalogDataTest {
             "Real Madrid C.F." to "Q8682", "Koeln" to "Q104770", "Frankfurt" to "Q38245", "M'gladbach" to "Q101959",
             "Barça" to "Q7156", "Villareal" to "Q12297", "İSTANBUL BAŞAKŞEHİR FUTBOL KULÜBÜ" to "Q857938",
             "Genclerbirligi Ankara" to "Q641373", "A.F.C. Bournemouth" to "Q19568", "Leipzig" to "Q702455", "Ath Bilbao" to "Q8687",
+            "Torku Konyaspor" to "Q513840", "Erzurum BB" to "Q2426819",
         )
         for ((name, id) in feed) {
             assertEquals(id, catalog.match(name)?.id, name)
