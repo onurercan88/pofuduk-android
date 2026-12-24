@@ -37,6 +37,11 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap.
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.23**
+Yeni: "Pofuduk'tan Video Gönder". Pofuduk yarının havasını annene, babana ya da arkadaşına kendi sesiyle anlatan kısa bir video hazırlar, sen de WhatsApp gibi uygulamalardan paylaşırsın. Video telefonunda hazırlanır; Pofuduk'un kendi sesinin çalıştığı telefonlarda var.
+
+Pofuduk artık her açılışta kendini tanıtmıyor, doğrudan havaya geçiyor. "Yarın yolculuğa çıkıyorum" gibi soruları daha iyi anlıyor. Maç Günü'nde Konyaspor ve Erzurumspor maçları düzeldi.
+
 **1.0.22**
 Pofuduk'a dokununca çıkan gülme artık onun kendi sesiyle. Gerçekçi sesin yetişemediği yavaş telefonlarda Pofuduk bunu birkaç açılışta fark ediyor; sonra seni bekletmeden telefonunun sesiyle konuşuyor. Yeniden denemek istersen Ayarlar'da "Gerçekçi ses" düğmesini kapatıp aç.
 

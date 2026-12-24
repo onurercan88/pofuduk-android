@@ -369,6 +369,10 @@ Updated: 2026-11-20
       hint in the settings, release notes). Uploaded by the owner and sent to Google review for the closed track on
       2026-12-24 14:42 (33.9 MB per phone instead of 27.5; no phone lost). Passed review, available to the testers since 15:18
       the same day. **Code 22 is used up.**
+- [ ] 1.0.23 (code 24; "Pofuduk'tan Video Gönder", he introduces himself once, travel words, the two club names): signed bundle
+      built 2026-12-24 (52.7 MB, jar verified; `:core:test` 1279, 0 failed; Android CI green on the same code). Release APK
+      checked on the emulator (fresh install introduces him, the next openings do not, a video is made and the share sheet
+      opens, no crash), not on a phone. **Not uploaded yet.**
 - [x] 1.0.22 (code 23; giggles in Pofuduk's own voice, a too slow phone is remembered): signed bundle built 2026-12-24 (52.7 MB,
       jar verified; `:core:test` 1256, 0 failed, 4 skipped). Release APK checked on the emulator: fresh install (first launch
       right after booting was late and fell back to the phone's voice, the second spoke with its own), giggles are the
@@ -377,13 +381,12 @@ Updated: 2026-11-20
       available to the closed testers since 2026-12-24 17:34. **Code 23 is used up.**
 - [x] Native debug symbols (Play warning at every release): nothing to upload. All native libraries come ready-made and stripped
       (checked 2026-12-24 with `llvm-readelf`: no `.symtab`), `debugSymbolLevel` would add nothing. The warning is harmless
-- [x] "Pofuduk'tan Video Gönder" (2026-12-24, owner: "Evet, ekle"; same as iOS, not released): a 13 s MP4 in which Pofuduk
+- [x] "Pofuduk'tan Video Gönder" (2026-12-24, owner: "Evet, ekle"; same as iOS; in 1.0.23): a 13 s MP4 in which Pofuduk
       tells tomorrow's weather to the chosen person, made on the phone, sent through the share sheet. Always Open-Meteo's
       forecast (its licence allows passing it on). Emulator: made in 34 s with the live forecast, 1080x1920, picture and giggle
       in step; stopping, leaving the app, no network, rotation, dark mode and a screen left open until the next day tried. Not
       tried: a real phone, the 720p fallback, TalkBack. A device fix abroad is now named after the city, as in the search
-      Next bundle: code 24 (with the travel words and the two club names)
-- [x] He introduces himself once (2026-12-24, owner's request; same as iOS, not released): "Ben Pofuduk" only in the first thing he
+- [x] He introduces himself once (2026-12-24, owner's request; same as iOS; in 1.0.23): "Ben Pofuduk" only in the first thing he
       is heard saying after installing, afterwards "Merhaba! Senin için hava durumunu inceledim." (`IntroductionStore`,
       `Briefing.onceKnown`). Someone who updates knows him already. Tried on the emulator: new user, second opening, update,
       sound off, replay before and after the place is known
@@ -392,7 +395,7 @@ Updated: 2026-11-20
 - [ ] Emulator location fix took ~20 s when the last fix was old; measure on a real phone (fused provider)
 - [ ] Voice recognition itself not verified (emulator has no Turkish language pack / host mic) — check on a real phone
 - [x] Parser (same as iOS, 2026-12-24): "yolculuğa", "yolcuyum" and "yola çıkıyorum" are travel questions too, and never a place
-      name. Not in 1.0.22
+      name. In 1.0.23
 - [ ] Not tested by hand yet: offline/failed screen, denied-permission → settings → resume path, Android 8–11 (requestSingleUpdate path)
 - [ ] Cold start on the emulator took several seconds right after boot (Play updates running); measure on a real device in A2
 - [ ] If the TTS engine restarts mid-briefing (e.g. engine update), speech stops and subtitles stay on the last sentence — consider rebinding/retry
