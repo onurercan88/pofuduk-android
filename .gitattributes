@@ -5,3 +5,4 @@
 *.png binary
 *.tflite binary
 *.bin binary
+*.m4a binary

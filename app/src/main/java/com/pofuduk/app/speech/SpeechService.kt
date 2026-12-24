@@ -1,12 +1,15 @@
 package com.pofuduk.app.speech
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import com.pofuduk.core.model.TapReaction
 import com.pofuduk.core.model.VoiceTone
 import com.pofuduk.core.speech.SpeechTextNormalizer
 import com.pofuduk.core.speech.SpokenText
@@ -48,6 +51,7 @@ class SpeechService(
     /** Two voices at once are hard to follow: with TalkBack on, everything stays with the phone's own. */
     private val isScreenReaderOn: () -> Boolean = { false },
 ) {
+    private val assets = context.applicationContext.assets
     private val main = Handler(Looper.getMainLooper())
     private val session = AtomicInteger(0)
     @Volatile private var preferredVoice: String? = preferredVoice
@@ -55,6 +59,8 @@ class SpeechService(
     @Volatile private var spoken: List<SpokenText> = emptyList()
     /** What the realistic voice is saying for this screen. */
     private var sink: RealisticVoice.Sink? = null
+    /** A giggle in the realistic voice. */
+    private var recording: MediaPlayer? = null
     @Volatile private var ready = false
     /** TextToSpeech has answered, with a voice or without one. */
     @Volatile private var isStarted = false
@@ -181,6 +187,7 @@ class SpeechService(
         val id = session.incrementAndGet()
         if (ready) tts.stop()
         stopRealistic()
+        stopRecording()
         val voice = usableRealistic() ?: return speakWithPhone(sentences, rate, from, id)
         val texts = sentences.map(SpokenWords::spoken)
         if (!voice.canSpeak(texts, rate)) return speakWithPhone(sentences, rate, from, id)
@@ -206,6 +213,7 @@ class SpeechService(
     }
 
     private fun speakWithPhone(sentences: List<String>, rate: Double, from: Int, id: Int): Boolean {
+        stopRecording() // may have begun while the realistic voice was giving up
         if (!ready || !isTurkishAvailable) return false
         // Subtitles keep the written form; the voice gets the speech-friendly one ("14.00" → "14").
         val texts = sentences.map(SpeechTextNormalizer::spoken)
@@ -220,22 +228,47 @@ class SpeechService(
 
     /** A short sound that is not part of a briefing (e.g. a giggle). Never interrupts a briefing. */
     fun speakAside(text: String, rate: Double) {
-        if (!ready || !isTurkishAvailable || tts.isSpeaking || realistic?.isSpeaking == true) return
+        if (realistic?.isSpeaking == true || (ready && tts.isSpeaking)) return
+        stopRecording()
+        if (usableRealistic() != null && playRecording(text)) return
+        if (!ready || !isTurkishAvailable) return
         tts.setSpeechRate(rate.toFloat())
         tts.setPitch(pitch)
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "aside")
+    }
+
+    /** Recorded, so it is heard at once, whether the model is loaded or not. False: there is no recording of [text]. */
+    private fun playRecording(text: String): Boolean {
+        val name = TapReaction.recording(text) ?: return false
+        val player = MediaPlayer().also { recording = it }
+        return runCatching {
+            player.setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
+            )
+            assets.openFd("voice/$name").use { player.setDataSource(it) }
+            player.setOnPreparedListener { it.start() }
+            player.setOnCompletionListener { if (recording === it) stopRecording() }
+            player.prepareAsync()
+        }.onFailure { stopRecording() }.isSuccess
+    }
+
+    private fun stopRecording() {
+        recording?.release()
+        recording = null
     }
 
     fun stop() {
         session.incrementAndGet()
         if (ready) tts.stop()
         stopRealistic()
+        stopRecording()
         listener.onStopped()
     }
 
     fun shutdown() {
         session.incrementAndGet()
         stopRealistic()
+        stopRecording()
         tts.stop()
         tts.shutdown()
     }

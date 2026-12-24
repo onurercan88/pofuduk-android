@@ -271,7 +271,7 @@ Updated: 2026-11-20
 - [x] Checked on an emulator with demo data: choose, search, keep over a restart, remove, narration, dark theme, 1.8x text.
 - [ ] Not checked: a real phone, TalkBack
 
-## Done ("Gerçekçi ses (deneme)", 2026-12-23 — on by default; not released)
+## Done ("Gerçekçi ses (deneme)", 2026-12-23 — on by default; first release: 1.0.21)
 - [x] EMA Lightning (Apache 2.0) on the phone through LiteRT 2.5.0: `core/speech/SpokenWords` + `core/speech/voice` (all maths, same
       goldens as iOS), `voice-runtime` (Java module: LiteRT's Kotlin metadata is too new for our compiler), `RealisticVoice` (render +
       play threads, fallback to TextToSpeech from the failing sentence), switch in Settings, "Açık kaynak bildirimleri"
@@ -281,6 +281,8 @@ Updated: 2026-11-20
 - [x] Review: every finding fixed (launch briefing cancelled when the model failed first, one home screen silencing another,
       memory kept after leaving during the load, crash guard not stored, MapLibre notice …). Also: nothing is spoken any more
       when the forecast or an answer arrives after the app was left (this happened with TextToSpeech too)
+- [x] Giggles after a tap in the same voice (owner chose sample 1, 2026-12-24): five recordings (59 KB, made by
+      `tools/voice/laughs.py` of the iOS repository). Emulator: quick taps, speech starting over a giggle, leaving the app. Not in 1.0.21
 - [ ] Try it on a real arm64 phone (speed, sound, Bluetooth). Before a public release: LiteRT's notice lists a GPLv2 entry
       ("Google Runtime Environment", LiteRT issue #13466); the shipped libraries need only Android's own ones and have no glibc symbols
 

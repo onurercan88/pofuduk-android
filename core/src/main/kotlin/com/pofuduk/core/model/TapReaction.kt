@@ -25,6 +25,12 @@ enum class TapReaction {
 
         fun laugh(forTap: Int): String = laughs[((forTap % laughs.size) + laughs.size) % laughs.size]
 
+        /**
+         * The file with a giggle in Pofuduk's own voice ("Gerçekçi ses"). Recorded in the order of [laughs]: after a change there,
+         * run `tools/voice/laughs.py` of the iOS repository.
+         */
+        fun recording(laugh: String): String? = laughs.indexOf(laugh).takeIf { it >= 0 }?.let { "laugh-$it.m4a" }
+
         /** Seconds. */
         const val DURATION: Double = 1.8
     }

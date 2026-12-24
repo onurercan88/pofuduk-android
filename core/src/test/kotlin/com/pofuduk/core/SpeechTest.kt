@@ -12,6 +12,7 @@ import com.pofuduk.core.speech.SpokenWordCue
 import com.pofuduk.core.speech.SubtitleTrack
 import com.pofuduk.core.speech.TextRange
 import com.pofuduk.core.util.plusSeconds
+import java.io.File
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -131,6 +132,14 @@ class TapReactionTest {
         assertNotEquals(TapReaction.laugh(0), TapReaction.laugh(1))
         assertEquals(TapReaction.laugh(0), TapReaction.laugh(n))
         assertEquals(TapReaction.laughs[n - 1], TapReaction.laugh(-1))
+    }
+
+    @Test fun recordingsFollowTheOrderOfTheLaughs() {
+        // The recordings were made from exactly these words (`tools/voice/laughs.py` of the iOS repository).
+        assertEquals(listOf("Hihi!", "Ha ha ha!", "Gıdıklanıyorum!", "Hi hi hi, bir daha!", "Vay, ne eğlenceli!"), TapReaction.laughs)
+        assertEquals(List(5) { "laugh-$it.m4a" }, TapReaction.laughs.map(TapReaction::recording))
+        assertNull(TapReaction.recording("Merhaba!"))
+        for (laugh in TapReaction.laughs) assertTrue(File("../app/src/main/assets/voice/${TapReaction.recording(laugh)}").isFile, laugh)
     }
 
     @Test fun progressOnlyWhilePlaying() {
