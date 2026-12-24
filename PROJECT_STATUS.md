@@ -370,7 +370,8 @@ Updated: 2026-11-20
 - [ ] 1.0.22 (code 23; giggles in Pofuduk's own voice, a too slow phone is remembered): signed bundle built 2026-12-24 (52.7 MB,
       jar verified; `:core:test` 1256, 0 failed, 4 skipped). Release APK checked on the emulator: fresh install (first launch
       right after booting was late and fell back to the phone's voice, the second spoke with its own), giggles are the
-      recordings, no crash; not on a phone. **Not uploaded yet.**
+      recordings, no crash; not on a phone. Uploaded by the owner and sent to Google review for the closed track on
+      2026-12-24 17:02 (100 %, 34 MB, no phone lost, only warning: native debug symbols). **Code 23 is used up.**
 - [x] Native debug symbols (Play warning at every release): nothing to upload. All native libraries come ready-made and stripped
       (checked 2026-12-24 with `llvm-readelf`: no `.symtab`), `debugSymbolLevel` would add nothing. The warning is harmless
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
