@@ -82,7 +82,7 @@ class RealisticVoice(
     init {
         if (storedGuard != null && guard.stored != storedGuard) {
             // The app died while the voice was working: the prepared weights may be the reason, so they are made again (once).
-            if (guard.stored != NO_CRASH) packed.deleteRecursively()
+            if (guard.hasCrashed) packed.deleteRecursively()
             // Written down at once: the system does not remember for long how the app ended.
             saveGuard()
         }
@@ -105,7 +105,10 @@ class RealisticVoice(
                 while (!isWarm) {
                     val started = SystemClock.elapsedRealtime()
                     guarded { voice.sentence(SpokenWords.spoken(VoiceSynthesizer.WARM_UP_TEXT), 1.0, isUnwanted) }
-                    val measureAgain = changing { health.warmedUp(secondsSince(started)) }
+                    val measureAgain = changing {
+                        val before = health.isUsable
+                        health.warmedUp(secondsSince(started)).also { if (before && !health.isUsable) remember { tooSlow() } }
+                    }
                     isWarm = !measureAgain
                 }
             } catch (e: Throwable) {
@@ -225,6 +228,19 @@ class RealisticVoice(
         return result
     }
 
+    /** Something the next launches have to know. */
+    private fun remember(change: VoiceGuard.() -> Unit) = synchronized(health) {
+        val before = guard.stored
+        guard.change()
+        if (guard.stored != before) saveGuard()
+    }
+
+    /** The voice kept up for as long as anyone listened. */
+    private fun onTime() = synchronized(health) {
+        health.onTime()
+        remember { inTime() }
+    }
+
     private fun lastExitWasCrash(): Boolean? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !guardFile.exists()) return null
         val wroteAt = guardFile.lastModified()
@@ -246,6 +262,8 @@ class RealisticVoice(
         /** Being late says something about the phone only when the model was already loaded. */
         private val isFair = graphs != null
         private var wasLate = false
+        /** A sentence was not ready in time. */
+        private var wasTooSlow = false
         private val lock = Object()
         private val order = VoiceRun(texts.size, first)
         private val rendered = arrayOfNulls<VoiceSentence>(texts.size)
@@ -318,11 +336,12 @@ class RealisticVoice(
                 cancelled
             }
             if (wasCancelled) {
-                if (position > 0 && !wasLate) synchronized(health) { health.onTime() } // it kept up for as long as anyone listened
+                if (position > 0 && !wasLate) onTime()
                 return
             }
             synchronized(this@RealisticVoice) { if (speaking === this) speaking = null }
             if (!isComplete) sink.onFallback(current)
+            if (wasTooSlow) prepare() // the next one comes sooner, or it turns out that this phone is too slow
         }
 
         /** False: the phone's voice has to go on. */
@@ -347,14 +366,15 @@ class RealisticVoice(
                         waitingSince = SystemClock.elapsedRealtime()
                     }
                     is VoiceRun.Step.System -> {
+                        wasTooSlow = step.late
                         if (step.late) isLate()
                         finish()
                         return false
                     }
                     VoiceRun.Step.Done -> {
-                        synchronized(health) { health.onTime() }
+                        onTime()
                         if (!finish()) return false
-                        if (!isOver) synchronized(health) { if (!guard.stored.startsWith("0")) { guard.proven(); saveGuard() } }
+                        if (!isOver) remember { proven() }
                         return true
                     }
                 }
@@ -366,7 +386,10 @@ class RealisticVoice(
             Log.i(TAG, "Realistic voice late")
             if (wasLate || !isFair) return
             wasLate = true
-            changing { health.late() }
+            changing {
+                health.late()
+                if (wasTooSlow) remember { tooSlow() } // a player that stands still says nothing about the phone's speed
+            }
         }
 
         /** Until the last sample was heard. Silence keeps the player going: at the end of its data it would cut the last word short. */
@@ -392,7 +415,7 @@ class RealisticVoice(
                 if (count == 0) Thread.sleep(BLOCK_MILLIS / 2)
                 val now = SystemClock.elapsedRealtime()
                 val head = track.playbackHeadPosition.toLong() and 0xFFFF_FFFFL
-                if (head != position) { position = head; movedAt = now }
+                if (head > position) { position = head; movedAt = now } // back at 0 after [cancel], but it was heard
                 while (!isOver && events.isNotEmpty() && events.first().at < position) events.removeFirst().happen()
                 // Starting takes longer than going on (Bluetooth), and the player counts what it took, not what was heard.
                 val patience = if (position < STARTED) VoiceRun.START_PATIENCE else VoiceRun.STALL_PATIENCE
@@ -424,7 +447,6 @@ class RealisticVoice(
 
     companion object {
         private const val TAG = "Pofuduk"
-        private const val NO_CRASH = "0 0"
         private const val IDLE_MILLIS = 60_000L
 
         /** Bytes that must be free, twice what the weights take. */

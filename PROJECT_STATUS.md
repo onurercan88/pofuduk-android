@@ -283,6 +283,8 @@ Updated: 2026-11-20
       when the forecast or an answer arrives after the app was left (this happened with TextToSpeech too)
 - [x] Giggles after a tap in the same voice (owner chose sample 1, 2026-12-24): five recordings (59 KB, made by
       `tools/voice/laughs.py` of the iOS repository). Emulator: quick taps, speech starting over a giggle, leaving the app. Not in 1.0.21
+- [x] A phone that is too slow is remembered (2026-12-24, both platforms): after 5 such launches in a row the voice is no longer
+      tried until the user switches it off and on. Before, every launch could begin with up to 2.5 s of waiting. Not in 1.0.21
 - [ ] Try it on a real arm64 phone (speed, sound, Bluetooth). Before a public release: LiteRT's notice lists a GPLv2 entry
       ("Google Runtime Environment", LiteRT issue #13466); the shipped libraries need only Android's own ones and have no glibc symbols
 
@@ -364,7 +366,8 @@ Updated: 2026-11-20
       confirmed findings fixed (disk, TalkBack loading, morning greeting used up off screen, weights made again at every launch,
       hint in the settings, release notes). Uploaded by the owner and sent to Google review for the closed track on
       2026-12-24 14:42 (33.9 MB per phone instead of 27.5; no phone lost). **Code 22 is used up.**
-- [ ] Upload native debug symbols (Play warning; `ndk { debugSymbolLevel = "FULL" }`)
+- [x] Native debug symbols (Play warning at every release): nothing to upload. All native libraries come ready-made and stripped
+      (checked 2026-12-24 with `llvm-readelf`: no `.symtab`), `debugSymbolLevel` would add nothing. The warning is harmless
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost
 - [ ] Emulator location fix took ~20 s when the last fix was old; measure on a real phone (fused provider)

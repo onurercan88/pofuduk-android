@@ -278,6 +278,36 @@ class RealisticVoiceTest {
         for (broken in listOf("", "x", "1", "-3 1", "1 2 3")) assertEquals("0 0", VoiceGuard(broken, true).stored)
     }
 
+    @Test fun guardRemembersASlowPhone() {
+        /** One launch in which the phone is too slow. */
+        fun slowLaunch(stored: String?) = VoiceGuard(stored, null).apply {
+            begin(); end()
+            tooSlow(); tooSlow()
+        }
+        var last = slowLaunch(null)
+        assertEquals("0 0 1", last.stored, "once in a launch")
+        for (n in 2 until VoiceGuard.SLOW_LAUNCHES) {
+            last = slowLaunch(last.stored)
+            assertEquals("0 0 $n", last.stored)
+            assertTrue(last.isUsable, "the phone may have been busy")
+            assertFalse(last.hasCrashed)
+        }
+        val good = VoiceGuard("1 0 4", null)
+        good.inTime()
+        assertEquals("1 0", good.stored, "in a row; a crash is forgiven only after everything was heard")
+        good.tooSlow()
+        assertEquals("1 0 1", good.stored)
+        last = slowLaunch(last.stored)
+        assertFalse(last.isUsable)
+        val next = VoiceGuard(last.stored, null)
+        assertFalse(next.isUsable, "not tried at the next launch either")
+        next.reset()
+        assertEquals("0 0", next.stored)
+        val crashed = VoiceGuard("0 1 2", true)
+        assertTrue(crashed.hasCrashed)
+        assertEquals("1 0 2", crashed.stored)
+    }
+
     @Test fun cacheDropsTheOldest() {
         fun sentence(n: Int) = VoiceSentence(ShortArray(n), emptyList())
         val cache = VoiceCache()

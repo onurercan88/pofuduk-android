@@ -73,24 +73,33 @@ class VoiceHealth {
 
 /**
  * Remembers across launches that the app died while the voice was working: an error in native code cannot be caught, and must not
- * stop the app from opening again and again. [stored] goes to a small file before and after each piece of work.
+ * stop the app from opening again and again. [stored] goes to a small file before and after each piece of work. It also remembers
+ * that the phone was too slow, so that not every launch begins with waiting for a voice that does not come.
  *
  * @param lastExitWasCrash what the system says about it; null when it does not say.
  */
 class VoiceGuard(stored: String?, lastExitWasCrash: Boolean?) {
     private var crashes = 0
     private var isBusy = false
+    private var slowBefore = 0
+    private var isSlow = false
+    private val slow: Int get() = minOf(slowBefore + if (isSlow) 1 else 0, SLOW_LAUNCHES)
+
+    /** The launch before this one ended in the middle of the voice's work, and that counts as a crash. */
+    val hasCrashed: Boolean
 
     init {
         val parts = stored.orEmpty().split(' ').filter { it.isNotEmpty() }.mapNotNull { it.toIntOrNull() }
-        if (parts.size == 2 && parts[0] >= 0) {
-            crashes = minOf(parts[0], 9)
-            if (parts[1] == 1 && lastExitWasCrash != false) crashes++
+        val isValid = parts.size in 2..3 && parts[0] >= 0 && parts[1] in 0..1
+        hasCrashed = isValid && parts[1] == 1 && lastExitWasCrash != false
+        if (isValid) {
+            crashes = minOf(parts[0], 9) + if (hasCrashed) 1 else 0
+            slowBefore = (parts.getOrNull(2) ?: 0).coerceIn(0, SLOW_LAUNCHES)
         }
     }
 
-    val isUsable: Boolean get() = crashes < 2
-    val stored: String get() = "$crashes ${if (isBusy) 1 else 0}"
+    val isUsable: Boolean get() = crashes < 2 && slow < SLOW_LAUNCHES
+    val stored: String get() = "$crashes ${if (isBusy) 1 else 0}" + if (slow > 0) " $slow" else ""
     fun begin() { isBusy = true }
     fun end() { isBusy = false }
 
@@ -100,8 +109,22 @@ class VoiceGuard(stored: String?, lastExitWasCrash: Boolean?) {
      */
     fun proven() { crashes = 0 }
 
+    /** A sentence was not ready in time, or the unheard one took too long. Counts once in a launch. */
+    fun tooSlow() { isSlow = true }
+
+    /** The phone kept up for as long as anyone listened. */
+    fun inTime() { slowBefore = 0; isSlow = false }
+
     /** The user switched the voice off and on. */
-    fun reset() { crashes = 0; isBusy = false }
+    fun reset() { crashes = 0; isBusy = false; inTime() }
+
+    companion object {
+        /**
+         * Launches in a row in which the phone was too slow, until the voice is no longer tried. Several: a good phone may be hot or
+         * save its battery for a day.
+         */
+        const val SLOW_LAUNCHES = 5
+    }
 }
 
 /** Rendered sentences, so that a repeated briefing starts at once. The oldest go first. */
