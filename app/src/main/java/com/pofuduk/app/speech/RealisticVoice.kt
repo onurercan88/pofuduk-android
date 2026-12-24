@@ -26,12 +26,15 @@ import com.pofuduk.core.speech.voice.VoicePlayback
 import com.pofuduk.core.speech.voice.VoiceRun
 import com.pofuduk.core.speech.voice.VoiceSentence
 import com.pofuduk.core.speech.voice.VoiceSynthesizer
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.io.IOException
 import java.util.ArrayDeque
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * "Gerçekçi ses": Pofuduk's own voice, made on this phone by the model in `assets/voice`; nothing leaves the phone. One per process:
@@ -173,7 +176,37 @@ class RealisticVoice(
         speaking = null
     }
 
+    /** [texts] as sound that nobody hears now, for a clip. [onSentence] (a thread of this class) says how many are ready. */
+    suspend fun sentences(texts: List<SpokenWordsText>, onSentence: (Int) -> Unit): List<VoiceSentence> = suspendCancellableCoroutine { waiting ->
+        hasRendered = true
+        render.post {
+            try {
+                val sentences = texts.mapIndexed { i, text -> rendered(text, 1.0) { !waiting.isActive }.also { onSentence(i + 1) } }
+                waiting.resume(sentences)
+            } catch (e: Throwable) {
+                failed(e)
+                waiting.resumeWithException(e)
+            }
+            unloadLater()
+        }
+    }
+
     // Rendering (render thread)
+
+    private fun rendered(text: SpokenWordsText, rate: Double, isCancelled: () -> Boolean): VoiceSentence {
+        val sentence = cache.sentence(text.subtitle, rate)
+            ?: synthesizer().let { voice -> guarded { voice.sentence(text, rate, isCancelled) } }.also { cache.store(it, text.subtitle, rate) }
+        isWarm = true
+        return sentence
+    }
+
+    private fun failed(error: Throwable) {
+        when ((error as? VoiceException)?.kind) {
+            VoiceException.Kind.CANCELLED -> {}
+            VoiceException.Kind.TOO_LONG, VoiceException.Kind.UNSUPPORTED_TEXT -> Log.i(TAG, "Realistic voice: sentence skipped")
+            else -> giveUp(error)
+        }
+    }
 
     private fun synthesizer(): VoiceSynthesizer {
         render.removeCallbacks(unload)
@@ -289,18 +322,10 @@ class RealisticVoice(
                 synchronized(lock) { while (!isOver && !order.mayRender(i)) lock.wait() }
                 if (isOver) break
                 try {
-                    val text = texts[i]
-                    val sentence = cache.sentence(text.subtitle, rate)
-                        ?: synthesizer().let { voice -> guarded { voice.sentence(text, rate) { isOver } } }
-                            .also { cache.store(it, text.subtitle, rate) }
-                    isWarm = true
+                    val sentence = rendered(texts[i], rate) { isOver }
                     synchronized(lock) { rendered[i] = sentence; order.rendered(i); lock.notifyAll() }
                 } catch (e: Throwable) {
-                    when ((e as? VoiceException)?.kind) {
-                        VoiceException.Kind.CANCELLED -> {}
-                        VoiceException.Kind.TOO_LONG, VoiceException.Kind.UNSUPPORTED_TEXT -> Log.i(TAG, "Realistic voice: sentence skipped")
-                        else -> giveUp(e)
-                    }
+                    failed(e)
                     synchronized(lock) { order.failed(i); lock.notifyAll() }
                     break
                 }

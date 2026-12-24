@@ -38,9 +38,15 @@ data class DayQuarter(
     val rainChance: Int?,
     /** Daylight in the middle of the part (sun or moon). */
     val isDay: Boolean,
-    /** What falls here is likely, not only possible; false in a dry part. */
-    val isLikely: Boolean,
+    /**
+     * What falls in the hours in which it is likely, not only possible: the rain when a storm beside it is only
+     * possible. null when no hour is like that.
+     */
+    val likelyCondition: WeatherCondition?,
 ) {
+    /** What falls here is likely, not only possible; false in a dry part. */
+    val isLikely: Boolean get() = likelyCondition != null
+
     /** 06–12, 12–18, 18–24 and then 00–06 of the next day, in the place's time zone: the night follows the evening. */
     enum class Slot(val turkishName: String, internal val adverb: String) {
         MORNING("Sabah", "sabah"),
@@ -55,8 +61,10 @@ data class DayQuarter(
     }
 
     /** One or two words under the icon. */
-    val shortName: String
-        get() = when (condition) {
+    val shortName: String get() = shortName(condition, isDay)
+
+    companion object {
+        fun shortName(condition: WeatherCondition, isDay: Boolean): String = when (condition) {
             WeatherCondition.CLEAR -> if (isDay) "Güneşli" else "Açık"
             WeatherCondition.PARTLY_CLOUDY -> "Parçalı"
             WeatherCondition.CLOUDY -> "Bulutlu"
@@ -70,6 +78,7 @@ data class DayQuarter(
             WeatherCondition.HAIL -> "Dolu"
             WeatherCondition.WINDY -> "Rüzgârlı"
         }
+    }
 }
 
 /** One day of the regular forecast, ready to draw: tomorrow's card and the "yarından sonraki günler" columns. */
@@ -236,15 +245,16 @@ class DayOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEF
             val hours = hourly.filter { !it.time.isBefore(from) && it.time.isBefore(to) }
             if (hours.isEmpty()) return@mapNotNull null
             val middle = from.plusSeconds(3 * 3600.0)
+            val likely = hours.filter {
+                it.condition.isPrecipitation && rain.effectiveProbability(it) >= thresholds.likelyPrecipitationProbability
+            }
             DayQuarter(
                 slot = slot,
                 condition = condition(hours.map { it.condition }),
                 temperature = hours.map { it.temperature }.average(),
                 rainChance = hours.mapNotNull { it.precipitationProbability }.maxOrNull(),
                 isDay = listOf(day).isDaylight(middle, zone),
-                isLikely = hours.any {
-                    it.condition.isPrecipitation && rain.effectiveProbability(it) >= thresholds.likelyPrecipitationProbability
-                },
+                likelyCondition = if (likely.isEmpty()) null else condition(likely.map { it.condition }),
             )
         }
         return if (found.size == DayQuarter.Slot.entries.size) found else emptyList()

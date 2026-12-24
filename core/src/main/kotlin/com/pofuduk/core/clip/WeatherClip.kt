@@ -1,0 +1,178 @@
+package com.pofuduk.core.clip
+
+import com.pofuduk.core.datetime.TurkishFormatting
+import com.pofuduk.core.datetime.TurkishGrammar
+import com.pofuduk.core.engine.CharacterPersonalityEngine
+import com.pofuduk.core.engine.DayOutlook
+import com.pofuduk.core.engine.DayOutlookEngine
+import com.pofuduk.core.engine.DayQuarter
+import com.pofuduk.core.engine.RainExpectation
+import com.pofuduk.core.engine.WindLevel
+import com.pofuduk.core.model.TapReaction
+import com.pofuduk.core.model.WeatherCondition
+import com.pofuduk.core.model.WeatherDataSource
+import com.pofuduk.core.model.WeatherSnapshot
+import com.pofuduk.core.model.WeatherTheme
+import com.pofuduk.core.provider.WeatherProvider
+import com.pofuduk.core.util.capitalizedFirstTurkish
+import com.pofuduk.core.util.roundedInt
+import java.time.Instant
+
+// Port of the iOS `WeatherClip.swift`.
+
+/** Whom Pofuduk greets in a clip. Fixed choices on purpose: with free text anybody could make him say anything. */
+enum class ClipRecipient(val title: String, internal val greeting: String, internal val farewell: String?) {
+    EVERYONE("Herkese", "Merhaba, ben Pofuduk!", null),
+    MOTHER("Anneme", "Anneciğim, merhaba!", "Seni çok seviyorum!"),
+    FATHER("Babama", "Babacığım, merhaba!", "Seni çok seviyorum!"),
+    LOVED_ONE("Sevdiğime", "Canım, merhaba!", "Seni çok seviyorum!"),
+    FRIEND("Arkadaşıma", "Canım arkadaşım, merhaba!", "Kendine iyi bak!"),
+}
+
+/** What a clip to share says and shows: tomorrow's weather, told by Pofuduk. */
+data class WeatherClip(
+    val theme: WeatherTheme,
+    /** The city only: a clip may end up anywhere, and the district would say where its sender lives. */
+    val place: String,
+    /** "25 Aralık Cuma": a clip is still around when "yarın" is over. */
+    val date: String,
+    /** "Yağmurlu", "Kar ihtimali" */
+    val condition: String,
+    /** "10° / 15°" */
+    val temperatures: String,
+    /** Spoken, and shown as they are. */
+    val sentences: List<String>,
+    /** One of [TapReaction.laughs]. */
+    val laugh: String,
+)
+
+/** Fixed words of the clips and their screen. */
+object WeatherClipTexts {
+    const val CARD_TITLE = "Pofuduk'tan Video Gönder"
+    const val CARD_SUBTITLE = "Yarının havasını sevdiklerine Pofuduk anlatsın"
+    const val BRAND = "Pofuduk · Konuşan Hava Durumu"
+    const val OUTRO_TITLE = "Pofuduk"
+    const val OUTRO_CLAIM = "Havayı bir de ondan dinle!"
+    /** In every picture. Clips always tell Open-Meteo's forecast: its licence lets everybody pass it on when it is named. */
+    const val CREDIT = "Hava verisi: Open-Meteo.com (CC BY 4.0) · Ses: yapay zekâ"
+    /** Goes along as a message, where the app that receives the clip takes one. */
+    const val MESSAGE = "Pofuduk'tan sana hava durumu ☁️ (Hava verisi: https://open-meteo.com)"
+
+    const val WHO = "Kime?"
+    const val MAKE = "Videoyu hazırla"
+    const val SHARE = "Paylaş"
+    const val AGAIN = "Yenisini yap"
+    const val CANCEL = "Vazgeç"
+    const val FETCHING = "Yarının havasına bakıyorum…"
+    const val NO_FORECAST = "Yarının tahminine şu an ulaşamadım. İnternetini kontrol edip tekrar dener misin?"
+    const val FAILED = "Videoyu bu sefer hazırlayamadım. Tekrar dener misin?"
+    const val INTERRUPTED = "Video hazırlanırken uygulamadan çıkıldı. Tekrar dener misin?"
+    const val NOTE = "Video telefonunda hazırlanır ve sen paylaşmadan hiçbir yere gitmez. İçinde yalnızca şehrin adı geçer. " +
+        "Tahmini Open-Meteo.com verir; ana ekrandakinden biraz farklı olabilir."
+
+    /** [done]: 0...1 */
+    fun progress(done: Double): String = "Pofuduk videonu hazırlıyor… %${(done * 100).toInt().coerceIn(0, 99)}"
+}
+
+/** The forecast a clip tells: always Open-Meteo's, which every picture names ([WeatherClipTexts.CREDIT]). */
+class ClipForecast(private val openMeteo: WeatherProvider) {
+    /** [home]: what the home screen shows, taken as it is when nobody else had a part in it. */
+    suspend fun snapshot(home: WeatherSnapshot, now: Instant): WeatherSnapshot =
+        if (home.source == WeatherDataSource.OPEN_METEO && home.crossCheckSource == null && !home.isStale(now)) home
+        else openMeteo.fetchSnapshot(home.place)
+}
+
+/** Writes the clip about tomorrow. Facts only: what is merely possible is called possible, as on the "Yarın" card. */
+class WeatherClipEngine(private val outlook: DayOutlookEngine = DayOutlookEngine()) {
+    private class Falling(val condition: WeatherCondition, val noun: String, val isLikely: Boolean)
+
+    /** null when the forecast does not reach tomorrow. */
+    fun clip(snapshot: WeatherSnapshot, recipient: ClipRecipient, now: Instant): WeatherClip? {
+        val day = outlook.tomorrow(snapshot, now) ?: return null
+        // The card's night begins at the midnight that ends the day, so it has another date than the clip.
+        val parts = day.parts.filter { it.slot != DayQuarter.Slot.NIGHT }
+        val falling = falling(day, parts)
+        // One foggy hour before dawn does not make a foggy day: dry days are named after most of their parts.
+        val sky = if (parts.isEmpty()) day.condition else DayOutlookEngine.condition(parts.map { it.condition })
+        val condition = falling?.condition ?: sky
+        val theme = theme(condition, day.wind)
+        return WeatherClip(
+            theme = theme,
+            place = snapshot.place.name,
+            date = TurkishFormatting.longDate(day.date, day.zone),
+            condition = when {
+                falling == null -> TurkishFormatting.conditionName(sky).capitalizedFirstTurkish()
+                falling.isLikely -> DayQuarter.shortName(falling.condition, isDay = true)
+                falling.condition == WeatherCondition.SNOW -> "Kar ihtimali"
+                else -> "Yağış ihtimali"
+            },
+            temperatures = "${minus(day.low)} / ${minus(day.high)}",
+            sentences = listOfNotNull(
+                recipient.greeting, weather(snapshot.place.name, day, falling, sky), advice(theme, condition, day.high),
+                recipient.farewell,
+            ),
+            laugh = TapReaction.laughs[if (recipient == ClipRecipient.EVERYONE) 1 else 0],
+        )
+    }
+
+    private fun minus(value: Double) = TurkishFormatting.shortTemperature(value).replace('-', '−')
+
+    /** What the day brings, chosen the way the "Yarın" card words its headline; null = nothing worth a warning. */
+    private fun falling(day: DayOutlook, parts: List<DayQuarter>): Falling? {
+        val wet = parts.map { it.condition }.filter { it.isPrecipitation }
+        if (wet.isNotEmpty()) {
+            // Snow that is only possible must not hide the rain that is likely.
+            val likely = parts.mapNotNull { it.likelyCondition }
+            val condition = DayOutlookEngine.condition(likely.ifEmpty { wet })
+            return Falling(condition, noun(condition), likely.isNotEmpty())
+        }
+        // No hour says when it falls: only a chance. Without hours the day as a whole decides.
+        if (day.condition.isPrecipitation && day.parts.none { it.condition.isPrecipitation }) {
+            return Falling(day.condition, noun(day.condition), day.parts.isEmpty() && day.rain == RainExpectation.LIKELY)
+        }
+        return if (day.parts.isEmpty() && day.rain != RainExpectation.NONE) Falling(WeatherCondition.RAIN, "yağış", isLikely = false) else null
+    }
+
+    /** "Kar" alone is easily misheard, so it comes with its "yağışı" (the voice says it so anyway). */
+    private fun noun(condition: WeatherCondition): String = when (condition) {
+        WeatherCondition.SNOW -> "kar yağışı"
+        WeatherCondition.HAIL -> "dolu yağışı"
+        else -> CharacterPersonalityEngine.precipitationNoun(condition) ?: "yağış"
+    }
+
+    private fun weather(place: String, day: DayOutlook, falling: Falling?, sky: WeatherCondition): String {
+        val where = "Yarın ${TurkishGrammar.locative(place)}"
+        val high = "en fazla ${TurkishFormatting.temperature(day.high)}"
+        return when {
+            falling == null -> "$where hava ${TurkishFormatting.conditionName(sky)}, $high."
+            falling.isLikely -> "$where ${falling.noun} var, hava $high."
+            else -> "$where ${falling.noun} ihtimali var, hava $high."
+        }
+    }
+
+    private fun theme(condition: WeatherCondition, wind: WindLevel?): WeatherTheme = when (condition) {
+        WeatherCondition.THUNDERSTORM, WeatherCondition.HAIL -> WeatherTheme.STORMY
+        WeatherCondition.SNOW, WeatherCondition.SLEET -> WeatherTheme.SNOWY
+        WeatherCondition.DRIZZLE, WeatherCondition.RAIN, WeatherCondition.HEAVY_RAIN -> WeatherTheme.RAINY
+        WeatherCondition.WINDY -> WeatherTheme.WINDY
+        else -> when {
+            wind != null && wind >= WindLevel.STRONG -> WeatherTheme.WINDY
+            condition == WeatherCondition.CLEAR || condition == WeatherCondition.PARTLY_CLOUDY -> WeatherTheme.SUNNY
+            else -> WeatherTheme.CLOUDY
+        }
+    }
+
+    private fun advice(theme: WeatherTheme, condition: WeatherCondition, high: Double): String = when {
+        condition == WeatherCondition.HAIL -> "Dolu yağarken dışarıda kalma!"
+        theme == WeatherTheme.STORMY -> "Gök gürlerken dışarıda dikkatli ol!"
+        condition == WeatherCondition.SLEET -> "Şemsiyeni al, sıkı da giyin!"
+        theme == WeatherTheme.SNOWY -> "Atkını ve bereni takmayı unutma!"
+        theme == WeatherTheme.RAINY -> "Şemsiyeni yanına almayı unutma!"
+        theme == WeatherTheme.WINDY -> "Rüzgâra dikkat et, şapkan uçmasın!"
+        condition == WeatherCondition.FOG -> "Yolda dikkatli ol!"
+        high.roundedInt() >= 30 -> "Bol bol su içmeyi unutma!"
+        high.roundedInt() <= 10 -> "Sıkı giyinmeyi unutma!"
+        condition == WeatherCondition.CLEAR && high.roundedInt() >= 18 -> "Güneş gözlüğünü takmayı unutma!"
+        else -> "Güzel bir gün seni bekliyor!"
+    }
+}

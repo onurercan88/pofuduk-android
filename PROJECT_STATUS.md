@@ -377,6 +377,12 @@ Updated: 2026-11-20
       available to the closed testers since 2026-12-24 17:34. **Code 23 is used up.**
 - [x] Native debug symbols (Play warning at every release): nothing to upload. All native libraries come ready-made and stripped
       (checked 2026-12-24 with `llvm-readelf`: no `.symtab`), `debugSymbolLevel` would add nothing. The warning is harmless
+- [x] "Pofuduk'tan Video Gönder" (2026-12-24, owner: "Evet, ekle"; same as iOS, not released): a 13 s MP4 in which Pofuduk
+      tells tomorrow's weather to the chosen person, made on the phone, sent through the share sheet. Always Open-Meteo's
+      forecast (its licence allows passing it on). Emulator: made in 34 s with the live forecast, 1080x1920, picture and giggle
+      in step; stopping, leaving the app, no network, rotation, dark mode and a screen left open until the next day tried. Not
+      tried: a real phone, the 720p fallback, TalkBack. A device fix abroad is now named after the city, as in the search
+      Next bundle: code 24 (with the travel words and the two club names)
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost
 - [ ] Emulator location fix took ~20 s when the last fix was old; measure on a real phone (fused provider)

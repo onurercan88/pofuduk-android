@@ -49,5 +49,15 @@
             </intent-filter>
         </activity>
         <receiver android:name=".notifications.NotificationReceiver" android:exported="false" />
+        <!-- "Pofuduk'tan Video Gönder": lets the app the user picks read the one video they share. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.clips"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/clip_paths" />
+        </provider>
     </application>
 </manifest>

@@ -73,6 +73,21 @@ private class Motion(mood: CharacterMood, theme: WeatherTheme, t: Double) {
     }
 }
 
+private fun motionOf(appearance: CharacterAppearance, time: Double): Motion {
+    val motion = Motion(appearance.mood, appearance.theme, time)
+    val reaction = appearance.reactionAt(time)
+    if (reaction?.kind == TapReaction.DANCE) {
+        val beat = reaction.progress * 2 * PI * 3
+        motion.bob = (abs(sin(beat)) * 18).toFloat()
+        motion.tilt = (sin(beat) * 14).toFloat()
+        motion.sway = (sin(beat / 2) * 16).toFloat()
+    }
+    return motion
+}
+
+/** How high above the ground he floats at [time], in his design space. */
+fun pofudukHeight(appearance: CharacterAppearance, time: Double): Float = motionOf(appearance, time).bob
+
 /**
  * Draws Pofuduk in a 200×200 design space (callers scale the DrawScope). Port of the iOS SwiftUI figure;
  * consumes only [CharacterAppearance] so the renderer stays replaceable.
@@ -88,13 +103,7 @@ fun DrawScope.drawPofuduk(
     val mood = appearance.mood
     val theme = appearance.theme
     val reaction = appearance.reactionAt(time)
-    val motion = Motion(mood, theme, time)
-    if (reaction?.kind == TapReaction.DANCE) {
-        val beat = reaction.progress * 2 * PI * 3
-        motion.bob = (abs(sin(beat)) * 18).toFloat()
-        motion.tilt = (sin(beat) * 14).toFloat()
-        motion.sway = (sin(beat / 2) * 16).toFloat()
-    }
+    val motion = motionOf(appearance, time)
     val tossing = reaction?.kind == TapReaction.TOSS_GLASSES
 
     // Ground shadow
@@ -138,7 +147,7 @@ fun DrawScope.drawPofuduk(
 }
 
 private const val HALO_MARGIN = 30f
-private var haloImage: ImageBitmap? = null
+@Volatile private var haloImage: ImageBitmap? = null
 
 /**
  * The soft glow around the body, blurred once into a small picture (one pixel per design unit; stretching a blur

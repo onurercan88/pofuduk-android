@@ -168,12 +168,14 @@ class DeviceLocationProvider(context: Context) {
         val province = address?.adminArea?.let(::cleanProvince)
         val district = address?.subAdminArea ?: address?.locality
         val fallback = if (address == null) TurkishProvinces.nearest(rounded)?.name else null
-        val name = province ?: fallback ?: district ?: "Bulunduğun konum"
+        // Abroad the city is the natural name, as in the search; in Turkey the province.
+        val isAbroad = address?.countryCode?.let { it != "TR" } ?: false
+        val name = address?.locality?.takeIf { isAbroad } ?: province ?: fallback ?: district ?: PlaceMention.UNNAMED_HERE
         return placeAt(rounded, name, district?.takeIf { it != name }, province ?: fallback)
     }
 
     private fun placeAt(c: Coordinate, name: String?, district: String?, province: String?) = Place(
-        name = name ?: "Bulunduğun konum", district = district, province = province, coordinate = c,
+        name = name ?: PlaceMention.UNNAMED_HERE, district = district, province = province, coordinate = c,
         timeZoneIdentifier = ZoneId.systemDefault().id, source = LocationSource.GPS,
     )
 

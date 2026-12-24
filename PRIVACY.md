@@ -16,6 +16,7 @@ Same principles as iOS: **no accounts, no ads, no analytics, no data collection,
 | Background refresh | Hourly, only while notifications are on | Plan notifications | Forecast cache | Coarsened (~1 km) last/chosen place to the weather services (proxy/Apple, plus Open-Meteo as precipitation check or fallback); location is never requested in the background |
 | Quiz history (game counts, scores, joker use, last play date, ids of asked and missed questions) | Only if the quiz is played | Statistics; unseen questions first | On device (SharedPreferences); erased from the quiz's statistics screen or "Verilerimi sil" | None |
 | Mini game ("Pofuduk'un Hava Macerası"): the best score | When a game ends with a better score | Show the record | On device (SharedPreferences); erased with "Verilerimi sil" | None. The game needs no weather, place or network |
+| "Pofuduk'tan Video Gönder" (not released): a video with the city's name, tomorrow's date and forecast, the chosen greeting and Pofuduk's voice | Only when the user makes one | Share the forecast | On device (cache dir); deleted when a later video is made (after an hour) and with "Verilerimi sil" | Nobody, unless the user sends it from the system's share sheet. Its forecast comes from Open-Meteo (~1 km coordinates) |
 | Preferences, cached forecasts | Always | App function | On device (SharedPreferences, cache dir) | None |
 
 - Permissions today: `INTERNET`, `ACCESS_COARSE_LOCATION` (asked only after the explanation; picking a city works without it),

@@ -13,6 +13,12 @@ object PlaceMention {
     /** What the geocoder calls a result that has no name of its own (a country, a region): not a place to ask about. */
     const val UNNAMED_PLACE = "Seçilen konum"
 
+    /** What the place of a device fix is called when nobody could name it. */
+    const val UNNAMED_HERE = "Bulunduğun konum"
+
+    /** Whether others can be told this name: to them "Bulunduğun konum" would be where they are. */
+    fun hasName(place: Place): Boolean = place.name != UNNAMED_PLACE && place.name != UNNAMED_HERE
+
     /**
      * The result, named as it was asked about ("Kadıköy", not its province "İstanbul"), if its name or district is
      * the mention: the same, its first word(s) ("Frankfurt" ↔ "Frankfurt am Main") or one or two letters off

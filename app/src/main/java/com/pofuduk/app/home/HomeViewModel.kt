@@ -10,12 +10,15 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pofuduk.app.AppClock
 import com.pofuduk.app.BuildConfig
+import com.pofuduk.core.provider.UrlConnectionHttpClient
 import com.pofuduk.app.graph
 import com.pofuduk.app.minigame.AdventureDebug
 import com.pofuduk.app.minigame.AdventureFeedback
+import com.pofuduk.app.share.ClipStudio
 import com.pofuduk.app.skyworld.SkyWorldCoordinator
 import com.pofuduk.app.skyworld.SkyWorldHub
 import com.pofuduk.app.speech.ScreenVoice
+import com.pofuduk.core.clip.ClipForecast
 import com.pofuduk.core.notification.MorningBriefingEngine
 import com.pofuduk.app.speech.SpeechListener
 import com.pofuduk.app.speech.SpeechRecognitionService
@@ -23,8 +26,10 @@ import com.pofuduk.app.speech.SpeechService
 import com.pofuduk.app.longrange.LongRangeUiState
 import com.pofuduk.app.rainmap.DemoRainMapProvider
 import com.pofuduk.app.rainmap.clearMapCache
+import com.pofuduk.core.provider.OpenMeteoProvider
 import com.pofuduk.core.rainmap.RainMapProviding
 import com.pofuduk.core.conversation.ConversationManager
+import com.pofuduk.core.conversation.PlaceMention
 import com.pofuduk.core.conversation.ResolvedQuery
 import com.pofuduk.core.conversation.WeatherTopic
 import com.pofuduk.core.longrange.LongRangeError
@@ -289,6 +294,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         onOtherPlace = { _ -> load(autoSpeak = false, isRetry = true) },
     )
 
+    /** "Pofuduk'tan Video Gönder"; null on phones without his voice. */
+    val clips: ClipStudio? = realisticVoice?.let { voice ->
+        ClipStudio(application, viewModelScope, voice, ClipForecast(OpenMeteoProvider(UrlConnectionHttpClient())), keepsVoice = { preferences.realisticVoice })
+    }
+
     /** On the main thread, so that it never comes in the middle of TextToSpeech's own start. */
     private val voiceListener: () -> Unit = { viewModelScope.launch { showRealisticVoice(); speech.reportReady() } }
 
@@ -475,7 +485,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         notifications.refreshPermission()
         matchDay.load() // silent; "Yarın" may have become "Bugün"
         val current = _state.value
-        if (current.showQuiz || skyWorld != null || adventure.stage.isPanelOpen) return // nothing starts talking over a quiz or the game
+        clips?.renewIfOld()
+        // Nothing starts talking over a quiz, the game or a video.
+        if (current.showQuiz || skyWorld != null || adventure.stage.isPanelOpen || isClipScreenOpen) return
         // A better voice may have been downloaded in the TTS engine meanwhile: re-pick (cheap, no speech).
         if (current.preferences.voiceName == null && !current.isSpeaking) speech.setVoice(null)
         if (current.preferences.realisticVoice && current.soundOn && !isScreenReaderOn()) realisticVoice?.prepare()
@@ -841,7 +853,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                 lastQuestion = question, speechCue = null, isSpeaking = false, isPreparingSpeech = true,
             )
         }
-        val spoken = s.soundOn && isOnScreen && !s.showQuiz && skyWorld == null && !adventure.stage.isPanelOpen &&
+        val spoken = s.soundOn && isOnScreen && !s.showQuiz && skyWorld == null && !adventure.stage.isPanelOpen && !isClipScreenOpen &&
             speech.speak(message.sentences, preferences.clampedSpeechRate)
         if (!spoken) showEverythingWithoutAudio()
     }
@@ -887,6 +899,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         longRangeJob?.cancel()
         matchDay.reset()
         graph.matchDay?.clear()
+        clips?.erase()
         speech.stop()
         notifications.reset()
         location.reset()
@@ -1035,6 +1048,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     }
 
     fun closeMatchDay() = _state.update { it.copy(showMatchDay = false) }
+
+    /** A clip tells a real forecast, so not in demo mode, and of a place that others know too. */
+    fun offersClips(state: HomeUiState): Boolean =
+        clips?.isAvailable == true && state.demoScenario == null && state.loadState == LoadState.Loaded &&
+            state.snapshot?.let { PlaceMention.hasName(it.place) } == true
+
+    private val isClipScreenOpen get() = clips?.state?.value != null
+
+    fun openClips() {
+        val home = _state.value.snapshot ?: return
+        stop()
+        clips?.open(home)
+    }
 
     /** "Pofuduk anlatsın": closes the screen and tells the match (subtitles on the home screen). */
     fun narrateMatchDay() {

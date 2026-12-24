@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The only folder other apps can be given a file from: videos the user shares ("Pofuduk'tan Video Gönder"). -->
+<paths>
+    <cache-path name="clips" path="clips/" />
+</paths>

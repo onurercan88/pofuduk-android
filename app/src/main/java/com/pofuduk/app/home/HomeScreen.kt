@@ -2,6 +2,7 @@ package com.pofuduk.app.home
 
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.shape.CircleShape
+import com.pofuduk.app.share.ClipDialog
 import com.pofuduk.app.ui.InfoBadge
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -12,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import com.pofuduk.core.clip.WeatherClipTexts
 import com.pofuduk.core.model.LocationSource
 import com.pofuduk.app.ui.squish
 import com.pofuduk.app.ui.RoundIconButton
@@ -245,6 +247,9 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                             // Tomorrow's advice right under tomorrow's weather; today's is one tap away ("Bugün").
                             val tomorrowWear = remember(state.snapshot) { viewModel.clothing(dayOffset = 1) }
                             tomorrowWear?.let { ClothingHomeCard("Yarın Ne Giysem?", it) { viewModel.openClothing(dayOffset = 1) } }
+                            if (viewModel.offersClips(state)) {
+                                EntryCard("🎬", WeatherClipTexts.CARD_TITLE, WeatherClipTexts.CARD_SUBTITLE, viewModel::openClips)
+                            }
                             matchDayCard()
                             EntryCard(
                                 "🔭", "Önümüzdeki Günlerde Hava Nasıl?",
@@ -313,6 +318,10 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                 forecastStale = state.isStale,
                 onDismiss = viewModel::closeRainMap,
             )
+        }
+        viewModel.clips?.let { studio ->
+            val clips by studio.state.collectAsStateWithLifecycle()
+            clips?.let { ClipDialog(it, studio, playsAtOnce = state.soundOn) }
         }
         if (state.showMatchDay) {
             MatchDayDialog(
