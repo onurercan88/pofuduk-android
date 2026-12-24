@@ -26,10 +26,12 @@ class CharacterPersonalityEngine(
     val style: PersonalityStyle = PersonalityStyle.FRIENDLY,
     val length: BriefingLength = BriefingLength.DETAILED,
 ) {
+    /** [introducing]: he says who he is, once ([com.pofuduk.core.model.IntroductionStore]). */
     fun briefing(
         analysis: WeatherAnalysis,
         warnings: List<OfficialWarning> = emptyList(),
         clothing: ClothingRecommendation? = null,
+        introducing: Boolean = false,
     ): Briefing {
         val zone = analysis.place.timeZone
         val activeWarnings = warnings.filter { it.isActive(analysis.analyzedAt) }.sortedByDescending { it.level }
@@ -38,7 +40,7 @@ class CharacterPersonalityEngine(
             analysis.outlookTheme == WeatherTheme.STORMY
         val s = mutableListOf<String>()
 
-        s += greeting(analysis.analyzedAt, zone, serious)
+        s += greeting(analysis.analyzedAt, zone, serious, introducing)
 
         if (analysis.source == WeatherDataSource.DEMO) {
             s += "Şu an örnek verilerle konuşuyorum, bu gerçek bir tahmin değil."
@@ -88,13 +90,16 @@ class CharacterPersonalityEngine(
         }
 
         val mood = if (serious) CharacterMood.WARNING else restingMood(analysis.theme)
-        return Briefing(s, mood, analysis.theme, advice(analysis))
+        return Briefing(
+            s, mood, analysis.theme, advice(analysis),
+            greetingOnceKnown = if (introducing) greeting(analysis.analyzedAt, zone, serious) else null,
+        )
     }
 
     /** Shown while no location is available. Contains no weather claims. */
-    fun locationNeededBriefing(): Briefing = Briefing(
-        listOf("Merhaba! Ben Pofuduk.", "Havayı anlatabilmem için önce nerede olduğunu bilmem gerekiyor."),
-        CharacterMood.IDLE, WeatherTheme.CLOUDY,
+    fun locationNeededBriefing(introducing: Boolean = false): Briefing = Briefing(
+        listOf(if (introducing) "Merhaba! Ben Pofuduk." else "Merhaba!", "Havayı anlatabilmem için önce nerede olduğunu bilmem gerekiyor."),
+        CharacterMood.IDLE, WeatherTheme.CLOUDY, greetingOnceKnown = if (introducing) "Merhaba!" else null,
     )
 
     /** Spoken when no data could be obtained. Never invents values. */
@@ -105,7 +110,7 @@ class CharacterPersonalityEngine(
 
     // Pieces
 
-    internal fun greeting(at: Instant, zone: ZoneId, serious: Boolean): String {
+    internal fun greeting(at: Instant, zone: ZoneId, serious: Boolean, introducing: Boolean = false): String {
         val hour = at.hour(zone)
         val base = when (hour) {
             in 5..10 -> "Günaydın"
@@ -113,12 +118,16 @@ class CharacterPersonalityEngine(
             in 17..21 -> "İyi akşamlar"
             else -> "Merhaba"
         }
-        if (serious) return "$base."
+        if (serious) return if (introducing) "$base. Ben Pofuduk." else "$base."
         return when (style) {
-            PersonalityStyle.FRIENDLY -> "$base! Ben Pofuduk, havayı senin için kontrol ettim."
-            PersonalityStyle.PLAYFUL -> "$base! Pofuduk bildiriyor, bulutlarla konuştum bile."
-            PersonalityStyle.CALM -> if (hour >= 17) "$base. Bu akşamın ve yarının havasına birlikte bakalım."
-            else "$base. Bugünün havasına birlikte bakalım."
+            PersonalityStyle.FRIENDLY -> if (introducing) "$base! Ben Pofuduk, havayı senin için kontrol ettim."
+            else "$base! Senin için hava durumunu inceledim."
+            PersonalityStyle.PLAYFUL -> if (introducing) "$base! Ben Pofuduk, bulutlarla konuştum bile."
+            else "$base! Bulutlarla konuştum bile."
+            PersonalityStyle.CALM -> {
+                val look = if (hour >= 17) "Bu akşamın ve yarının havasına birlikte bakalım." else "Bugünün havasına birlikte bakalım."
+                if (introducing) "$base. Ben Pofuduk. $look" else "$base. $look"
+            }
         }
     }
 

@@ -65,6 +65,7 @@ import com.pofuduk.core.model.Briefing
 import com.pofuduk.core.model.BriefingAction
 import com.pofuduk.core.model.CharacterAppearance
 import com.pofuduk.core.model.CharacterMood
+import com.pofuduk.core.model.IntroductionStore
 import com.pofuduk.core.model.LocationIssue
 import com.pofuduk.core.model.LocationPermission
 import com.pofuduk.core.model.LocationResolution
@@ -202,6 +203,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     private val location = graph.location
     private val repository = graph.repository
     val notifications = graph.notifications
+    private val introduction = IntroductionStore(
+        graph.keyValue, knowsUser = location.preference.let { it.lastPlace != null || it.manualPlace != null },
+    )
 
     private var tapCount = 0
     private var pendingAutoSpeak = false
@@ -367,9 +371,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             val morning = demo == null && isOnScreen && !holdsNarration && notifications.shouldGreet(zone, now)
             val briefing = if (morning) {
                 notifications.markGreeted(zone, now)
-                MorningBriefingEngine().briefing(snapshot, analysis, clothing = clothing, now = now)
+                MorningBriefingEngine().briefing(snapshot, analysis, clothing = clothing, now = now, introducing = !introduction.isDone)
             } else {
-                personality.briefing(analysis, clothing = clothing)
+                personality.briefing(analysis, clothing = clothing, introducing = !introduction.isDone)
             }
             weatherBriefing = briefing
             if (demo == null) notifications.refresh(snapshot) // notifications are planned only from real forecasts
@@ -408,7 +412,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     /** No weather is shown or spoken until the user decides how to share their location. */
     private fun enterNeedsLocation(prompt: LocationPrompt) {
-        val briefing = personality.locationNeededBriefing()
+        val briefing = personality.locationNeededBriefing(introducing = !introduction.isDone)
         weatherBriefing = briefing
         settleNarration(home = null)
         _state.update {
@@ -426,6 +430,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             false -> Unit // text is already shown
         }
     }
+
+    /** Told or shown again, the weather does not say a second time who he is. */
+    private fun Briefing.withoutRepeatedIntroduction(): Briefing = if (introduction.isDone) onceKnown else this
 
     // User actions
 
@@ -524,10 +531,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun playBriefing() {
         val s = _state.value
         if (s.loadState == LoadState.Loaded && s.analysis != null) {
-            val briefing = personality.briefing(summary.analyze(s.snapshot!!, AppClock.now()), clothing = s.clothing)
+            val briefing = personality.briefing(
+                summary.analyze(s.snapshot!!, AppClock.now()), clothing = s.clothing, introducing = !introduction.isDone,
+            )
             say(briefing, question = null, repeats = false)
         } else {
-            say(s.message.copy(), question = null, repeats = false)
+            say(s.message.withoutRepeatedIntroduction(), question = null, repeats = false)
         }
     }
 
@@ -755,7 +764,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     /** The speech card goes back to the start of the weather (what the invitation had replaced). */
     private fun showWeatherAgain() {
         holdsNarration = false
-        val weather = weatherBriefing
+        val weather = weatherBriefing?.withoutRepeatedIntroduction()
         _state.update {
             val still = it.copy(tapReaction = null, isSpeaking = false, speechCue = null)
             if (weather == null) {
@@ -905,6 +914,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         location.reset()
         graph.userPreferences.clear()
         graph.keyValue.remove(SOUND_KEY)
+        introduction.reset()
         graph.quizHistory.clear()
         closeSkyWorld()
         graph.skyWorldProgress.erase()
@@ -1166,6 +1176,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     override fun onSentenceStart(index: Int) {
         _state.update { it.copy(track = it.track.didStart(index), isSpeaking = true, isPreparingSpeech = false, speechCue = null) }
+        // Heard: not with the sound off or behind another screen, then it waits for the next time.
+        if (index == 0 && _state.value.message.introduces) introduction.markDone()
     }
 
     override fun onWord(index: Int, start: Int, end: Int) {

@@ -180,7 +180,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
      */
     fun smallTalk(query: ResolvedQuery): Briefing? = when (query.topic) {
         WeatherTopic.GREETING -> Briefing(
-            listOf("Merhaba! Ben Pofuduk.", "Hava durumuyla ilgili merak ettiğini sorabilirsin."),
+            listOf("Merhaba!", "Hava durumuyla ilgili merak ettiğini sorabilirsin."),
             CharacterMood.HAPPY, WeatherTheme.CLOUDY,
         )
         WeatherTopic.THANKS -> Briefing(listOf("Rica ederim!", "Başka bir şey merak edersen sor."), CharacterMood.HAPPY, WeatherTheme.CLOUDY)

@@ -82,7 +82,15 @@ data class Briefing(
     val followUps: List<Briefing> = emptyList(),
     /** A button shown under the answer, when another screen has the detail. */
     val action: BriefingAction? = null,
+    /** Set while the first sentence says who he is ("Ben Pofuduk"): what it says once he is known ([IntroductionStore]). */
+    val greetingOnceKnown: String? = null,
 ) {
+    val introduces: Boolean get() = greetingOnceKnown != null
+
+    /** The same message for someone who knows him. */
+    val onceKnown: Briefing get() = if (greetingOnceKnown == null || sentences.isEmpty()) this
+    else copy(sentences = listOf(greetingOnceKnown) + sentences.drop(1), greetingOnceKnown = null)
+
     /** Everything that will be said, follow-ups included, so the whole text can be read again. */
     val fullText: String get() = (sentences + followUps.flatMap { it.sentences }).joinToString(" ")
 }

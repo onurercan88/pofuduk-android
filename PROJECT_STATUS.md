@@ -383,6 +383,10 @@ Updated: 2026-11-20
       in step; stopping, leaving the app, no network, rotation, dark mode and a screen left open until the next day tried. Not
       tried: a real phone, the 720p fallback, TalkBack. A device fix abroad is now named after the city, as in the search
       Next bundle: code 24 (with the travel words and the two club names)
+- [x] He introduces himself once (2026-12-24, owner's request; same as iOS, not released): "Ben Pofuduk" only in the first thing he
+      is heard saying after installing, afterwards "Merhaba! Senin için hava durumunu inceledim." (`IntroductionStore`,
+      `Briefing.onceKnown`). Someone who updates knows him already. Tried on the emulator: new user, second opening, update,
+      sound off, replay before and after the place is known
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost
 - [ ] Emulator location fix took ~20 s when the last fix was old; measure on a real phone (fused provider)

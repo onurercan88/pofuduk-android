@@ -164,7 +164,7 @@ class WiderAnswersTest {
 
     @Test fun smallTalkNeedsNoForecast() {
         assertEquals("Rica ederim!", smallTalk(WeatherTopic.THANKS)?.sentences?.first())
-        assertEquals("Merhaba! Ben Pofuduk.", smallTalk(WeatherTopic.GREETING)?.sentences?.first())
+        assertEquals("Merhaba!", smallTalk(WeatherTopic.GREETING)?.sentences?.first())
         assertNotNull(smallTalk(WeatherTopic.UNKNOWN))
         assertNull(smallTalk(WeatherTopic.RAIN), "a weather question is for the forecast")
     }

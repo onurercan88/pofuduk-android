@@ -72,12 +72,14 @@ class MorningBriefingEngine(
 
     // Spoken briefing
 
+    /** [introducing]: he says who he is, once ([com.pofuduk.core.model.IntroductionStore]). */
     fun briefing(
         snapshot: WeatherSnapshot,
         analysis: WeatherAnalysis,
         warnings: List<OfficialWarning> = emptyList(),
         clothing: ClothingRecommendation?,
         now: Instant,
+        introducing: Boolean = false,
     ): Briefing {
         val zone = snapshot.place.timeZone
         val active = warnings.filter { it.isActive(now) && it.level > WarningLevel.GREEN }.sortedByDescending { it.level }
@@ -86,7 +88,8 @@ class MorningBriefingEngine(
         val p = analysis.precipitation
         val s = mutableListOf<String>()
 
-        s += if (serious) "Günaydın." else "Günaydın!"
+        val greeting = if (serious) "Günaydın." else "Günaydın!"
+        s += if (introducing) "$greeting Ben Pofuduk." else greeting
         if (!serious && p == null && (analysis.outlookTheme == WeatherTheme.SUNNY || analysis.outlookTheme == WeatherTheme.CLOUDY) &&
             analysis.wind?.isStrong != true
         ) {
@@ -163,7 +166,10 @@ class MorningBriefingEngine(
             else -> "Güzel bir gün geçirmeni dilerim!"
         }
 
-        return Briefing(s, if (serious) CharacterMood.WARNING else CharacterMood.HAPPY, analysis.theme)
+        return Briefing(
+            s, if (serious) CharacterMood.WARNING else CharacterMood.HAPPY, analysis.theme,
+            greetingOnceKnown = if (introducing) greeting else null,
+        )
     }
 
     // Notification
