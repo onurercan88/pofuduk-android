@@ -365,7 +365,8 @@ Updated: 2026-11-20
       voice, a nearly full disk falls back to the phone's voice, no crash), not on a phone. Independent review: no blocker,
       confirmed findings fixed (disk, TalkBack loading, morning greeting used up off screen, weights made again at every launch,
       hint in the settings, release notes). Uploaded by the owner and sent to Google review for the closed track on
-      2026-12-24 14:42 (33.9 MB per phone instead of 27.5; no phone lost). **Code 22 is used up.**
+      2026-12-24 14:42 (33.9 MB per phone instead of 27.5; no phone lost). Passed review, available to the testers since 15:18
+      the same day. **Code 22 is used up.**
 - [x] Native debug symbols (Play warning at every release): nothing to upload. All native libraries come ready-made and stripped
       (checked 2026-12-24 with `llvm-readelf`: no `.symtab`), `debugSymbolLevel` would add nothing. The warning is harmless
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
