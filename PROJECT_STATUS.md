@@ -369,10 +369,12 @@ Updated: 2026-11-20
       hint in the settings, release notes). Uploaded by the owner and sent to Google review for the closed track on
       2026-12-24 14:42 (33.9 MB per phone instead of 27.5; no phone lost). Passed review, available to the testers since 15:18
       the same day. **Code 22 is used up.**
-- [ ] 1.0.23 (code 24; "Pofuduk'tan Video Gönder", he introduces himself once, travel words, the two club names): signed bundle
+- [x] 1.0.23 (code 24; "Pofuduk'tan Video Gönder", he introduces himself once, travel words, the two club names): signed bundle
       built 2026-12-24 (52.7 MB, jar verified; `:core:test` 1279, 0 failed; Android CI green on the same code). Release APK
       checked on the emulator (fresh install introduces him, the next openings do not, a video is made and the share sheet
-      opens, no crash), not on a phone. **Not uploaded yet.**
+      opens, no crash), not on a phone. Uploaded by the owner and sent to Google review for the closed track on
+      2026-12-24 22:57 (34 MB per phone). Passed the review; available to the closed testers since 23:35 the same day.
+      **Code 24 is used up.**
 - [x] 1.0.22 (code 23; giggles in Pofuduk's own voice, a too slow phone is remembered): signed bundle built 2026-12-24 (52.7 MB,
       jar verified; `:core:test` 1256, 0 failed, 4 skipped). Release APK checked on the emulator: fresh install (first launch
       right after booting was late and fell back to the phone's voice, the second spoke with its own), giggles are the
