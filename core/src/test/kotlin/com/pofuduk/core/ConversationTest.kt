@@ -64,6 +64,25 @@ class WeatherQueryParserTest {
         assertEquals("Ankara", parser.parse("İstanbul'dan Ankara'ya yolculuk yapacağım").province?.name, "Destination wins")
     }
 
+    /** "yolculuk" loses its k before a vowel, and nobody says it when they say "yola çıkmak". */
+    @Test fun travelWordsInAnyForm() {
+        for (text in listOf(
+            "Yarın yolculuk var", "Yarın yolculuğa çıkıyorum", "Yolculuğum var, yarın hava nasıl?", "Yarın yolcuyum, hava nasıl?",
+            "Hafta sonu yola çıkacağım", "yarın yola çıkıyoruz hava nasıl",
+        )) {
+            val q = parser.parse(text)
+            assertEquals(WeatherTopic.TRAVEL, q.topic, text)
+            assertNull(q.placeMention, text)
+        }
+        val q = parser.parse("Yarın İzmir'e yolculuğa çıkıyorum")
+        assertEquals(WeatherTopic.TRAVEL, q.topic)
+        assertEquals("İzmir", q.province?.name)
+        assertEquals(WeatherTopic.RAIN, parser.parse("Yolculuğumda yağmur var mı?").topic)
+        assertEquals(WeatherTopic.SNOW, parser.parse("Yarın yolda kar var mı?").topic)
+        assertEquals(WeatherTopic.CLOTHING, parser.parse("Yola çıkmadan ne giysem?").topic)
+        assertEquals(WeatherTopic.OVERVIEW, parser.parse("yarın yolda hava nasıl").topic)
+    }
+
     @Test fun hourHeuristicsAndWeekdays() {
         assertEquals(DayPart.Hour(17), parser.parse("saat 5'te yağmur var mı").dayPart)
         assertEquals(DayPart.Hour(6), parser.parse("sabah saat 6 da hava").dayPart)

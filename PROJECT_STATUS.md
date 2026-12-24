@@ -378,7 +378,8 @@ Updated: 2026-11-20
 - [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost
 - [ ] Emulator location fix took ~20 s when the last fix was old; measure on a real phone (fused provider)
 - [ ] Voice recognition itself not verified (emulator has no Turkish language pack / host mic) — check on a real phone
-- [ ] Parser (same as iOS): "yolculuğa" is not read as travel (only "yolculuk"); consider stem matching on both platforms
+- [x] Parser (same as iOS, 2026-12-24): "yolculuğa", "yolcuyum" and "yola çıkıyorum" are travel questions too, and never a place
+      name. Not in 1.0.22
 - [ ] Not tested by hand yet: offline/failed screen, denied-permission → settings → resume path, Android 8–11 (requestSingleUpdate path)
 - [ ] Cold start on the emulator took several seconds right after boot (Play updates running); measure on a real device in A2
 - [ ] If the TTS engine restarts mid-briefing (e.g. engine update), speech stops and subtitles stay on the last sentence — consider rebinding/retry

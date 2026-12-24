@@ -290,7 +290,9 @@ class WeatherQueryParser {
         if (has(arrayOf("hissedil", "hissedecek", "hissettir", "hissi"))) return WeatherTopic.FEELS_LIKE
         if (has(arrayOf("nem"))) return WeatherTopic.HUMIDITY
         if (has(arrayOf("derece", "sicaklik", "soguk", "sicak", "serin", "isi"))) return WeatherTopic.TEMPERATURE
-        if (has(arrayOf("gidece", "gidiyor", "gitmek", "gitcem", "yolculuk", "seyahat", "tatil", "ziyaret"))) return WeatherTopic.TRAVEL
+        if (has(arrayOf("gidece", "gidiyor", "gitmek", "gitcem", "yolcu", "yola cik", "seyahat", "tatil", "ziyaret"))) {
+            return WeatherTopic.TRAVEL
+        }
         // Last, so a question about rain this week stays a rain question. Pressure is only in that report.
         val longRange = arrayOf(
             "bu hafta", "haftalik", "hafta boyunca", "onumuzdeki hafta", "haftaya", "gelecek hafta", "onumuzdeki gunler", "basinc",
