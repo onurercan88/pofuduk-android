@@ -315,7 +315,8 @@ Updated: 2026-11-20
       track 2026-12-07 21:33 (same settings and warning)
 - [x] 1.0.10 (code 11; meteorology quiz, snow pronunciation) approved and live on the closed track 2026-12-08 17:00
       (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols)
-- [ ] Production access refused 2026-12-09 18:31 ("more testing"): 14 more days with ≥ 12 testers, reapply from the
+- [x] **Production access granted by Google 2026-12-24 22:23** (e-mail; second application of 2026-12-23). Nothing is in production
+      yet: the first public release needs the owner's word. History: refused 2026-12-09 18:31 ("more testing"): 14 more days with ≥ 12 testers, reapply from the
       evening of 2026-12-23; do not pause the closed track or change the tester list. The 14 days were complete and "Apply
       for production" active on 2026-12-23 18:33. Seen 18:08: 12 testers (no spare), installed audience 17 on 2026-12-21 (5-8 before the refusal), no crash or
       ANR in 28 days, **no testing feedback in Play Console and no GitHub issue**, though the form asks for a summary of it
