@@ -114,7 +114,7 @@ private fun Summary(overview: MatchDayOverview, fontSize: TextUnit, color: Color
 }
 
 /**
- * "Maç Günü": the next match, the weather at its ground and the last days there (iOS `MatchDayView`). Without a club, the
+ * "Maç Günü": the next match, the weather at its ground and the coming days there (iOS `MatchDayView`). Without a club, the
  * club list. [onLoad]: `forceRefresh` → the load to wait for.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -212,7 +212,7 @@ private fun Report(report: MatchDayReport, onNarrate: () -> Unit) {
     TitledCard(MatchDayTexts.COMMENT_TITLE) {
         Text(report.briefing.sentences.joinToString(" "), color = palette.ink, fontSize = 16.sp, lineHeight = 23.sp)
     }
-    if (overview.pastDays.isNotEmpty()) PastDays(overview.pastDays)
+    if (overview.comingDays.isNotEmpty()) ComingDays(overview.comingDays, overview.comingNote)
     Sources(report)
 }
 
@@ -243,24 +243,24 @@ private fun Hours(hours: List<MatchDayOverview.Hour>) {
 }
 
 @Composable
-private fun PastDays(days: List<MatchDayOverview.PastDay>) {
+private fun ComingDays(days: List<MatchDayOverview.Day>, note: String) {
     val palette = LocalPalette.current
-    TitledCard(MatchDayTexts.PAST_TITLE) {
+    TitledCard(MatchDayTexts.COMING_TITLE) {
         days.forEach { day ->
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 4.dp).clearAndSetSemantics { contentDescription = day.accessibilityLabel },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                WeatherIcon(day.condition, night = false, Modifier.size(28.dp))
+                WeatherIcon(day.condition, night = !day.isDay, Modifier.size(28.dp))
                 Column(Modifier.weight(1f)) {
                     Text(day.name, color = palette.ink, fontSize = 16.sp)
-                    day.rain?.let { Small(it) }
+                    Small(day.words)
                 }
                 Text(day.temperatures, color = palette.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Small(MatchDayTexts.PAST_NOTE)
+        Small(note)
     }
 }
 
@@ -271,7 +271,7 @@ private fun Sources(report: MatchDayReport) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         snapshot?.let { ForecastSource(it, zone) }
         if (snapshot?.source != WeatherDataSource.DEMO) {
-            if (report.overview.pastDays.isNotEmpty()) OpenMeteoLink("Son günler: Open-Meteo.com (CC BY 4.0)")
+            if (report.facts.past != null) OpenMeteoLink("Son günler: Open-Meteo.com (CC BY 4.0)")
             Credit(MatchDayTexts.fixturesUpdated(report.facts.fixturesUpdatedAt, zone))
         }
         Credit(MatchDayTexts.DISCLAIMER)

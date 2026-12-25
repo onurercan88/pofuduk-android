@@ -35,7 +35,7 @@ data class MatchDayReport(
     }
 }
 
-/** Puts "Maç günü" together: the next match, the forecast at its ground, the last five days there, and the words. */
+/** Puts "Maç günü" together: the next match, the forecast at its ground (the last five days too when it is near), and the words. */
 class MatchDayService(
     private val matches: NextMatchProvider,
     private val weather: WeatherRepository,
@@ -78,9 +78,8 @@ class MatchDayService(
             match
         } else {
             coroutineScope {
-                val past = async { pastDays(ground, club) }
-                val told = if (match.plan == MatchDayPlan.OutOfRange) match else withForecast(match, ground, forceRefresh)
-                told.copy(past = past.await())
+                val past = if (commentary.tellsPastDays(match, now(), userZone)) async { pastDays(ground, club) } else null
+                withForecast(match, ground, forceRefresh).copy(past = past?.await())
             }
         }
         checkStillWanted(club)

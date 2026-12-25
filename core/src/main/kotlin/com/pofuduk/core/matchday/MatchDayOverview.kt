@@ -4,8 +4,8 @@ import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.model.DailyForecast
 import com.pofuduk.core.model.WeatherCondition
 import com.pofuduk.core.model.WeatherDataSource
+import com.pofuduk.core.model.WeatherSnapshot
 import com.pofuduk.core.model.isDaylight
-import com.pofuduk.core.util.roundedInt
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -31,8 +31,10 @@ data class MatchDayOverview(
     val isDay: Boolean = true,
     /** Empty when only the day is known, and once the match is about over. */
     val hours: List<Hour> = emptyList(),
-    /** Newest first. */
-    val pastDays: List<PastDay> = emptyList(),
+    /** From today on; empty without a forecast, and once the match is about over. */
+    val comingDays: List<Day> = emptyList(),
+    /** Below the coming days. */
+    val comingNote: String = MatchDayTexts.COMING_NOTE,
     /** What the reader has to know about the data: sample, old, not refreshed. */
     val notices: List<String> = emptyList(),
 ) {
@@ -51,16 +53,18 @@ data class MatchDayOverview(
         val accessibilityLabel: String,
     )
 
-    /** One of the last days at the ground. */
-    data class PastDay(
+    /** One of the coming days at the ground. */
+    data class Day(
         val date: Instant,
-        /** "17 Aralık Perşembe" */
+        /** "Bugün", "27 Aralık Pazar · maç günü" */
         val name: String,
         val condition: WeatherCondition,
+        /** False for today once the sun has set. */
+        val isDay: Boolean,
         /** "12° / 4°" */
         val temperatures: String,
-        /** "6 mm", "yağışsız"; null when it is unknown. */
-        val rain: String?,
+        /** "Yağmur ihtimali %60 · kuvvetli rüzgâr" */
+        val words: String,
         val accessibilityLabel: String,
     )
 }
@@ -77,10 +81,11 @@ internal fun MatchDayCommentary.overview(facts: MatchDayFacts, now: Instant, use
             notices = notices,
         )
     }
-    if (facts.snapshot != null) {
-        if (facts.snapshot.source == WeatherDataSource.DEMO) notices.add(0, "Örnek veri — gerçek maç değil")
-        if (facts.snapshot.isStale(now)) notices += "Hava tahmini güncel olmayabilir"
-    }
+    // Before the match has a forecast, only the coming days can be out of date: that is said beside them.
+    val isStale = facts.snapshot?.isStale(now) == true
+    val showsDaysOnly = facts.plan == MatchDayPlan.OutOfRange
+    if (facts.snapshot?.source == WeatherDataSource.DEMO) notices.add(0, "Örnek veri — gerçek maç değil")
+    if (isStale && !showsDaysOnly) notices += "Hava tahmini güncel olmayabilir"
 
     val timing = MatchDayCommentary.Timing.of(fixture, facts, now, userZone)
     if (timing.dayOffset > MatchDayCommentary.UNLISTED_MATCH_AFTER_DAYS) notices += "Bundan önce listede olmayan bir maç olabilir"
@@ -102,7 +107,8 @@ internal fun MatchDayCommentary.overview(facts: MatchDayFacts, now: Instant, use
         condition = weather.condition,
         isDay = weather.isDay,
         hours = if (weather.text == null) emptyList() else hours(facts, userZone),
-        pastDays = pastDays(facts),
+        comingDays = if (weather.text == null) emptyList() else comingDays(facts, now, userZone),
+        comingNote = (if (isStale && showsDaysOnly) "Bu tahmin güncel olmayabilir. " else "") + MatchDayTexts.COMING_NOTE,
         notices = notices,
     )
 }
@@ -133,9 +139,16 @@ private fun MatchDayCommentary.shortWeather(facts: MatchDayFacts, now: Instant):
         }
     }
     val forecast = facts.day ?: return ShortWeather("Bu maç için hava tahmini henüz yok.")
-    val day = MatchDayCommentary.trusted(forecast, snapshot, ground.timeZone)
-    val (words, condition) = sky(falling(day), listOf(day.condition), true, MatchDayCommentary.Wind(day.maxWindKmh, null, thresholds))
-    return ShortWeather("Maç günü ${temperatures(day)} · $words", condition)
+    val isDay = !MatchDayCommentary.isEvening(forecast, ground.timeZone, now)
+    val (words, condition) = sky(forecast, isDay, snapshot, ground.timeZone, now)
+    return ShortWeather("Maç günü ${temperatures(forecast)} · $words", condition, isDay)
+}
+
+private fun MatchDayCommentary.sky(
+    forecast: DailyForecast, isDay: Boolean, snapshot: WeatherSnapshot, zone: ZoneId, now: Instant,
+): Pair<String, WeatherCondition> {
+    val day = ahead(forecast, snapshot, zone, now)
+    return sky(falling(day), listOf(day.condition), isDay, MatchDayCommentary.Wind(day.maxWindKmh, null, thresholds))
 }
 
 /** The most important thing in the air. [conditions]: of the hours the match takes, the first one first. */
@@ -178,22 +191,20 @@ private fun MatchDayCommentary.hours(facts: MatchDayFacts, userZone: ZoneId): Li
     }
 }
 
-private fun MatchDayCommentary.pastDays(facts: MatchDayFacts): List<MatchDayOverview.PastDay> {
-    val ground = facts.ground ?: return emptyList()
-    return facts.past?.days.orEmpty().reversed().map { day ->
-        val name = TurkishFormatting.longDate(day.date, ground.timeZone)
-        val rain = day.precipitationSumMm?.let { amount ->
-            when {
-                amount < thresholds.minimumWetHourMm -> "yağışsız"
-                amount < 1 -> "1 mm'den az"
-                else -> "${amount.roundedInt()} mm"
-            }
-        }
-        MatchDayOverview.PastDay(
-            day.date, name, day.condition, temperatures(day), rain,
-            "$name, ${TurkishFormatting.conditionName(day.condition)}, en yüksek ${TurkishFormatting.temperature(day.maxTemperature)}, " +
-                "en düşük ${TurkishFormatting.temperature(day.minTemperature)}" +
-                (rain?.let { if (it == "yağışsız") ", yağışsız" else ", yağış $it" } ?: ""),
+private fun MatchDayCommentary.comingDays(facts: MatchDayFacts, now: Instant, userZone: ZoneId): List<MatchDayOverview.Day> {
+    val zone = facts.ground?.timeZone ?: return emptyList()
+    val snapshot = facts.snapshot ?: return emptyList()
+    val matchDay = if (facts.plan == MatchDayPlan.OutOfRange) null else facts.day?.date
+    return facts.comingDays(now).map { day ->
+        val isDay = !MatchDayCommentary.isEvening(day, zone, now)
+        val (words, condition) = sky(day, isDay, snapshot, zone, now)
+        val name = MatchDayCommentary.capitalized(
+            MatchDayCommentary.nearDay(day.date, zone, now, userZone) ?: TurkishFormatting.longDate(day.date, zone),
+        ) + if (day.date == matchDay) " · maç günü" else ""
+        val spoken = "$name, $words".replace(" · ", ", ").replace("%", "yüzde ")
+        MatchDayOverview.Day(
+            day.date, name, condition, isDay, temperatures(day), MatchDayCommentary.capitalized(words),
+            "$spoken, en yüksek ${TurkishFormatting.temperature(day.maxTemperature)}, en düşük ${TurkishFormatting.temperature(day.minTemperature)}",
         )
     }
 }

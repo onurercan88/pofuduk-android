@@ -20,6 +20,7 @@ import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.model.isDaylight
 import com.pofuduk.core.provider.WeatherError
 import com.pofuduk.core.util.TurkishLocale
+import com.pofuduk.core.util.hour
 import com.pofuduk.core.util.localDate
 import com.pofuduk.core.util.roundedInt
 import java.time.Duration
@@ -84,13 +85,13 @@ class MatchDayCommentary(
             }
             return Briefing(s, CharacterMood.IDLE, WeatherTheme.CLOUDY)
         }
-        val weather = weatherPart(facts, timing, now)
+        val weather = weatherPart(facts, timing, now, userZone)
         s += weather.sentences
         if (facts.snapshot != null && weather.sentences.isNotEmpty()) {
             if (facts.snapshot.isStale(now)) s += "Bu bilgiler güncel olmayabilir."
             if (facts.snapshot.source == WeatherDataSource.DEMO) s += "Bu cevap örnek verilere dayanıyor."
         }
-        pastSentence(facts.past)?.let { s += it }
+        if (tellsPastDays(timing)) pastSentence(facts.past)?.let { s += it }
         return Briefing(s, weather.mood, weather.theme)
     }
 
@@ -178,9 +179,12 @@ class MatchDayCommentary(
         val theme: WeatherTheme = WeatherTheme.CLOUDY,
     )
 
-    private fun weatherPart(facts: MatchDayFacts, timing: Timing, now: Instant): Weather {
+    private fun weatherPart(facts: MatchDayFacts, timing: Timing, now: Instant, userZone: ZoneId): Weather {
         if (facts.plan == MatchDayPlan.OutOfRange) {
-            return Weather(listOf("Hava tahmini maça yaklaşık ${MatchDayHorizon.FORECAST_DAYS} gün kala geliyor, o zaman tekrar bakalım."))
+            return Weather(
+                listOf("Hava tahmini maça yaklaşık ${MatchDayHorizon.FORECAST_DAYS} gün kala geliyor, o zaman tekrar bakalım.") +
+                    comingSentences(facts, now, userZone),
+            )
         }
         val ground = facts.ground
         val snapshot = facts.snapshot
@@ -191,7 +195,7 @@ class MatchDayCommentary(
         // The match is about over: nothing left to say about its weather.
         if (kickoff != null && !now.isBefore(kickoff.plus(KickoffHours.matchTime))) return Weather(emptyList())
         val weather = kickoff?.let { matchHours(KickoffHours.during(snapshot.hourly, it, now), it, snapshot, ground.timeZone, now) }
-            ?: facts.day?.let { matchDay(it, timing, snapshot, ground.timeZone) }
+            ?: facts.day?.let { matchDay(it, timing, snapshot, ground.timeZone, now) }
             ?: return Weather(listOf("Bu maç için hava tahmini henüz yok."))
         if (timing.dayOffset < UNCERTAIN_FROM_DAY_OFFSET) return weather
         return Weather(weather.sentences + "Maça daha birkaç gün var, tahmin değişebilir.", weather.mood, weather.theme)
@@ -240,8 +244,8 @@ class MatchDayCommentary(
     }
 
     /** Only the day is known, or the forecast has no hours for the match yet. */
-    private fun matchDay(forecast: DailyForecast, timing: Timing, snapshot: WeatherSnapshot, zone: ZoneId): Weather {
-        val day = trusted(forecast, snapshot, zone)
+    private fun matchDay(forecast: DailyForecast, timing: Timing, snapshot: WeatherSnapshot, zone: ZoneId, now: Instant): Weather {
+        val day = ahead(forecast, snapshot, zone, now)
         val lead = when {
             timing.isOtherDayAtGround -> "Maç günü statta" // the user's "bugün" is another day than the forecast's
             timing.dayOffset == 0 -> "Bugün"
@@ -249,7 +253,8 @@ class MatchDayCommentary(
             else -> "O gün"
         }
         val falling = falling(day)
-        val sky = if (day.condition.isPrecipitation) "" else "hava ${TurkishFormatting.conditionName(day.condition)}, "
+        val isDay = !isEvening(forecast, zone, now)
+        val sky = if (day.condition.isPrecipitation) "" else "hava ${TurkishFormatting.conditionName(day.condition, isDay)}, "
         val s = arrayListOf("$lead ${sky}sıcaklık ${range(day.minTemperature, day.maxTemperature)}.")
         s += capitalized(falling?.let { chance(it) } ?: slightChance(listOf(day.condition)) ?: "yağış beklenmiyor.")
 
@@ -262,7 +267,7 @@ class MatchDayCommentary(
                 cold = (day.minTemperature + day.maxTemperature) / 2, heat = day.maxTemperature - COOLER_THAN_THE_DAYS_HIGH,
             )
         }
-        return look(day.date, day.maxTemperature, day.condition, isDay = true, falling = falling, wind = wind, sentences = s)
+        return look(day.date, day.maxTemperature, day.condition, isDay = isDay, falling = falling, wind = wind, sentences = s)
     }
 
     /** The character's look goes with the words: a wet hour that is not told (its chance is too small) does not show. */
@@ -407,9 +412,50 @@ class MatchDayCommentary(
         }
     }
 
-    // The last days
+    // The days before the match
 
-    /** Said only for five full days; the list on the screen shows whatever there is. */
+    /** While the match is beyond the forecast: what the coming days at its ground are like. */
+    private fun comingSentences(facts: MatchDayFacts, now: Instant, userZone: ZoneId): List<String> {
+        val days = facts.comingDays(now)
+        val zone = facts.ground?.timeZone
+        val snapshot = facts.snapshot
+        if (days.size < 2 || zone == null || snapshot == null) return emptyList()
+        // This evening today's highest temperature is over.
+        val highs = days.filterNot { isEvening(it, zone, now) }.map { it.maxTemperature }
+        val told = days.map { ahead(it, snapshot, zone, now) }
+        fun names(days: List<DailyForecast>): String {
+            val names = days.map { nearDay(it.date, zone, now, userZone) ?: TurkishFormatting.weekdayName(it.date, zone) }
+            return (if (names.size == 1) "" else names.dropLast(1).joinToString(", ") + " ve ") + names.last() +
+                if (names.last() in listOf("bugün", "yarın")) "" else " günü"
+        }
+        val likely = told.filter { falling(it)?.isLikely == true }
+        val possible = told.filter { falling(it)?.isLikely == false }
+        val words = if (likely.isEmpty()) "ihtimali var" else "bekleniyor"
+        val rain = when {
+            likely.isEmpty() && possible.isEmpty() ->
+                if (told.any { it.condition.isPrecipitation }) "Yağış ihtimali düşük." else "Yağış beklenmiyor."
+            likely.size == told.size || possible.size == told.size -> "Her gün yağış $words."
+            likely.isEmpty() || possible.isEmpty() -> "${capitalized(names(likely + possible))} yağış $words."
+            else -> {
+                // The nearer days first.
+                val startsLikely = likely.first().date.isBefore(possible.first().date)
+                val later = if (startsLikely) possible else likely
+                val others = if (later.size > 1 && likely.size + possible.size == told.size) "diğer günlerde" else names(later)
+                val too = if (others.endsWith("yarın")) "da" else "de"
+                if (startsLikely) "${capitalized(names(likely))} yağış bekleniyor, $others $too yağış ihtimali var."
+                else "${capitalized(names(possible))} yağış ihtimali var, $others yağış bekleniyor."
+            }
+        }
+        return listOf("Stadın çevresinde önümüzdeki ${days.size} günde gündüz en yüksek sıcaklık ${range(highs.min(), highs.max())}.", rain)
+    }
+
+    /** The last days say something about the pitch, so only a match that is near has them. */
+    internal fun tellsPastDays(facts: MatchDayFacts, now: Instant, userZone: ZoneId): Boolean =
+        facts.fixture != null && tellsPastDays(Timing.of(facts.fixture, facts, now, userZone))
+
+    private fun tellsPastDays(timing: Timing): Boolean = timing.dayOffset < UNCERTAIN_FROM_DAY_OFFSET
+
+    /** Said only for five full days. */
     private fun pastSentence(past: PastWeather?): String? {
         val days = past?.days?.takeIf { it.size == OpenMeteoPastWeather.DAY_COUNT } ?: return null
         val warmth = "gündüz en yüksek sıcaklık ${range(days.minOf { it.maxTemperature }, days.maxOf { it.maxTemperature })}ydı."
@@ -421,7 +467,41 @@ class MatchDayCommentary(
         return "Stadın çevresinde son ${days.size} gün $dry geçti, $warmth"
     }
 
+    /**
+     * The day as far as it is still ahead: of the ground's today only the hours that are left tell what falls and blows,
+     * not the rain of this morning.
+     */
+    internal fun ahead(forecast: DailyForecast, snapshot: WeatherSnapshot, zone: ZoneId, now: Instant): DailyForecast {
+        val day = trusted(forecast, snapshot, zone)
+        val date = day.date.localDate(zone)
+        if (now.localDate(zone) != date || !coversEnd(day.date, snapshot.hourly, zone)) return day
+        val left = snapshot.hourly.filter { it.time.isAfter(now.minusSeconds(3600L)) && it.time.localDate(zone) == date }
+        val first = left.firstOrNull() ?: return day
+        val told = falling(left)
+        val rain = told.firstOrNull { it.isLikely } ?: told.firstOrNull()
+        val chance = left.mapNotNull { it.precipitationProbability }.maxOrNull()
+        val amounts = left.mapNotNull { it.precipitationMm }
+        return day.copy(
+            precipitationProbability = if (rain == null) chance?.coerceAtMost(thresholds.possiblePrecipitationProbability - 1) else rain.chance,
+            precipitationSumMm = if (amounts.isEmpty()) null else amounts.sum(),
+            maxWindKmh = left.mapNotNull { it.windSpeedKmh }.maxOrNull() ?: day.maxWindKmh,
+            condition = rain?.condition ?: left.firstOrNull { it.condition.isPrecipitation }?.condition
+                ?: if (left.any { it.condition == day.condition }) day.condition else first.condition,
+        )
+    }
+
     companion object {
+        /** "bugün" or "yarın" for a day at the ground; null for later days, and while the ground has another date than the user. */
+        internal fun nearDay(day: Instant, zone: ZoneId, now: Instant, userZone: ZoneId): String? {
+            val today = now.localDate(zone)
+            if (today != now.localDate(userZone)) return null
+            return when (day.localDate(zone)) {
+                today -> "bugün"
+                today.plusDays(1) -> "yarın"
+                else -> null
+            }
+        }
+
         /** Days ahead from which the forecast is called uncertain (as on the travel screen). */
         const val UNCERTAIN_FROM_DAY_OFFSET = 3
 
@@ -484,6 +564,10 @@ class MatchDayCommentary(
         /** Without its amount of rain when that was added up from the first hours only: it says nothing about the evening. */
         internal fun trusted(day: DailyForecast, snapshot: WeatherSnapshot, zone: ZoneId): DailyForecast =
             if (coversEnd(day.date, snapshot.hourly, zone)) day else day.copy(precipitationSumMm = null)
+
+        /** It is this day at the ground and the sun has set there. */
+        internal fun isEvening(day: DailyForecast, zone: ZoneId, now: Instant): Boolean =
+            now.localDate(zone) == day.date.localDate(zone) && (day.sunset?.let { !now.isBefore(it) } ?: (now.hour(zone) >= 18))
 
         /** False when the hourly data stops inside the day that starts at [day]; a day without any hours is not cut short. */
         private fun coversEnd(day: Instant, hourly: List<HourlyForecast>, zone: ZoneId): Boolean {

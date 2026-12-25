@@ -388,8 +388,8 @@ Updated: 2026-11-20
       Release APK checked on the emulator as an update over 1.0.24 (video with the new ending, share sheet, no crash), not on
       a phone. Uploaded by the owner and sent to Google review for the closed track on 2026-12-25 16:21 (34 MB per phone, no phone
       lost). Passed review, available to the testers since 16:52. **Code 26 is used up.**
-      Public release: sent to Google review 2026-12-25 17:07 on the owner's word ("Denedim, yayınla"), Türkiye, full rollout, with a
-      note that also tells what was new in 1.0.24 (the public one is 1.0.23)
+      **Public on Google Play since 2026-12-25 17:26** (sent 17:07 on the owner's word "Denedim, yayınla"; Türkiye, full rollout;
+      store page checked), with a note that also tells what was new in 1.0.24 (the public one before was 1.0.23)
 - [x] 1.0.24 (code 25; umbrella, hail and thunderstorm wording): signed bundle built 2026-12-25 (52.7 MB, jar verified; `:core:test`
       1304, 0 failed, 4 skipped; Android CI green on the same code). Release APK checked on the emulator as an update over 1.0.23
       (own voice, no second introduction, live answers for İstanbul, Muğla and Bodrum, no crash), not on a phone; no storm
@@ -415,6 +415,17 @@ Updated: 2026-11-20
       forecast (its licence allows passing it on). Emulator: made in 34 s with the live forecast, 1080x1920, picture and giggle
       in step; stopping, leaving the app, no network, rotation, dark mode and a screen left open until the next day tried. Not
       tried: a real phone, the 720p fallback, TalkBack. A device fix abroad is now named after the city, as in the search
+- [x] A question about a part of today that is over ("Öğlen yağmur var mı?" at four) says so and tells the rest of the day
+      (2026-12-25; same as iOS; after 1.0.25). It used to give the whole day's chance as noon's. Found on the way and fixed:
+      "akşam saat 8'de" was read as 08.00, "yağmur ne zaman geçecek?" as a question about the night, the evening got the whole
+      day's strongest wind and sun, the night ended at midnight, and a greeting ("İyi geceler, …") counted as the part asked
+      about (`TimeOfDayReader`). Two old faults went with it: rain going on past midnight was said to stop there, and "Bugün
+      hava güneşli mi?" got no word on the sky. Of several clauses the asking one counts ("Saat 3'te toplantım var, akşam yağmur
+      yağacak mı?"); "saat 8'de" in the afternoon is 20.00, and "sabah" asked from 18.00 on is tomorrow's. 9260
+      answers identical to iOS; 1339 core tests. Not covered (as before): hours in words ("saat yedide"), questions about yesterday
+- [x] "Maç Günü" lists the ground's today and the coming days instead of the last five (2026-12-25, owner's report with a phone
+      video; same as iOS; decision in the iOS repo's MATCHDAY.md; after 1.0.25). The last five days stay as one sentence when the
+      match is less than 3 days away. Emulator: Fenerbahçe's match of 16 January with the live forecast
 - [x] The videos end with an invitation instead of the giggle (2026-12-25, owner's idea; same as iOS; in 1.0.25): "Beni
       telefonuna ücretsiz yükleyebilirsin, adım Pofuduk!", spoken and shown under his name; for "Herkese" without the name,
       which he has just told. It names no platform. Emulator: a 14 s video with the live forecast, picture and sound in step

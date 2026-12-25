@@ -37,6 +37,9 @@ internal object MatchDayZone {
 object MatchDayHorizon {
     const val FORECAST_DAYS = 10
 
+    /** How many of the coming days at the ground are told, today included. */
+    const val LISTED_DAYS = 5
+
     /** A match counts as over this long after kick-off. */
     val matchLength: Duration = Duration.ofHours(3)
 

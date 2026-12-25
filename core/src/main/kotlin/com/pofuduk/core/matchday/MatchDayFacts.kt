@@ -38,7 +38,7 @@ data class MatchDayFacts(
     /** When the fixtures service last built its data. */
     val fixturesUpdatedAt: Instant,
     val snapshot: WeatherSnapshot? = null,
-    /** Why there is no [snapshot] although the match is inside the forecast. */
+    /** Why there is no [snapshot] although there is a ground. */
     val forecastError: WeatherError? = null,
     val past: PastWeather? = null,
 ) {
@@ -64,6 +64,19 @@ data class MatchDayFacts(
             }
             return snapshot.daily.firstOrNull { it.date.localDate(zone) == date }
         }
+
+    /**
+     * The forecast of the coming days at the ground, today first: [MatchDayHorizon.LISTED_DAYS] of them, or more to reach the
+     * day of a match that is inside the forecast.
+     */
+    internal fun comingDays(now: Instant): List<DailyForecast> {
+        if (ground == null || snapshot == null) return emptyList()
+        val zone = ground.timeZone
+        val today = now.localDate(zone)
+        val match = if (plan == MatchDayPlan.OutOfRange) null else day?.date
+        return snapshot.daily.filter { !it.date.localDate(zone).isBefore(today) }
+            .filterIndexed { index, day -> index < MatchDayHorizon.LISTED_DAYS || (match != null && !day.date.isAfter(match)) }
+    }
 
     companion object {
         fun of(club: Club, answer: NextMatchResponse, catalog: ClubCatalog, now: Instant): MatchDayFacts {

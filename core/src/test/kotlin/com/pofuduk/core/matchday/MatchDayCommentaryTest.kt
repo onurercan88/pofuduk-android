@@ -159,9 +159,8 @@ class MatchDayCommentaryTest {
                 "Bundan önce listemde olmayan bir maç daha olabilir.",
                 "Fenerbahçe deplasmanda, stat Recep Tayyip Erdoğan Stadyumu.",
                 "Hava tahmini maça yaklaşık 10 gün kala geliyor, o zaman tekrar bakalım.",
-                "Stadın çevresinde son 5 gün yağışsız geçti, gündüz en yüksek sıcaklık 9 derece civarındaydı.",
             ),
-            say(f).sentences,
+            say(f).sentences, "the last days say nothing about a match weeks away",
         )
     }
 
@@ -662,7 +661,7 @@ class MatchDayCommentaryTest {
     fun `a day with only a chance names no kind`() {
         val base = facts(fixture(dateOnly = "2026-12-22"))
         val forecast = DailyForecast(midnight("2026-12-22"), 14.6, 15.4, WeatherCondition.CLOUDY, precipitationProbability = 45, precipitationSumMm = 1.0)
-        val f = base.copy(snapshot = snapshot(base, "2026-12-22", days = listOf(forecast)))
+        val f = base.copy(snapshot = snapshot(base, "2026-12-22", hourCount = 0, days = listOf(forecast)))
         assertEquals(
             listOf(
                 "Maç bugün, saati henüz kesinleşmedi.", "Fenerbahçe deplasmanda, stat Recep Tayyip Erdoğan Stadyumu.",
@@ -748,7 +747,7 @@ class MatchDayCommentaryTest {
     @Test
     fun `the last days need five days and every amount for a total`() {
         fun told(amounts: List<Double?>, highs: List<Double>): String? =
-            say(facts(fixture(kickoff = utc("2027-01-10T16:00:00Z"))).copy(past = pastDays(amounts, highs))).sentences.takeIf { it.size == 6 }?.get(5)
+            say(facts(fixture(kickoff = tomorrowEvening)).copy(past = pastDays(amounts, highs))).sentences.takeIf { it.size == 6 }?.get(5)
         assertEquals(
             "Stadın çevresinde son 5 gün neredeyse yağışsız geçti, gündüz en yüksek sıcaklık eksi 3 ile 2 derece arasındaydı.",
             told(listOf(0.0, 0.0, 0.3, 0.2, 0.0), listOf(-3.0, 2.0, 1.0, 0.0, 1.0)),
@@ -758,6 +757,130 @@ class MatchDayCommentaryTest {
             told(listOf(0.0, null, 9.0, 0.0, 0.0), listOf(8.0, 9.0, 10.0, 11.0, 12.0)),
         )
         assertNull(told(List(4) { 5.0 }, listOf(8.0, 9.0, 10.0, 11.0)))
+    }
+
+    @Test
+    fun `the last days are told only when the match is near`() {
+        fun tells(kickoff: String): Boolean {
+            val f = facts(fixture(kickoff = utc(kickoff))).copy(past = pastDays(List(5) { 0.0 }, List(5) { 9.0 }))
+            val told = say(f).sentences.any { "son 5 gün" in it }
+            assertEquals(told, MatchDayCommentary().tellsPastDays(f, now, istanbul))
+            return told
+        }
+        assertTrue(tells("2026-12-22T17:00:00Z"))
+        assertTrue(tells("2026-12-24T17:00:00Z"))
+        assertFalse(tells("2026-12-25T17:00:00Z"))
+        assertFalse(MatchDayCommentary().tellsPastDays(facts(null), now, istanbul))
+    }
+
+    // The coming days
+
+    private class Day(val condition: WeatherCondition, val chance: Int?, val high: Double = 10.0)
+
+    /**
+     * The two sentences about the coming days of a match weeks away; the forecast starts at the ground's [first] day. The
+     * hours are like their day, or only the [wet] ones of today (UTC) when they are given.
+     */
+    private fun coming(
+        days: List<Day>, first: String = "2026-12-22", at: Instant = now, zone: ZoneId = istanbul, home: String = "Kasimpasa",
+        wet: IntRange? = null,
+    ): List<String> {
+        val f = facts(fixture(home = home, kickoff = utc("2027-01-10T16:00:00Z")), at = at)
+        val start = midnight(first, f.ground!!.timeZone)
+        val daily = days.mapIndexed { index, day ->
+            DailyForecast(start.plusSeconds(index * 86_400L), day.high - 6, day.high, day.condition, precipitationProbability = day.chance)
+        }
+        val forecast = snapshot(f, "2026-12-22", days = daily, retrieved = at) { index, hour ->
+            val day = days.getOrNull(Math.floorDiv(hour.time.epochSecond - start.epochSecond, 86_400L).toInt())
+            if (day == null || (wet != null && index !in wet)) hour
+            else hour.copy(condition = day.condition, precipitationProbability = day.chance, precipitationMm = null)
+        }
+        val sentences = say(f.copy(snapshot = forecast), at, zone).sentences
+        return sentences.drop(sentences.indexOfFirst { "10 gün kala" in it } + 1)
+    }
+
+    @Test
+    fun `a match beyond the forecast gets the coming days at the ground`() {
+        val rain = WeatherCondition.RAIN
+        assertEquals(
+            listOf(
+                "Stadın çevresinde önümüzdeki 5 günde gündüz en yüksek sıcaklık 9 ile 15 derece arasında.",
+                "Bugün ve Cuma günü yağış bekleniyor, Cumartesi günü de yağış ihtimali var.",
+            ),
+            coming(
+                listOf(
+                    Day(rain, 80, 12.0), Day(WeatherCondition.CLOUDY, 10, 14.6), Day(WeatherCondition.CLEAR, 0, 9.0), Day(rain, 70, 11.0),
+                    Day(rain, 40, 10.0), Day(WeatherCondition.SNOW, 90, -3.0), Day(rain, 90, 20.0),
+                ),
+            ),
+        )
+        val dry = Day(WeatherCondition.CLEAR, 5)
+        fun rain(vararg days: Day) = coming(days.toList()).last()
+        assertEquals("Yağış beklenmiyor.", rain(dry, dry, dry, dry, dry))
+        assertEquals("Yağış ihtimali düşük.", rain(dry, Day(rain, 10), dry, dry, dry))
+        assertEquals("Yarın yağış ihtimali var.", rain(dry, Day(rain, 40), dry, dry, dry))
+        assertEquals("Cumartesi günü yağış ihtimali var.", rain(dry, dry, dry, dry, Day(WeatherCondition.SNOW, 40, 0.0)))
+        assertEquals("Yarın, Perşembe ve Cuma günü yağış bekleniyor.", rain(dry, Day(rain, 80), Day(rain, 80), Day(rain, 80), dry))
+        assertEquals("Bugün ve yarın yağış bekleniyor.", rain(Day(rain, 80), Day(rain, 80), dry, dry, dry))
+        assertEquals("Her gün yağış bekleniyor.", coming(List(5) { Day(rain, 80) }).last())
+        val possible = Day(rain, 40)
+        val likely = Day(rain, 80)
+        assertEquals("Bugün yağış bekleniyor, yarın da yağış ihtimali var.", rain(likely, possible, dry, dry, dry))
+        assertEquals("Bugün yağış bekleniyor, diğer günlerde de yağış ihtimali var.", rain(likely, possible, possible, possible, possible))
+        assertEquals("Bugün yağış ihtimali var, yarın ve Cuma günü yağış bekleniyor.", rain(possible, likely, dry, likely, dry))
+        assertEquals("Her gün yağış ihtimali var.", rain(possible, possible, possible, possible, possible))
+        assertEquals(emptyList(), coming(listOf(dry)), "one day is no outlook")
+        assertEquals(emptyList(), coming(listOf(dry, dry), first = "2026-12-20"), "days that are over are not told")
+    }
+
+    @Test
+    fun `what is over today is not told as coming`() {
+        // Rain from 06.00 to 10.00 in Istanbul.
+        val dry = Day(WeatherCondition.CLEAR, 0)
+        val days = listOf(Day(WeatherCondition.RAIN, 90, 12.0), dry, Day(WeatherCondition.CLEAR, 0, 9.0), dry, Day(WeatherCondition.RAIN, 45, 9.0))
+        assertEquals(
+            listOf("Stadın çevresinde önümüzdeki 5 günde gündüz en yüksek sıcaklık 9 ile 10 derece arasında.", "Cumartesi günü yağış ihtimali var."),
+            coming(days, at = utc("2026-12-22T18:00:00Z"), wet = 3..7),
+        )
+        assertEquals(
+            listOf(
+                "Stadın çevresinde önümüzdeki 5 günde gündüz en yüksek sıcaklık 9 ile 12 derece arasında.",
+                "Bugün yağış bekleniyor, Cumartesi günü de yağış ihtimali var.",
+            ),
+            coming(days, at = utc("2026-12-22T06:00:00Z"), wet = 3..7),
+        )
+    }
+
+    @Test
+    fun `the likely rain of today is told before a possible storm`() {
+        fun today(fixture: MatchFixture, at: Instant): List<String> {
+            val f = facts(fixture, at = at)
+            val start = midnight("2026-12-22")
+            val days = (0L..1L).map { DailyForecast(start.plusSeconds(it * 86_400), 4.0, 12.0, WeatherCondition.CLEAR, precipitationProbability = 0) }
+            val forecast = snapshot(f, "2026-12-22", condition = WeatherCondition.CLEAR, days = days, retrieved = at) { index, hour ->
+                // Rain from 12.00 to 16.00 in Istanbul, perhaps a storm at 17.00.
+                when (index) {
+                    in 9..12 -> hour.wet(WeatherCondition.RAIN, 80, 1.0)
+                    14 -> hour.wet(WeatherCondition.THUNDERSTORM, 35, 0.5)
+                    else -> hour
+                }
+            }
+            return say(f.copy(snapshot = forecast), at).sentences
+        }
+        val morning = utc("2026-12-22T07:00:00Z")
+        val open = fixture(dateOnly = "2026-12-22")
+        assertEquals("Bugün yağış bekleniyor.", today(fixture(kickoff = utc("2027-01-10T16:00:00Z")), morning).last())
+        assertTrue("Yağmur bekleniyor, ihtimal yüzde 80." in today(open, morning))
+        assertTrue("Bugün hava açık, sıcaklık 4 ile 12 derece arasında." in today(open, utc("2026-12-22T18:00:00Z")))
+    }
+
+    @Test
+    fun `the coming days have no today while the ground has another date`() {
+        // 00.30 on Wednesday in Istanbul, 21.30 on Tuesday in London.
+        val days = listOf(Day(WeatherCondition.RAIN, 80), Day(WeatherCondition.CLEAR, 0), Day(WeatherCondition.RAIN, 80))
+        val night = utc("2026-12-22T21:30:00Z")
+        assertEquals("Salı ve Perşembe günü yağış bekleniyor.", coming(days, at = night, home = "Arsenal").last())
+        assertEquals("Bugün ve Perşembe günü yağış bekleniyor.", coming(days, at = night, zone = ZoneId.of("Europe/London"), home = "Arsenal").last())
     }
 
     // Voice

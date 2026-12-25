@@ -28,6 +28,7 @@ import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /** The fixtures Worker's client and the service that puts "Maç günü" together; the twin of the iOS `MatchDayServiceTests`. */
@@ -294,7 +295,7 @@ class MatchDayServiceTest {
     }
 
     @Test
-    fun `no weather is asked without a match, a ground or a forecast that reaches it`() = runTest {
+    fun `no weather is asked without a match or a ground, and no last days for a match weeks away`() = runTest {
         val matches = listOf(
             null, fixture(home = "Bodø/Glimt", kickoff = utc("2026-12-23T17:00:00Z")), fixture(kickoff = utc("2026-12-22T05:00:00Z")),
         )
@@ -305,8 +306,12 @@ class MatchDayServiceTest {
         }
         val far = Setup(fixture(kickoff = utc("2027-01-10T16:00:00Z")))
         val report = far.report()
-        assertEquals(listOf(0, 1), listOf(far.weather.asked.size, far.past.asked.size))
-        assertNull(report.facts.forecastError)
+        assertEquals(listOf(1, 0), listOf(far.weather.asked.size, far.past.asked.size))
+        assertNotNull(report.facts.snapshot)
+        far.weather.error = WeatherException(WeatherError.RATE_LIMITED)
+        val failed = far.report()
+        assertEquals(WeatherError.RATE_LIMITED, failed.facts.forecastError)
+        assertEquals(report.briefing.sentences, failed.briefing.sentences, "the match has no forecast yet in any case")
     }
 
     // The Worker's client

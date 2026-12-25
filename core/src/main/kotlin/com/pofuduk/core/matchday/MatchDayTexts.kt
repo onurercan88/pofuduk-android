@@ -28,8 +28,8 @@ object MatchDayTexts {
     const val TELL = "Pofuduk anlatsın"
     const val FORECAST_TITLE = "Stadın havası"
     const val COMMENT_TITLE = "Pofuduk'un yorumu"
-    const val PAST_TITLE = "Stadın çevresinde son günler"
-    const val PAST_NOTE = "Hava modelinin hesabıdır, stattaki bir istasyonun ölçümü değildir."
+    const val COMING_TITLE = "Stadın çevresinde önümüzdeki günler"
+    const val COMING_NOTE = "İleriki günlerin tahmini değişebilir."
     const val DISCLAIMER = "Maçların günü ve saati değişebilir, bazı lig ve kupa maçları listede olmayabilir. Pofuduk'un kulüplerle bir bağlantısı yoktur."
 
     /** "Maç bilgisi güncellemesi: 22 Aralık 09.00" */
