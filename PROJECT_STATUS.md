@@ -383,11 +383,11 @@ Updated: 2026-11-20
       hint in the settings, release notes). Uploaded by the owner and sent to Google review for the closed track on
       2026-12-24 14:42 (33.9 MB per phone instead of 27.5; no phone lost). Passed review, available to the testers since 15:18
       the same day. **Code 22 is used up.**
-- [ ] 1.0.25 (code 26; the videos end with the invitation): signed bundle built 2026-12-25 (52.7 MB, jar verified; `:core:test`
+- [x] 1.0.25 (code 26; the videos end with the invitation): signed bundle built 2026-12-25 (52.7 MB, jar verified; `:core:test`
       1304, 0 failed, 4 skipped; Android CI green on the same code; independent check of package and code: nothing found).
       Release APK checked on the emulator as an update over 1.0.24 (video with the new ending, share sheet, no crash), not on
       a phone. Uploaded by the owner and sent to Google review for the closed track on 2026-12-25 16:21 (34 MB per phone, no phone
-      lost). **Code 26 is used up.** For a public release the note also has to tell what was new in 1.0.24 (the public one is 1.0.23)
+      lost). Passed review, available to the testers since 16:52. **Code 26 is used up.** For a public release the note also has to tell what was new in 1.0.24 (the public one is 1.0.23)
 - [x] 1.0.24 (code 25; umbrella, hail and thunderstorm wording): signed bundle built 2026-12-25 (52.7 MB, jar verified; `:core:test`
       1304, 0 failed, 4 skipped; Android CI green on the same code). Release APK checked on the emulator as an update over 1.0.23
       (own voice, no second introduction, live answers for İstanbul, Muğla and Bodrum, no crash), not on a phone; no storm
