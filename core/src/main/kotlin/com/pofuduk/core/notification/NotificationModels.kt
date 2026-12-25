@@ -71,6 +71,7 @@ data class NotificationPreferences(
     fun allows(category: NotificationCategory): Boolean = isEnabled && category in enabledCategories
 }
 
+@Serializable
 data class PlannedNotification(
     /** Stable dedup key (category + place + event hour). */
     val id: String,

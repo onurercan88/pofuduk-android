@@ -49,6 +49,10 @@ Updated: 2026-11-20
       auto-speak, morning notification, categories, lead time, probability, quiet hours, planned list, honest "how it works")
 - [x] Emulator (clock moved by hand): permission asked only when turned on; storm at 16.00 → alarms for 15.30 → notification
       delivered inside the 10-min window, second alarm skipped ("already shown"); morning greeting spoken at 08.00
+- [x] 2026-12-25 (owner: "günaydın bildirimi iOS'ta düzgün çalışmıyor olabilir"): the next 7 mornings are planned at once, without a
+      forecast too; up to 3 h late instead of 30 min; alarms set again after a restart or a new time zone (`RestartReceiver`); channel
+      with sound (`pofuduk.good_morning`); the switch shows whether it really comes. Emulator: delivered, a second time chosen the
+      same day, asleep (Doze), after a restart, permission taken and given back. Details: iOS `NOTIFICATIONS.md`
 - [x] Fixes found while testing: replanning no longer cancels due-but-undelivered (in-flight) alarms; notification texts use clock
       times on Android (`RainNotificationEngine(relativeTimes = false)`) because delivery may shift; "denied" note only after asking;
       Android wording for denied location (no IP option)
@@ -423,6 +427,15 @@ Updated: 2026-11-20
       hava güneşli mi?" got no word on the sky. Of several clauses the asking one counts ("Saat 3'te toplantım var, akşam yağmur
       yağacak mı?"); "saat 8'de" in the afternoon is 20.00, and "sabah" asked from 18.00 on is tomorrow's. 9260
       answers identical to iOS; 1339 core tests. Not covered (as before): hours in words ("saat yedide"), questions about yesterday
+- [x] An independent check of the above (2026-12-25; same as iOS; for 1.0.26) found more questions whose time was misread,
+      so the reading was rebuilt around clauses and spans (ARCHITECTURE.md, "The time in a question"). New:
+      from/until/between and trips are answered for exactly those hours ("8'den sonra", "sabah 8'de çıkacağım, akşam 6'da
+      döneceğim"), several days together ("cumaya kadar", "cuma gidip pazar döneceğim"), "haftaya cuma", the later rain of
+      the day, fog in the weather of the asked hours, clothes for the asked hours; two days told one after the other, the
+      days of a week, dates in numbers, "3 saat sonra", an hour after an evening. A second check asked 960 more: people's
+      plans around the question, "2,5 saat sonra", three days in a row, night shifts. Both platforms: 5542 questions at 8
+      times of day, 89856 answers identical in Swift and Kotlin. Not covered: hours in words ("saat yedide"), questions
+      about yesterday.
 - [x] "Maç Günü" lists the ground's today and the coming days instead of the last five (2026-12-25, owner's report with a phone
       video; same as iOS; decision in the iOS repo's MATCHDAY.md; after 1.0.25). The last five days stay as one sentence when the
       match is less than 3 days away. Emulator: Fenerbahçe's match of 16 January with the live forecast

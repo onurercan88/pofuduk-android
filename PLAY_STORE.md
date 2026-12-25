@@ -37,6 +37,13 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap.
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.26**
+Maç Günü artık ileriye bakıyor: Stadın çevresinde geçmiş günlerin yerine bugünün ve önümüzdeki günlerin havasını görürsün.
+
+Pofuduk sorduğun zamanı daha iyi anlıyor. "Akşam saat 8'de" dediğinde saat 20.00'ye, akşam "Sabah yağmur var mı?" dediğinde yarın sabaha bakar. "Sabah 8'de çıkıp akşam 6'da döneceğim, şemsiye lazım mı?" ya da "Cumaya kadar yağmur var mı?" diye de sorabilirsin.
+
+Günaydın bildirimi artık sesli geliyor; telefonunu yeniden başlatsan da kaybolmuyor.
+
 **1.0.25, herkese açık sürüm (öncekisi 1.0.23)**
 Pofuduk'tan Video Gönder: Videoların sonu değişti. Pofuduk artık videonun sonunda gülmüyor, videoyu alan kişiye "Beni telefonuna ücretsiz yükleyebilirsin!" diyor.
 Yağış anlatımı daha anlaşılır: Şu an yağıyorsa ve yağış sonra yeniden başlayacaksa ikisini bağlıyor. Gelecek olan karsa kar, doluysa dolu diyor. Dolu ve gök gürültülü sağanak uyarısı da kendi saatini söylüyor. "Akşam yağmur var mı?" gibi sorularda yalnızca sorduğun saatleri anlatıyor.

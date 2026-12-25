@@ -294,12 +294,20 @@ fun SettingsDialog(
                         }
                     }
                     SwitchRow("Otomatik konuşsun", morning.speaksAutomatically) { on -> coordinator.updateMorning { it.copy(speaksAutomatically = on) } }
-                    SwitchRow("Bildirim olarak da gönder", morning.sendsNotification) { on ->
+                    SwitchRow("Bildirim olarak da gönder", state.sendsMorningNotification) { on ->
                         if (on) withPermission { coordinator.setMorningNotification(true) } else coordinator.setMorningNotification(false)
                     }
+                    if (!state.permissionGranted && state.askedBefore) {
+                        Note("Bildirim izni kapalı; bildirim gönderilemez.")
+                        PillButton("Bildirim ayarlarını aç", openNotificationSettings, primary = false)
+                    } else if (state.isMorningBlocked) {
+                        Note("Bu bildirim telefonunun ayarlarında kapalı. \"Pofuduk Günaydın\" türünü oradan açabilirsin.")
+                        PillButton("Bildirim ayarlarını aç", openNotificationSettings, primary = false)
+                    }
                     Note(
-                        "Otomatik konuşma ya da ses kapalıysa günaydın mesajı yazı olarak gösterilir. Bildirim seçtiğin saatte gelir, " +
-                            "sessiz saatlerden etkilenmez ve o anki en son tahmine göre hazırlanır.",
+                        "Otomatik konuşma ya da ses kapalıysa günaydın mesajı yazı olarak gösterilir. Bildirim seçtiğin saatte gelir (birkaç " +
+                            "dakika kayabilir) ve sessiz saatlerden etkilenmez. Telefonundaki son tahmine göre hazırlanır; tahmin eskiyse " +
+                            "yalnızca günaydın der.",
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Text("Konum: ${placeName ?: "Henüz seçilmedi"}", color = palette.ink, modifier = Modifier.weight(1f))

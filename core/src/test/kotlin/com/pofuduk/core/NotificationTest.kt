@@ -25,6 +25,9 @@ import com.pofuduk.core.notification.RainNotificationEngine
 import com.pofuduk.core.notification.StoredNotificationLog
 import com.pofuduk.core.store.InMemoryKeyValueStore
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -232,21 +235,74 @@ class MorningBriefingTest {
         assertTrue(briefing(Scenario.SNOWY, 8).fullText.contains("mont"))
     }
 
-    @Test fun notificationScheduledForNextBriefingTime() {
-        val evening = TestClock.date(21)
-        val snap = MockWeatherData.snapshot(Scenario.RAINY_AFTERNOON, evening)
-        val n = assertNotNull(engine.notification(snap, MorningBriefingSettings(sendsNotification = true), evening))
-        assertEquals(TestClock.date(7, 30, day = 15), n.fireDate)
-        assertEquals("morningBriefing-2026-11-15", n.id)
-        assertTrue(n.body.contains("Kaynak:"))
-        assertTrue(n.body.contains("Yağış ihtimali"))
+    private fun settings(minute: Int = 7 * 60 + 30) = MorningBriefingSettings(sendsNotification = true, minuteOfDay = minute)
+
+    private fun real(scenario: Scenario, now: Instant) = MockWeatherData.snapshot(scenario, now).copy(source = WeatherDataSource.OPEN_METEO)
+
+    /** Who opens the app at eight every morning was never told anything: the forecast was too old for the next one. */
+    @Test fun theNextMorningsAreScheduledAtOnce() {
+        val now = TestClock.date(8)
+        val mornings = engine.notifications(real(Scenario.RAINY_AFTERNOON, now), settings(), now, tz)
+        assertEquals((15..21).map { TestClock.date(7, 30, day = it) }, mornings.map { it.fireDate })
+        assertEquals("morningBriefing-2026-11-15-450", mornings.first().id)
+        assertEquals(7, mornings.map { it.id }.toSet().size)
+        // Tomorrow's tells the forecast and when it was made; the later ones claim nothing about the weather.
+        val body = mornings[0].body
+        assertTrue(body.startsWith("Bugün ") && body.contains("Yağış ihtimali"), body)
+        assertTrue(body.endsWith("tahmini, dün 08.00 itibarıyla."), body)
+        assertEquals(setOf(MorningBriefingEngine.REMINDER), mornings.drop(1).map { it.body }.toSet())
     }
 
-    @Test fun noNotificationWhenOffOrForecastTooOld() {
+    @Test fun todaysMorningIsStillToCome() {
+        val now = TestClock.date(6)
+        val snap = real(Scenario.SUNNY, now)
+        val mornings = engine.notifications(snap, settings(), now, tz)
+        assertEquals(TestClock.date(7, 30), mornings.first().fireDate)
+        assertEquals(7, mornings.size)
+        assertTrue(mornings[0].body.endsWith("tahmini, 06.00 itibarıyla."), mornings[0].body)
+        assertTrue(mornings[1].body.endsWith("tahmini, dün 06.00 itibarıyla."), mornings[1].body)
+        assertEquals(MorningBriefingEngine.REMINDER, mornings[2].body)
+        // At the very minute it is tomorrow's.
+        assertEquals(TestClock.date(7, 30, day = 15), engine.notifications(snap, settings(), TestClock.date(7, 30), tz).first().fireDate)
+    }
+
+    @Test fun nothingIsToldFromAnOldForecast() {
         val evening = TestClock.date(21)
-        val snap = MockWeatherData.snapshot(Scenario.SUNNY, evening)
-        assertNull(engine.notification(snap, MorningBriefingSettings(), evening), "Text notification is opt-in")
-        val old = snap.copy(retrievedAt = TestClock.date(9)) // ~22.5 h before 07:30 tomorrow
-        assertNull(engine.notification(old, MorningBriefingSettings(sendsNotification = true), evening))
+        val snap = real(Scenario.SUNNY, evening)
+        assertTrue(engine.notifications(snap, MorningBriefingSettings(), evening, tz).isEmpty(), "Opt-in")
+        assertTrue(engine.notifications(snap, settings().copy(isEnabled = false), evening, tz).isEmpty())
+        fun first(snapshot: WeatherSnapshot?) = engine.notifications(snapshot, settings(), evening, tz).first().body
+        assertEquals(MorningBriefingEngine.REMINDER, first(null))
+        assertEquals(MorningBriefingEngine.REMINDER, first(snap.copy(retrievedAt = TestClock.date(23, day = 13))), "Two days before that morning")
+        assertTrue("dün 00.00" in first(snap.copy(retrievedAt = TestClock.date(0))))
+        assertEquals(MorningBriefingEngine.REMINDER, first(snap.copy(source = WeatherDataSource.DEMO)))
+    }
+
+    /** Android delivers within minutes: what is on its way is dropped when the time was changed or the switch turned off. */
+    @Test fun aMorningOnItsWayBelongsToTheSettings() {
+        val id = engine.notifications(null, settings(), TestClock.date(6), tz).first().id
+        assertTrue(MorningBriefingEngine.isWanted(id, settings()))
+        assertFalse(MorningBriefingEngine.isWanted(id, settings(7 * 60 + 45)))
+        assertFalse(MorningBriefingEngine.isWanted(id, MorningBriefingSettings()))
+        assertFalse(MorningBriefingEngine.isWanted(id, settings().copy(isEnabled = false)))
+    }
+
+    /** The phone wakes its owner by its own clock, wherever the place on the screen is. */
+    @Test fun theClockOfThePhoneCounts() {
+        val berlin = ZoneId.of("Europe/Berlin")
+        val evening = TestClock.date(21)
+        val first = engine.notifications(real(Scenario.SUNNY, evening), settings(), evening, berlin).first()
+        assertEquals(TestClock.date(9, 30, day = 15), first.fireDate)
+        assertTrue("dün 19.00" in first.body, first.body)
+        // The night the clocks change (25 October 2026) keeps half past seven.
+        val before = LocalDateTime.of(2026, 10, 24, 12, 0).atZone(berlin).toInstant()
+        val times = engine.notifications(null, settings(), before, berlin).map { it.fireDate.atZone(berlin).toLocalTime() }
+        assertEquals(setOf(LocalTime.of(7, 30)), times.toSet())
+        // Cairo's clocks go from midnight to one (30 April 2027): that day is still a day.
+        val cairo = ZoneId.of("Africa/Cairo")
+        val friday = LocalDateTime.of(2027, 4, 30, 18, 0).atZone(cairo).toInstant()
+        val bodies = engine.notifications(real(Scenario.SUNNY, friday), settings(), friday, cairo).map { it.body }
+        assertTrue("dün 18.00" in bodies[0], bodies[0])
+        assertEquals(MorningBriefingEngine.REMINDER, bodies[1])
     }
 }

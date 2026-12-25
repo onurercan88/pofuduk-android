@@ -16,6 +16,8 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Opt-in weather notifications (Android 13+ asks when the user turns them on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The alarms of the notifications are set again after the phone was switched on (WorkManager asks for it too). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Android 11+: lets the app see the installed TextToSpeech engine. -->
     <queries>
@@ -49,6 +51,12 @@
             </intent-filter>
         </activity>
         <receiver android:name=".notifications.NotificationReceiver" android:exported="false" />
+        <receiver android:name=".notifications.RestartReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- "Pofuduk'tan Video Gönder": lets the app the user picks read the one video they share. -->
         <provider
             android:name="androidx.core.content.FileProvider"

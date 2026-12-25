@@ -7,6 +7,7 @@ import com.pofuduk.core.model.WeatherSnapshot
 import com.pofuduk.core.notification.MorningBriefingEngine
 import com.pofuduk.core.notification.MorningBriefingSettings
 import com.pofuduk.core.notification.MorningBriefingStore
+import com.pofuduk.core.notification.NotificationCategory
 import com.pofuduk.core.notification.NotificationPlanner
 import com.pofuduk.core.notification.NotificationPreferenceStore
 import com.pofuduk.core.notification.NotificationPreferences
@@ -24,10 +25,16 @@ data class NotificationState(
     val preferences: NotificationPreferences,
     val morning: MorningBriefingSettings,
     val permissionGranted: Boolean,
+    /** The morning alone is switched off in the Android settings. */
+    val isMorningBlocked: Boolean = false,
     /** The user already tried to turn notifications on (so a missing permission means "denied", not "not asked"). */
     val askedBefore: Boolean = false,
+    /** For the settings screen: of the mornings only the next one. */
     val lastPlanned: List<PlannedNotification> = emptyList(),
-)
+) {
+    /** Whether the morning notification really comes: it needs the switch of all notifications and the permission too. */
+    val sendsMorningNotification: Boolean get() = morning.sendsNotification && preferences.isEnabled && permissionGranted && !isMorningBlocked
+}
 
 /** Glue between preferences, the core planner and the alarm scheduler (shared by UI and background refresh). */
 class NotificationCoordinator(private val context: Context, private val kv: KeyValueStore) {
@@ -55,7 +62,7 @@ class NotificationCoordinator(private val context: Context, private val kv: KeyV
     fun updateMorning(change: (MorningBriefingSettings) -> MorningBriefingSettings) {
         _state.update { it.copy(morning = change(it.morning)) }
         morningStore.save(_state.value.morning)
-        replan()
+        replan(morningsOnly = true)
     }
 
     /** Turning on the morning text notification also turns notifications on (permission asked by the UI first). */
@@ -83,8 +90,12 @@ class NotificationCoordinator(private val context: Context, private val kv: KeyV
         replan()
     }
 
+    /** The permission may have changed in the Android settings. */
     fun refreshPermission() {
-        _state.update { it.copy(permissionGranted = NotificationChannels.permissionGranted(context)) }
+        val s = _state.value
+        if (NotificationChannels.permissionGranted(context) != s.permissionGranted || isMorningBlocked() != s.isMorningBlocked) {
+            replan(morningsOnly = lastSnapshot?.isStale(Instant.now()) ?: true)
+        }
     }
 
     /** Call after every fresh real forecast (foreground load or background refresh). Demo data plans nothing. */
@@ -103,20 +114,38 @@ class NotificationCoordinator(private val context: Context, private val kv: KeyV
         lastSnapshot = null
         _state.update { NotificationState(NotificationPreferences(), MorningBriefingSettings(), NotificationChannels.permissionGranted(context)) }
         replan()
+        scheduler.forget()
     }
+
+    private fun isMorningBlocked() = NotificationChannels.isBlocked(context, NotificationCategory.MORNING_BRIEFING)
 
     private companion object {
         const val ASKED = "pofuduk.notificationsAsked"
     }
 
+    /** The time zone of the phone has changed: the mornings would come at the old hour. */
+    fun onTimeZoneChanged() = replan(morningsOnly = true)
+
+    /**
+     * A change that has nothing to do with the weather is [morningsOnly]: the forecast at hand may be too old to plan the
+     * pending rain again.
+     */
     @Synchronized
-    private fun replan() {
+    private fun replan(morningsOnly: Boolean = false) {
         val granted = NotificationChannels.permissionGranted(context)
         val s = _state.value
         val now = Instant.now()
-        val planned = planner.plan(lastSnapshot, lastWarnings, s.preferences, s.morning, granted, log, now)
-        // Without a fresh forecast in this process keep what is scheduled, unless notifications were switched off.
-        if (lastSnapshot != null || !s.preferences.isEnabled || !granted) scheduler.replacePending(planned, now)
-        _state.update { it.copy(permissionGranted = granted, lastPlanned = if (lastSnapshot != null) planned else it.lastPlanned) }
+        val isOn = s.preferences.isEnabled && granted
+        val blocked = isMorningBlocked()
+        val morning = if (blocked) s.morning.copy(sendsNotification = false) else s.morning
+        val othersStay = morningsOnly && isOn // switched off, everything goes
+        val planned = planner.plan(lastSnapshot, lastWarnings, s.preferences, morning, granted, log, now, ZoneId.systemDefault(), othersStay)
+        scheduler.replacePending(planned, othersStay, now) {
+            isOn && (it.category != NotificationCategory.MORNING_BRIEFING || MorningBriefingEngine.isWanted(it.id, morning))
+        }
+        _state.update { state ->
+            val kept = if (othersStay) state.lastPlanned.filter { it.category != NotificationCategory.MORNING_BRIEFING } else emptyList()
+            state.copy(permissionGranted = granted, isMorningBlocked = blocked, lastPlanned = kept + NotificationPlanner.listed(planned))
+        }
     }
 }

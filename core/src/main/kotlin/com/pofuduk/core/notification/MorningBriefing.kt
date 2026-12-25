@@ -28,7 +28,9 @@ import com.pofuduk.core.util.roundedInt
 import com.pofuduk.core.util.secondsSince
 import kotlinx.serialization.Serializable
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** "Pofuduk Günaydın" settings, stored on device. */
@@ -60,8 +62,6 @@ class MorningBriefingEngine(
     val thresholds: WeatherThresholds = WeatherThresholds.DEFAULT,
     /** Morning greeting window ends at this local hour. */
     val morningEndsHour: Int = 12,
-    /** A briefing notification is only scheduled if the forecast is at most this old at delivery time (seconds). */
-    val maxForecastAgeAtDeliverySeconds: Double = 18.0 * 3600,
 ) {
     /** True between the chosen time and noon, once per day. */
     fun shouldGreet(now: Instant, settings: MorningBriefingSettings, zone: ZoneId): Boolean {
@@ -169,30 +169,53 @@ class MorningBriefingEngine(
 
     // Notification
 
-    /** Next morning-briefing notification (today if the time hasn't passed, else tomorrow), from daily data. */
-    fun notification(snapshot: WeatherSnapshot, settings: MorningBriefingSettings, now: Instant): PlannedNotification? {
-        if (!settings.isEnabled || !settings.sendsNotification) return null
-        val zone = snapshot.place.timeZone
-        var fire = now.localDate(zone).atStartOfDay(zone).plusMinutes(settings.minuteOfDay.toLong())
-        if (!fire.toInstant().isAfter(now)) fire = fire.plusDays(1)
-        val fireInstant = fire.toInstant()
-        // Too old by delivery time → don't promise anything.
-        if (fireInstant.secondsSince(snapshot.retrievedAt) > maxForecastAgeAtDeliverySeconds) return null
-        val day = snapshot.daily.firstOrNull { it.date.isSameDay(fireInstant, zone) } ?: return null
+    /**
+     * The coming mornings at the chosen time of the phone's clock ([zone]). A morning whose forecast is from that day or
+     * the day before tells it, with the time it was made; the others only say good morning and claim nothing.
+     */
+    fun notifications(snapshot: WeatherSnapshot?, settings: MorningBriefingSettings, now: Instant, zone: ZoneId): List<PlannedNotification> {
+        if (!settings.isEnabled || !settings.sendsNotification) return emptyList()
+        val time = LocalTime.of(settings.minuteOfDay / 60, settings.minuteOfDay % 60)
+        return (0..MORNINGS_AHEAD).mapNotNull { offset ->
+            // By the clock, also on the day the clocks change.
+            val fire = now.localDate(zone).plusDays(offset.toLong()).atTime(time).atZone(zone).toInstant()
+            if (!fire.isAfter(now)) return@mapNotNull null
+            PlannedNotification(
+                // The minute is part of the id: a time changed after today's notification is a new one.
+                "morningBriefing-${dayKey(fire, zone)}-${settings.minuteOfDay}", NotificationCategory.MORNING_BRIEFING,
+                fire, "Günaydın! ☀️", forecastText(snapshot, fire, zone) ?: REMINDER, false,
+            )
+        }.take(MORNINGS_AHEAD)
+    }
 
+    /** Null when the forecast is older than the day before, or does not reach that day. */
+    private fun forecastText(snapshot: WeatherSnapshot?, fire: Instant, zone: ZoneId): String? {
+        if (snapshot == null || snapshot.source == WeatherDataSource.DEMO) return null
+        // The day of the phone's calendar, looked up in the place's.
+        val date = fire.localDate(zone)
+        val days = ChronoUnit.DAYS.between(snapshot.retrievedAt.localDate(zone), date)
+        if (days !in 0..1) return null
+        val day = snapshot.daily.firstOrNull { it.date.localDate(snapshot.place.timeZone) == date } ?: return null
         var body = "Bugün ${TurkishFormatting.temperature(day.minTemperature).replace(" derece", "")} ile " +
             "${TurkishFormatting.temperature(day.maxTemperature)} arası, ${TurkishFormatting.conditionName(day.condition)}."
         val prob = day.precipitationProbability
         if (prob != null && prob >= thresholds.possiblePrecipitationProbability) body += " Yağış ihtimali %$prob."
-        body += " Ayrıntılar için Pofuduk'u aç. Kaynak: ${snapshot.source.attribution} tahmini, " +
-            "${TurkishFormatting.clockTime(snapshot.retrievedAt, zone)} itibarıyla."
-        return PlannedNotification(
-            "morningBriefing-${dayKey(fireInstant, zone)}", NotificationCategory.MORNING_BRIEFING,
-            fireInstant, "Günaydın! ☀️", body, false,
-        )
+        val time = (if (days == 1L) "dün " else "") + TurkishFormatting.clockTime(snapshot.retrievedAt, zone)
+        return "$body Ayrıntılar için Pofuduk'u aç. Kaynak: ${snapshot.source.attribution} tahmini, $time itibarıyla."
     }
 
     companion object {
+        /**
+         * How many mornings are scheduled ahead. Nothing guarantees that the app gets to run in between, so the next
+         * morning may not wait for a fresh forecast; after a week without the app the notifications end.
+         */
+        const val MORNINGS_AHEAD = 7
+        /** Whether a morning that is already on its way still belongs to [settings] (the time may have been changed since). */
+        fun isWanted(id: String, settings: MorningBriefingSettings): Boolean =
+            settings.isEnabled && settings.sendsNotification && id.endsWith("-${settings.minuteOfDay}")
+
+        internal const val REMINDER = "Bugün hava nasıl olacak? Pofuduk'u aç, sana anlatsın."
+
         fun dayKey(instant: Instant, zone: ZoneId): String {
             val d = instant.localDate(zone)
             return String.format(Locale.ROOT, "%04d-%02d-%02d", d.year, d.monthValue, d.dayOfMonth)
