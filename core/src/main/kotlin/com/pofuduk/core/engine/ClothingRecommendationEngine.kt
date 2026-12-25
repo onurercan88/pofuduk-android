@@ -188,7 +188,19 @@ class ClothingRecommendationEngine(
             sentences += "$label hava $tempText civarında ama rüzgâr nedeniyle daha serin, " +
                 "${TurkishFormatting.temperature(coldFL)} gibi hissedilebilir."
         } else if (layers) {
-            sentences += "$label sabahla gün ortası arasında belirgin bir sıcaklık farkı var."
+            val warmest = feels.indexOf(warmFL)
+            sentences += if (warmFL - feels.take(warmest + 1).min() >= rules.layeringSpread) {
+                "$label sabahla gün ortası arasında belirgin bir sıcaklık farkı var."
+            } else {
+                // It gets colder from the warmest hour on (asked in the afternoon, or a cold front): said by when it does.
+                val colder = hours.indices.first { it > warmest && warmFL - feels[it] >= rules.layeringSpread }
+                val time = when {
+                    isToday && now.hour(zone) >= EVENING_HOUR -> "ilerleyen saatlerde"
+                    hours[colder].time.hour(zone) < LATE_AFTERNOON_HOUR -> "gün içinde"
+                    else -> "akşama doğru"
+                }
+                "$label $time hava belirgin şekilde serinleyecek."
+            }
         }
         sentences += mainAdvice(coldFL, layers, label, hasLeadIn = sentences.isNotEmpty())
         if (precipitation?.kind == PrecipitationKind.SNOW) sentences += "Kar beklendiği için su geçirmez bir bot iyi olur."
@@ -231,5 +243,11 @@ class ClothingRecommendationEngine(
         coldFL < rules.warm -> "ince bir mont veya sweatshirt tercih edebilirsin"
         coldFL < rules.hot -> "tişört gibi hafif bir üst yeterli olur"
         else -> "hafif ve açık renkli kıyafetler tercih edebilirsin"
+    }
+
+    private companion object {
+        /** A drop before this hour is said to come during the day, from it on towards the evening. */
+        const val LATE_AFTERNOON_HOUR = 16
+        const val EVENING_HOUR = 18
     }
 }

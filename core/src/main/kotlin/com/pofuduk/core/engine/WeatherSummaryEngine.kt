@@ -277,6 +277,13 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
         return run
     }
 
+    /** When a likely period told for some hours of the day really ends: it may go on after the last of them. */
+    internal fun endOfLikelyRain(p: PrecipitationOutlook, hourly: List<HourlyForecast>): Instant {
+        var end = p.end
+        for (hour in hourly) if (hour.time == end && isLikelyWet(hour)) end = end.plusSeconds(3600)
+        return end
+    }
+
     /**
      * Prefers the first *likely* period; only if none exists reports a *possible* period.
      * Possible hours are never merged into a likely period (that would overstate duration).

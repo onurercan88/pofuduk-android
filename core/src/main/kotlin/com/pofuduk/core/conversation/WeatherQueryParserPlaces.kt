@@ -111,16 +111,12 @@ private fun WeatherQueryParser.isQuestionWord(token: String): Boolean {
     val joined = " $token "
     fun has(phrases: Array<String>) = phrases.any { joined.contains(" $it") }
     if (resolveTopic(listOf(token), null, ::has).first != WeatherTopic.UNKNOWN) return true
-    return parseDate(listOf(token), ::has) != null || parseDayPart(listOf(token), ::has) != null
+    return isDayWord(token)
 }
 
 /** A day, a month or a word like "hava": never a name, apostrophe or not ("Cumartesi'ye", "Kasım'da"). */
-private fun WeatherQueryParser.isCalendarOrFiller(token: String): Boolean {
-    val joined = " $token "
-    fun has(phrases: Array<String>) = phrases.any { joined.contains(" $it") }
-    return isStructural(token) || token in WeatherQueryParser.weatherWords ||
-        parseDate(listOf(token), ::has) != null || parseDayPart(listOf(token), ::has) != null
-}
+private fun WeatherQueryParser.isCalendarOrFiller(token: String): Boolean =
+    isStructural(token) || token in WeatherQueryParser.weatherWords || isDayWord(token)
 
 /** A word that belongs to asking about the weather or to everyday speech: not a name. */
 private fun WeatherQueryParser.isEverydayWord(token: String): Boolean =

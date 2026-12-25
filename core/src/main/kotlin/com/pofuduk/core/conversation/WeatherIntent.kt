@@ -22,8 +22,16 @@ sealed interface DayPart {
     data object Noon : DayPart { override val hours = 11..14 }
     data object Afternoon : DayPart { override val hours = 12..17 }
     data object Evening : DayPart { override val hours = 18..22 }
+    /** Goes on after midnight, until [SMALL_HOURS] of the next day are over. */
     data object Night : DayPart { override val hours = 21..23 }
     data class Hour(val hour: Int) : DayPart { override val hours get() = hour..hour }
+    /** "Gece saat 2'de": one of the [SMALL_HOURS] of the night that begins on the day. */
+    data class NightHour(val hour: Int) : DayPart { override val hours get() = hour..hour }
+
+    companion object {
+        /** After midnight, before morning. */
+        val SMALL_HOURS = 0..5
+    }
 }
 
 enum class WeatherTopic {
@@ -58,6 +66,21 @@ enum class WeatherTopic {
     val looksAheadWhenUndated: Boolean get() = this == SNOW || this == SUNNY || this == HAIL || this == THUNDER
 }
 
+/** What a time without a day stands for once it is over today; the engine knows the clock, the parser does not. */
+enum class LaterTime {
+    /** "Bugün saat 8'de": the evening's eight. */
+    EVENING,
+
+    /** "Saat 8'de": the evening's, and after that tomorrow morning's. */
+    EVENING_OR_TOMORROW,
+
+    /** "Sabah", "sabah 9'dan akşam 6'ya kadar": tomorrow's when it is asked in the evening. */
+    TOMORROW,
+
+    /** "Sabah 6'ya kadar": the night when it is asked in the evening. */
+    TONIGHT,
+}
+
 /** Parsed from one utterance. Null fields mean "not mentioned" (may be inherited from context). */
 data class WeatherIntent(
     val topic: WeatherTopic,
@@ -76,6 +99,10 @@ data class WeatherIntent(
     val placeMentionIsGuess: Boolean = false,
     /** The question says "ne zaman". */
     val asksWhen: Boolean = false,
+    /** The question says from when or until when ("akşama kadar"): the part of the day asked about before is not kept. */
+    val namesSpan: Boolean = false,
+    /** What is meant instead when the time asked about is over. */
+    val later: LaterTime? = null,
 )
 
 /** Intent after merging with conversation context; ready to be answered. */
@@ -95,6 +122,10 @@ data class ResolvedQuery(
     val placeMentionIsGuess: Boolean = false,
     /** A day was named, in this question or the one it follows up. */
     val datePhrased: Boolean = false,
+    /** [dayPart] comes from the question before, not from this one. */
+    val dayPartInherited: Boolean = false,
+    /** As in [WeatherIntent], for the time in effect. */
+    val later: LaterTime? = null,
 ) {
     /** No day and no part of the day was asked about: the coming days may be searched. */
     val looksAhead: Boolean get() = !datePhrased && dayPart == null

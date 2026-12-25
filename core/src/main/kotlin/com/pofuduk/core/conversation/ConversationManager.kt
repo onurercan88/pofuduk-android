@@ -16,7 +16,8 @@ class WeatherIntentResolver {
         // "Yarın hava nasıl?" → "Kar ne zaman yağacak?": asking when is not asking about tomorrow.
         val keepsDay = inherit && !(intent.asksWhen && topic.looksAheadWhenUndated)
         val date = intent.date ?: if (keepsDay) context!!.date else DateReference.Today
-        val dayPart = intent.dayPart ?: if (keepsDay && intent.date == null) context!!.dayPart else null
+        val inheritsTime = keepsDay && intent.date == null && intent.dayPart == null && !intent.namesSpan
+        val dayPart = if (inheritsTime) context!!.dayPart else intent.dayPart
         // A place named in the question replaces the one of the conversation. A name that is only a guess does not:
         // until the app finds it, the conversation's place stays.
         val namesPlace = intent.province != null || intent.namedPlace != null ||
@@ -27,6 +28,8 @@ class WeatherIntentResolver {
         return ResolvedQuery(
             topic, date, dayPart, province, namedPlace = namedPlace, placeMention = intent.placeMention,
             placeMentionIsGuess = intent.placeMentionIsGuess, datePhrased = datePhrased,
+            dayPartInherited = inheritsTime && dayPart != null,
+            later = if (inheritsTime) context!!.later else intent.later,
         )
     }
 }

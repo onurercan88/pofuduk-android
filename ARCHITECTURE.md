@@ -85,6 +85,24 @@ HomeViewModel ──► (Phase 1: MockWeatherData | Phase A2: CachedWeatherRepos
   Without a day it looks at today and the coming days (`OutlookKind.HAIL/THUNDER`, regular forecast only:
   the long-range report has no storm likelihood, so no button); with a day, `WeatherAnswerEngine.storm`. Named with rain
   or snow, or about going out, clothes, an umbrella or when it ends, the question keeps its old topic.
+- **A part of today that is over** ("Öğlen yağmur var mı?" at four; `DayContext.isOver`): "Öğle saatleri geride kaldı, günün
+  kalanına bakıyorum." and the answer for today without the part, never the whole day's value as noon's. "günün kalanına" only
+  for answers taken from the hours (`HOURLY_TOPICS`). With several days asked, today only gets that sentence. A part inherited
+  from the question before is dropped once it is over (`dayPartInherited`). Wind and UV come from the asked hours (`peak`);
+  the day's maximum only for a whole day ahead.
+- **The time of day in a question** (`TimeOfDayReader`): a part word moves only the clock hour it is said with ("akşam
+  saat 8'de" → 20.00, not the 9 of "bu akşam yola çıkıyorum, yarın saat 9'da"). Greetings, "sabahtan beri", "akşama
+  kadar" and a finished event ("sabah yağdı, akşam da yağar mı?") name no part; "geçer/geçecek" is not "gece". The night
+  (`DayPart.Night`) runs on into 0–5 of the next day, "sabaha kadar/karşı" is the night, and `DayPart.NightHour` is one
+  of its small hours ("Yarın gece saat 02.00"); after midnight "bu gece" is the night still going on, and "Cumartesi
+  gecesi" the one to come. An hour takes the part right after it when none stands before ("saat 6'da sabah koşusu");
+  another clause ("bu akşam maç var, saat 3'te yola çıkacağız") does not move it. The time of an earlier clause is
+  dropped when a later one names its own part or day (`earlierClauses`); two parts in one clause ("sabah ve akşam") are
+  answered from the whole day. The reader does not know the time: it only says what is meant once the time is over
+  (`LaterTime`), and `WeatherAnswerEngine.settled` picks it: "saat 8'de" → 20.00, a morning or a plan that begins in it
+  ("sabah çıkıp akşam döneceğim") → tomorrow from 18.00 on; never for a question about the past ("sabah kaç
+  dereceydi?"). From/until when (`isSpan`) keeps no part of the question before. Rain is followed past the asked hours
+  for its length (`endOfLikelyRain`), and "güneşli mi?" about today or a part of a day gets the sky (`sunny`).
 
 ## Rules
 - No networking, business logic or speech in composables.

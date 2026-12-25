@@ -86,12 +86,15 @@ data class UmbrellaAdvice(
 
     // Words
 
-    /** Empty when no umbrella is needed. [day] ("Yarın", "Cumartesi") goes before the times of another day. */
-    fun sentences(zone: ZoneId, day: String? = null, phrasing: Phrasing = Phrasing.STANDALONE): List<String> =
-        sentences(zone, day, phrasing, told = null)
+    /**
+     * Empty when no umbrella is needed. [day] ("Yarın", "Cumartesi") goes before the times of another day; [period]
+     * ("Bu gece") is what the hours are called when they are only a part of the day.
+     */
+    fun sentences(zone: ZoneId, day: String? = null, phrasing: Phrasing = Phrasing.STANDALONE, period: String? = null): List<String> =
+        sentences(zone, day, phrasing, told = null, period = period)
 
     /** [told]: the period the forecast has just told; only with [Phrasing.AFTER_FORECAST]. */
-    internal fun sentences(zone: ZoneId, day: String? = null, phrasing: Phrasing, told: Told?): List<String> {
+    internal fun sentences(zone: ZoneId, day: String? = null, phrasing: Phrasing, told: Told?, period: String? = null): List<String> {
         if (!isNeeded) return emptyList()
         val result = mutableListOf<String>()
         // What is said about dry hours: always last, after the warnings about the wet ones.
@@ -157,7 +160,7 @@ data class UmbrellaAdvice(
         if (isMostlyWet && likely.isNotEmpty() && !(fallingNow && breaksFirst)) {
             // "Take it with you" has been said already while it is falling.
             result += if (fallingNow) "Önümüzdeki saatlerde de hava çoğunlukla yağışlı görünüyor."
-            else "${day ?: "Önümüzdeki saatlerde"} hava çoğunlukla yağışlı görünüyor; şemsiyeni al."
+            else "${period ?: day ?: "Önümüzdeki saatlerde"} hava çoğunlukla yağışlı görünüyor; şemsiyeni al."
             return result + strength
         }
 

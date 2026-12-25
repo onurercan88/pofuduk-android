@@ -328,11 +328,7 @@ class WeatherOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds
                 )
                 // Not sunny now, but it may clear while there is still daylight.
                 if (!(current.isDay && isSunnySky(current.condition))) {
-                    val hour = hoursLeft.firstOrNull {
-                        it.time.isAfter(now) && isSunnySky(it.condition) &&
-                            (it.precipitationProbability ?: 0) < thresholds.possiblePrecipitationProbability &&
-                            isDaylight(it.time, snapshot)
-                    }
+                    val hour = clearing(hoursLeft, now, snapshot)
                     if (hour != null) {
                         lead += "Bugün saat ${TurkishFormatting.clockTime(hour.time, zone)} civarında hava açılacak gibi görünüyor."
                     }
@@ -342,11 +338,17 @@ class WeatherOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds
         }
     }
 
-    private fun isSunnySky(condition: WeatherCondition) =
+    internal fun isSunnySky(condition: WeatherCondition) =
         condition == WeatherCondition.CLEAR || condition == WeatherCondition.PARTLY_CLOUDY
 
+    /** The first hour by daylight, after this moment, with a sunny sky and hardly a chance of rain. */
+    internal fun clearing(hours: List<HourlyForecast>, now: Instant, snapshot: WeatherSnapshot): HourlyForecast? = hours.firstOrNull {
+        it.time.isAfter(now) && isSunnySky(it.condition) &&
+            (it.precipitationProbability ?: 0) < thresholds.possiblePrecipitationProbability && isDaylight(it.time, snapshot)
+    }
+
     /** Between that day's sunrise and sunset; 07:00–18:00 when the forecast has none. */
-    private fun isDaylight(time: Instant, snapshot: WeatherSnapshot): Boolean {
+    internal fun isDaylight(time: Instant, snapshot: WeatherSnapshot): Boolean {
         val zone = snapshot.place.timeZone
         val day = snapshot.daily.firstOrNull { it.date.isSameDay(time, zone) }
         val sunrise = day?.sunrise

@@ -13,8 +13,9 @@ class WeatherQueryParser {
         val joined = " " + tokens.joinToString(" ") + " "
         fun has(phrases: Array<String>): Boolean = phrases.any { joined.contains(" $it") }
 
-        val date = parseDate(tokens, ::has)
-        val dayPart = parseDayPart(tokens, ::has)
+        val namedDate = parseDate(tokens, ::has)
+        val time = TimeOfDayReader(tokens, namedDate, ::isDateWord).read()
+        val date = if (time.fromTonight) DateReference.Today else namedDate
         val (province, city, cityPositions) = parseLocation(tokens)
         // "Yıldırım" and "Şimşek" named as a place, not as lightning ("Bursa Yıldırım hava durumu").
         val stormNames = stormWordNames(tokens)
@@ -34,8 +35,9 @@ class WeatherQueryParser {
         val namesPlace = province != null || city != null || mention?.isGuess == false
         val isFollowUp = followUpMarker || (date == null && !namesPlace)
         return WeatherIntent(
-            topic, date, dayPart, province, isFollowUp, hasTopic, namedPlace = city?.place, placeMention = mention?.name,
+            topic, date, time.part, province, isFollowUp, hasTopic, namedPlace = city?.place, placeMention = mention?.name,
             placeMentionIsGuess = mention?.isGuess ?: false, asksWhen = has(arrayOf("ne zaman", "ne vakit")),
+            namesSpan = time.isSpan, later = time.later,
         )
     }
 
@@ -74,11 +76,11 @@ class WeatherQueryParser {
         token.startsWith(name) && token.substring(name.length) in caseSuffixes
     }
 
-    private fun isDayWord(token: String): Boolean {
-        val joined = " $token "
-        fun has(phrases: Array<String>) = phrases.any { joined.contains(" $it") }
-        return parseDate(listOf(token), ::has) != null || parseDayPart(listOf(token), ::has) != null
-    }
+    /** A day on its own: "yarın", "cumartesi". */
+    private fun isDateWord(token: String): Boolean = parseDate(listOf(token)) { phrases -> phrases.any { " $token ".contains(" $it") } } != null
+
+    /** A day or a part of it. */
+    internal fun isDayWord(token: String): Boolean = isDateWord(token) || TimeOfDayReader.isPartWord(token)
 
     /**
      * "Yıldırım" and "Şimşek" are lightning, but also a district of Bursa and a surname. The word after the name (past a
@@ -184,33 +186,6 @@ class WeatherQueryParser {
             if ((month.ofTheMonth || suffixed) && day <= monthLengths[month.number - 1]) {
                 return DateReference.CalendarDay(month.number, day)
             }
-        }
-        return null
-    }
-
-    // Time of day
-
-    internal fun parseDayPart(tokens: List<String>, has: (Array<String>) -> Boolean): DayPart? {
-        parseHour(tokens, morning = has(arrayOf("sabah")), night = has(arrayOf("gece")))?.let { return DayPart.Hour(it) }
-        if (has(arrayOf("ogleden sonra"))) return DayPart.Afternoon
-        if (has(arrayOf("ogle", "oglen"))) return DayPart.Noon
-        if (has(arrayOf("sabah"))) return DayPart.Morning
-        if (has(arrayOf("aksam"))) return DayPart.Evening
-        if (has(arrayOf("gece"))) return DayPart.Night
-        return null
-    }
-
-    /** "saat 17", "17.00", "17:30", "saat 5te" (1–6 without "sabah"/"gece" means afternoon). */
-    private fun parseHour(tokens: List<String>, morning: Boolean, night: Boolean): Int? {
-        for ((i, token) in tokens.withIndex()) {
-            val digits = token.takeWhile { it.isDigit() }
-            val value = digits.toIntOrNull() ?: continue
-            if (value !in 0..24) continue
-            val afterSaat = i > 0 && tokens[i - 1] == "saat"
-            val clockStyle = i + 1 < tokens.size && tokens[i + 1] in listOf("00", "30", "15", "45")
-            if (!afterSaat && !clockStyle) continue
-            if (value in 1..6 && !morning && !night) return value + 12
-            return value % 24
         }
         return null
     }
