@@ -155,7 +155,7 @@ class SecondOpinionTest {
         val analysis = WeatherSummaryEngine().analyze(merged, now)
         assertEquals(PrecipitationKind.SNOW, analysis.precipitation?.kind)
         val said = CharacterPersonalityEngine().precipitationSentences(analysis).joinToString(" ")
-        assertTrue(said.contains("kar ihtimali yüzde 49"), said)
+        assertTrue(said.contains("Şu sıralar kar var") && said.contains("ihtimali yüzde 49"), said)
         assertFalse(said.contains("yağmur"), said)
     }
 

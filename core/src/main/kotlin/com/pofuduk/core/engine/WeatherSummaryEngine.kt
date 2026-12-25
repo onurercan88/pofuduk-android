@@ -51,7 +51,7 @@ data class PrecipitationOutlook(
 enum class LaterPrecipitationRelation {
     /** No real break is forecast: it is the same precipitation going on. */
     CONTINUES,
-    /** It gets heavier (or turns into a thunderstorm) from the period's start. */
+    /** It gets heavier (or turns into a thunderstorm, hail …, with no real break before) from the period's start. */
     INTENSIFIES,
     /** At least two dry hours are forecast first: it may stop and start again. */
     RESUMES,
@@ -128,7 +128,17 @@ data class WeatherAnalysis(
     val theme: WeatherTheme,
     /** The rest of today (precipitation at any later hour counts). Drives wording, not the look. */
     val outlookTheme: WeatherTheme,
-)
+) {
+    /** What the forecast told just before means for the umbrella. */
+    internal val umbrellaSentences: List<String>
+        get() = umbrella.sentences(
+            place.timeZone, phrasing = UmbrellaAdvice.Phrasing.AFTER_FORECAST,
+            told = precipitation?.let {
+                // Rain that is only possible later is told without a word about a break or about going on.
+                UmbrellaAdvice.Told(it.start, it.end, it.kind, relation = if (it.isLikely) laterPrecipitation else null)
+            },
+        )
+}
 
 /** Turns a snapshot into facts. Produces no wording; that is the personality engine's job. */
 class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEFAULT) {
@@ -317,7 +327,9 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
         hourStart: Instant,
     ): LaterPrecipitationRelation? {
         if (!current.condition.isPrecipitation || outlook == null || !outlook.start.isAfter(hourStart)) return null
-        if (strength(outlook) > strength(current.condition)) return LaterPrecipitationRelation.INTENSIFIES
+        val isStronger = strength(outlook) > strength(current.condition)
+        val change = PrecipitationWords.change(current.condition, outlook, underWay = false)
+        if (isStronger && change != PrecipitationWords.Change.OTHER) return LaterPrecipitationRelation.INTENSIFIES
         val hourBefore = hourStart.minusSeconds(3600)
         val hasEnded = hours.any { !it.time.isBefore(hourBefore) && it.time.isBefore(hourStart) && isWetCandidate(it) }
         fun isDry(hour: HourlyForecast) =
@@ -331,7 +343,12 @@ class WeatherSummaryEngine(val thresholds: WeatherThresholds = WeatherThresholds
             dryRun = if (isWetCandidate(hour)) 0 else dryRun + 1
             longestDryRun = max(longestDryRun, dryRun)
         }
-        return if (longestDryRun >= 2) LaterPrecipitationRelation.RESUMES else LaterPrecipitationRelation.CONTINUES
+        // Rain does not "turn into" a thunderstorm that comes after dry hours.
+        return when {
+            longestDryRun >= 2 -> LaterPrecipitationRelation.RESUMES
+            isStronger -> LaterPrecipitationRelation.INTENSIFIES
+            else -> LaterPrecipitationRelation.CONTINUES
+        }
     }
 
     internal fun intensity(run: List<HourlyForecast>, maxRate: Double?): PrecipitationIntensity {

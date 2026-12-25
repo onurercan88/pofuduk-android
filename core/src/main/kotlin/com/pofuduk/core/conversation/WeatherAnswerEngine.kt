@@ -8,6 +8,7 @@ import com.pofuduk.core.engine.ClothingRecommendationEngine
 import com.pofuduk.core.engine.LaterPrecipitationRelation
 import com.pofuduk.core.engine.PrecipitationIntensity
 import com.pofuduk.core.engine.PrecipitationKind
+import com.pofuduk.core.engine.PrecipitationWords
 import com.pofuduk.core.engine.UmbrellaAdvisor
 import com.pofuduk.core.engine.WeatherSummaryEngine
 import com.pofuduk.core.engine.WeatherThresholds
@@ -369,8 +370,13 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         val zone = c.zone
         if (hours.isNotEmpty()) {
             val p = summary.precipitationOutlook(hours) ?: return listOf(
-                if (c.precipitatingNow) "Şu an yağış var ama sonraki saatlerde başka yağış beklenmiyor."
-                else noPrecipitation(c, repeatLabel),
+                when {
+                    !c.precipitatingNow -> noPrecipitation(c, repeatLabel)
+                    // Only the asked hours are known to be dry: "bu sabah" says nothing about the afternoon.
+                    c.dayPart is DayPart.Hour -> "Şu an yağış var."
+                    c.dayPart == null -> "Şu an yağış var ama sonraki saatlerde başka yağış beklenmiyor."
+                    else -> "Şu an yağış var ama ${c.label.take(1).lowercase(Locale.ROOT) + c.label.drop(1)} başka yağış beklenmiyor."
+                },
             )
             val noun = when (p.kind) {
                 PrecipitationKind.SNOW -> "kar"
@@ -388,30 +394,36 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             }
             val nowNoun = CharacterPersonalityEngine.precipitationNoun(current.condition)
             if (relation != null && nowNoun != null) {
+                val change = PrecipitationWords.change(current.condition, p, underWay = false)
                 if (!p.isLikely) {
                     val prob = p.maxProbability?.let { " yüzde $it civarında" } ?: ""
-                    return listOf("Şu an $nowNoun var. Saat $start sonrasında da $noun ihtimali$prob.")
+                    val also = if (change == PrecipitationWords.Change.SAME) " da" else ""
+                    return listOf("Şu an $nowNoun var. Saat $start sonrasında$also ${PrecipitationWords.noun(p.kind)} ihtimali$prob.")
                 }
                 return listOf(
-                    when (relation) {
-                        LaterPrecipitationRelation.CONTINUES -> "Şu an $nowNoun var ve sonraki saatlerde de sürmesi bekleniyor."
-                        LaterPrecipitationRelation.INTENSIFIES -> {
-                            val change = when {
-                                p.kind == PrecipitationKind.THUNDERSTORM && current.condition != WeatherCondition.THUNDERSTORM ->
-                                    "gök gürültülü sağanağa dönmesi"
-                                p.kind == PrecipitationKind.HAIL && current.condition != WeatherCondition.HAIL -> "doluya dönmesi"
-                                else -> "kuvvetlenmesi"
-                            }
-                            "Şu an $nowNoun var; saat $start civarında $change bekleniyor."
-                        }
-                        LaterPrecipitationRelation.RESUMES ->
+                    when {
+                        relation == LaterPrecipitationRelation.RESUMES && change == PrecipitationWords.Change.SAME ->
                             "Şu an $nowNoun var; ara verip saat $start civarında yeniden başlaması bekleniyor."
+                        relation == LaterPrecipitationRelation.RESUMES ->
+                            "Şu an $nowNoun var, ara verebilir; saat $start civarında ${PrecipitationWords.noun(p.kind)} bekleniyor."
+                        change == PrecipitationWords.Change.OTHER ->
+                            "Şu an $nowNoun var; saat $start civarında ${PrecipitationWords.turningInto(p.kind)} bekleniyor."
+                        relation == LaterPrecipitationRelation.INTENSIFIES ->
+                            "Şu an $nowNoun var; saat $start civarında kuvvetlenmesi bekleniyor."
+                        change == PrecipitationWords.Change.MILDER ->
+                            "Şu an $nowNoun var; yağışın sonraki saatlerde de sürmesi bekleniyor."
+                        else -> "Şu an $nowNoun var ve sonraki saatlerde de sürmesi bekleniyor."
                     },
                 )
             }
             // The wet period includes the current hour and it is falling: say so, no "start" time.
             val fallingNow = if (c.precipitatingNow && !p.start.isAfter(hours.first().time)) nowNoun else null
+            val change = PrecipitationWords.change(current.condition, p, underWay = true)
             if (!p.isLikely) {
+                if (fallingNow != null && change == PrecipitationWords.Change.OTHER) {
+                    val prob = p.maxProbability?.let { " yüzde $it civarında" } ?: ""
+                    return listOf("Şu an $fallingNow var. Önümüzdeki saatlerde ${PrecipitationWords.noun(p.kind)} ihtimali$prob.")
+                }
                 if (fallingNow != null) {
                     val prob = p.maxProbability?.let { ", yağış ihtimali yüzde $it civarında" } ?: ""
                     return listOf("Şu an $fallingNow var; sürüp sürmeyeceği kesin değil$prob.")
@@ -421,7 +433,10 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             }
             val s = if (fallingNow != null) {
                 val hoursLeft = max(1, (p.end.secondsSince(c.now) / 3600).roundedInt())
-                "Şu an $fallingNow var" + if (hoursLeft >= 2) " ve yaklaşık $hoursLeft saat daha sürebilir." else "."
+                PrecipitationWords.goingOn(
+                    "Şu an $fallingNow var", change, p.kind,
+                    lasting = if (hoursLeft >= 2) "yaklaşık $hoursLeft saat daha sürebilir" else null,
+                ).joinToString(" ")
             } else {
                 val isHour = c.dayPart is DayPart.Hour
                 val showStart = (timing || c.dayPart == null) && !isHour
@@ -434,11 +449,11 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 if (p.durationHours >= 2 && !p.lastsUntilEndOfDay) base.dropLast(1) + ", yaklaşık ${p.durationHours} saat sürebilir." else base
             }
             val out = mutableListOf(s)
-            when (p.intensity) {
-                PrecipitationIntensity.HEAVY -> out += "Yer yer kuvvetli olabilir."
-                PrecipitationIntensity.MODERATE -> out += "Orta şiddette bir yağış görünüyor."
-                PrecipitationIntensity.LIGHT -> out += "Hafif bir yağış görünüyor."
-                PrecipitationIntensity.UNKNOWN -> Unit
+            when {
+                p.intensity == PrecipitationIntensity.HEAVY -> out += "Yer yer kuvvetli olabilir."
+                fallingNow != null && PrecipitationWords.contradicts(p.intensity, current.condition) -> Unit
+                p.intensity == PrecipitationIntensity.MODERATE -> out += "Orta şiddette bir yağış görünüyor."
+                p.intensity == PrecipitationIntensity.LIGHT -> out += "Hafif bir yağış görünüyor."
             }
             if (c.isToday && c.dayPart == null && !c.multiDay && p.kind != PrecipitationKind.SNOW) {
                 WeatherSummaryEngine.totalSentence(summary.wetTotalMm(hours))?.let { out += it }

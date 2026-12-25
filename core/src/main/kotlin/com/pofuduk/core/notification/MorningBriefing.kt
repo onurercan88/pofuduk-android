@@ -7,7 +7,8 @@ import com.pofuduk.core.engine.ClothingRecommendation
 import com.pofuduk.core.engine.LaterPrecipitationRelation
 import com.pofuduk.core.engine.PrecipitationIntensity
 import com.pofuduk.core.engine.PrecipitationKind
-import com.pofuduk.core.engine.UmbrellaAdvice
+import com.pofuduk.core.engine.PrecipitationOutlook
+import com.pofuduk.core.engine.PrecipitationWords
 import com.pofuduk.core.engine.WeatherAnalysis
 import com.pofuduk.core.engine.WeatherThresholds
 import com.pofuduk.core.model.Briefing
@@ -124,15 +125,9 @@ class MorningBriefingEngine(
 
         // Rain. Precipitating now: never "başlıyor"/"beklenmiyor" as if it were dry (see LaterPrecipitationRelation).
         val nowNoun = CharacterPersonalityEngine.precipitationNoun(analysis.current.condition)
-        val relation = analysis.laterPrecipitation
-        if (p != null && p.isLikely && relation != null && nowNoun != null) {
-            val part = dayPartPhrase(p.start.hour(zone))
-            s += when (relation) {
-                LaterPrecipitationRelation.CONTINUES -> "Şu sıralar $nowNoun var ve bir süre daha sürmesi bekleniyor."
-                LaterPrecipitationRelation.INTENSIFIES -> "Şu sıralar $nowNoun var; $part kuvvetlenmesi bekleniyor."
-                LaterPrecipitationRelation.RESUMES -> "Şu anki $nowNoun ara verebilir; $part yeniden başlaması bekleniyor."
-            }
-            if (p.intensity == PrecipitationIntensity.HEAVY) s += "Yağışın yer yer kuvvetli olması bekleniyor."
+        if (p != null && nowNoun != null) {
+            s += rainNow(nowNoun, analysis, p, zone, now)
+            if (p.isLikely && p.intensity == PrecipitationIntensity.HEAVY) s += "Yağışın yer yer kuvvetli olması bekleniyor."
         } else if (p == null && analysis.hasHourlyCoverage && nowNoun != null) {
             s += "Şu sıralar $nowNoun var; ardından gün boyu başka yağış beklenmiyor."
         } else if (p != null) {
@@ -152,7 +147,7 @@ class MorningBriefingEngine(
         } else if (analysis.hasHourlyCoverage) {
             s += "Gün boyu yağış beklenmiyor."
         }
-        s += analysis.umbrella.sentences(zone, phrasing = UmbrellaAdvice.Phrasing.AFTER_FORECAST)
+        s += analysis.umbrellaSentences
 
         analysis.wind?.takeIf { it.isStrong }?.let { s += CharacterPersonalityEngine().windSentence(it) }
         if (analysis.isHighUV && analysis.uvMax != null) {
@@ -201,6 +196,41 @@ class MorningBriefingEngine(
         fun dayKey(instant: Instant, zone: ZoneId): String {
             val d = instant.localDate(zone)
             return String.format(Locale.ROOT, "%04d-%02d-%02d", d.year, d.monthValue, d.dayOfMonth)
+        }
+
+        /** It is falling now and the rest of the day has a wet period [p], under way or still ahead. */
+        private fun rainNow(nowNoun: String, a: WeatherAnalysis, p: PrecipitationOutlook, zone: ZoneId, now: Instant): String {
+            val part = dayPartPhrase(p.start.hour(zone))
+            val relation = a.laterPrecipitation
+            val change = PrecipitationWords.change(a.current.condition, p, underWay = relation == null)
+            val isMilder = change == PrecipitationWords.Change.MILDER
+            val isOther = change == PrecipitationWords.Change.OTHER
+            val coming = PrecipitationWords.noun(p.kind)
+            val start = "Şu sıralar $nowNoun var"
+            val goingOn = if (isMilder) "; yağışın bir süre daha sürmesi bekleniyor" else " ve bir süre daha sürmesi bekleniyor"
+            if (p.isLikely && relation != null) {
+                return when {
+                    relation == LaterPrecipitationRelation.RESUMES -> {
+                        val next = if (change == PrecipitationWords.Change.SAME) "yeniden başlaması" else coming
+                        "Şu anki $nowNoun ara verebilir; $part $next bekleniyor."
+                    }
+                    isOther -> "$start; $part ${PrecipitationWords.turningInto(p.kind)} bekleniyor."
+                    relation == LaterPrecipitationRelation.INTENSIFIES -> "$start; $part kuvvetlenmesi bekleniyor."
+                    else -> "$start$goingOn."
+                }
+            }
+            // Still ahead and only possible. In the morning itself "sabah saatlerinde de" would say nothing.
+            if (relation != null && part != dayPartPhrase(now.hour(zone))) {
+                return if (isOther) "$start; $part $coming da olabilir, ama kesin değil."
+                else "$start; $part ${if (part.endsWith("e")) "de" else "da"} $coming olabilir, ama kesin değil."
+            }
+            return when {
+                isOther -> "$start; $coming da ${if (p.isLikely) "bekleniyor" else "olabilir, ama kesin değil"}."
+                !p.isLikely -> "$start; sürüp sürmeyeceği kesin değil."
+                p.lastsUntilEndOfDay -> "$start${if (isMilder) "; yağış" else " ve"} gün sonuna kadar sürebilir."
+                p.end.secondsSince(now) > 3600 -> "$start$goingOn."
+                else -> "$start."
+            }
         }
 
         fun dayPartPhrase(hour: Int): String = when (hour) {

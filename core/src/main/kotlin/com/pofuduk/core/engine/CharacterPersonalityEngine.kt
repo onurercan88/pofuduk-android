@@ -64,7 +64,7 @@ class CharacterPersonalityEngine(
         rangeSentence(analysis)?.let { s += it }
         s += precipitationSentences(analysis)
         // Right after the rain it is about: when the umbrella is needed, and that the other hours are dry.
-        s += analysis.umbrella.sentences(zone, phrasing = UmbrellaAdvice.Phrasing.AFTER_FORECAST)
+        s += analysis.umbrellaSentences
         if (analysis.briefingTime.looksAhead) tomorrowSentence(analysis)?.let { s += it }
 
         analysis.wind?.takeIf { it.isStrong }?.let { s += windSentence(it) }
@@ -238,54 +238,65 @@ class CharacterPersonalityEngine(
 
         // Precipitating now while the forecast's period starts later (the forecast missed this shower).
         val nowNoun = precipitationNoun(a.current.condition)
+        val change = PrecipitationWords.change(a.current.condition, p, underWay = startsNow)
 
         if (!p.isLikely) {
             val probabilityText = p.maxProbability?.let { " yüzde $it civarında" } ?: ""
             if (a.laterPrecipitation != null && nowNoun != null) {
-                return listOf("Şu sıralar $nowNoun var. Saat $start sonrasında da $noun ihtimali$probabilityText.")
+                val also = if (change == PrecipitationWords.Change.SAME) " da" else ""
+                return listOf("Şu sıralar $nowNoun var. Saat $start sonrasında$also $noun ihtimali$probabilityText.")
+            }
+            if (startsNow && nowNoun != null && change == PrecipitationWords.Change.OTHER) {
+                return listOf("Şu sıralar $nowNoun var. Önümüzdeki saatlerde $noun ihtimali$probabilityText.")
+            }
+            if (startsNow && nowNoun != null) {
+                val chance = if (probabilityText.isEmpty()) "" else ", yağış ihtimali$probabilityText"
+                return listOf("Şu sıralar $nowNoun var; sürüp sürmeyeceği kesin değil$chance.")
             }
             val whenText = if (startsNow) "Önümüzdeki saatlerde" else "Saat $start sonrasında"
             return listOf("$whenText $noun ihtimali$probabilityText. Kesin değil ama hazırlıklı olmakta fayda var.")
         }
 
         val result = mutableListOf<String>()
-        val duration = p.durationHours
-        val durationText = when {
-            p.lastsUntilEndOfDay -> " ve gün sonuna kadar sürebilir"
-            duration >= 2 -> " ve yaklaşık $duration saat sürebilir"
-            else -> ""
+        // The umbrella sentence tells how long the possible hours after the likely ones go on: one end, not two.
+        val endIsToldLater = a.umbrella.tellsLaterEnd(p.end)
+        fun lasting(hours: Int, words: String): String? = when {
+            endIsToldLater -> null
+            p.lastsUntilEndOfDay -> "gün sonuna kadar sürebilir"
+            hours >= 2 -> "yaklaşık $hours $words"
+            else -> null
         }
+        val duration = lasting(p.durationHours, "saat sürebilir")
+        val durationText = duration?.let { " ve $it" } ?: ""
         val relation = a.laterPrecipitation
-        result += when {
-            relation == LaterPrecipitationRelation.CONTINUES && nowNoun != null -> {
+        when {
+            nowNoun != null && relation == LaterPrecipitationRelation.RESUMES -> {
+                val next = if (change == PrecipitationWords.Change.SAME) "yeniden başlaması" else PrecipitationWords.noun(p.kind)
+                result += "Şu anki $nowNoun ara verebilir; saat $start civarında $next bekleniyor$durationText."
+            }
+            nowNoun != null && relation == LaterPrecipitationRelation.CONTINUES && change != PrecipitationWords.Change.OTHER -> {
                 // Same precipitation going on: no new "start" time, just how long it may last.
                 val hoursLeft = max(1, (p.end.secondsSince(a.analyzedAt) / 3600).roundedInt())
-                val lasting = when {
-                    p.lastsUntilEndOfDay -> " ve gün sonuna kadar sürebilir"
-                    hoursLeft >= 2 -> " ve yaklaşık $hoursLeft saat daha sürebilir"
-                    else -> ""
-                }
-                "Şu sıralar $nowNoun var$lasting."
+                result += PrecipitationWords.goingOn(
+                    "Şu sıralar $nowNoun var", change, p.kind, lasting = lasting(hoursLeft, "saat daha sürebilir"),
+                )
             }
-            relation == LaterPrecipitationRelation.INTENSIFIES && nowNoun != null -> {
-                val change = when {
-                    p.kind == PrecipitationKind.THUNDERSTORM && a.current.condition != WeatherCondition.THUNDERSTORM ->
-                        "gök gürültülü sağanağa dönmesi"
-                    p.kind == PrecipitationKind.HAIL && a.current.condition != WeatherCondition.HAIL -> "doluya dönmesi"
-                    else -> "kuvvetlenmesi"
-                }
-                "Şu sıralar $nowNoun var; saat $start civarında $change bekleniyor$durationText."
+            nowNoun != null && relation != null -> {
+                val becoming = if (change == PrecipitationWords.Change.OTHER) PrecipitationWords.turningInto(p.kind) else "kuvvetlenmesi"
+                result += "Şu sıralar $nowNoun var; saat $start civarında $becoming bekleniyor$durationText."
             }
-            relation == LaterPrecipitationRelation.RESUMES && nowNoun != null ->
-                "Şu anki $nowNoun ara verebilir; saat $start civarında yeniden başlaması bekleniyor$durationText."
-            startsNow -> "Şu sıralar $noun var$durationText."
-            else -> "Saat $start civarında $noun başlaması bekleniyor$durationText."
+            nowNoun != null && startsNow ->
+                result += PrecipitationWords.goingOn("Şu sıralar $nowNoun var", change, p.kind, lasting = duration)
+            startsNow -> result += "Şu sıralar $noun var$durationText."
+            else -> result += "Saat $start civarında $noun başlaması bekleniyor$durationText."
         }
 
+        val isToldAsNow = startsNow || relation == LaterPrecipitationRelation.CONTINUES
         when {
             p.kind == PrecipitationKind.THUNDERSTORM -> result += "Gök gürültüsü sırasında açık alanlarda bulunmamaya özen göster."
             p.kind == PrecipitationKind.HAIL -> result += "Dolu sırasında açık alanlarda bulunmamaya özen göster."
             p.intensity == PrecipitationIntensity.HEAVY -> result += "Yağışın yer yer kuvvetli olması bekleniyor."
+            isToldAsNow && PrecipitationWords.contradicts(p.intensity, a.current.condition) -> Unit
             p.intensity == PrecipitationIntensity.MODERATE -> result += "Orta şiddette bir yağış bekleniyor."
             p.intensity == PrecipitationIntensity.LIGHT -> result += "Hafif bir yağış bekleniyor."
             else -> Unit

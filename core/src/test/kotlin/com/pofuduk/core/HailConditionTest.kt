@@ -231,12 +231,17 @@ class HailConditionTest {
     }
 
     @Test fun rainTurningToHailIsToldAsHail() {
-        // It rains now; hail is forecast later today.
-        val forecast = snapshot(current = WeatherCondition.RAIN, days = dryDays, hourly = forecastHours(15..16 to WeatherCondition.HAIL))
-        val rain = text("Yağmur ne zaman yağacak?", forecast)
-        assertTrue(rain.contains("doluya dönmesi bekleniyor"), rain)
-        val said = CharacterPersonalityEngine().precipitationSentences(WeatherSummaryEngine().analyze(forecast, now)).joinToString(" ")
-        assertTrue(said.contains("doluya dönmesi bekleniyor"), said)
+        // It rains now; hail is forecast next, or after dry hours.
+        for ((hours, words) in listOf(
+            10..11 to "saat 10.00 civarında doluya dönmesi bekleniyor",
+            15..16 to "ara verebilir; saat 15.00 civarında dolu bekleniyor",
+        )) {
+            val forecast = snapshot(current = WeatherCondition.RAIN, days = dryDays, hourly = forecastHours(hours to WeatherCondition.HAIL))
+            val rain = text("Yağmur ne zaman yağacak?", forecast)
+            assertTrue(rain.contains(words), rain)
+            val said = CharacterPersonalityEngine().precipitationSentences(WeatherSummaryEngine().analyze(forecast, now)).joinToString(" ")
+            assertTrue(said.contains(words), said)
+        }
     }
 
     // Thunder questions do not take hail for a storm
