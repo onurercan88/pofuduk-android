@@ -216,7 +216,7 @@ Updated: 2026-11-20
 - [x] 2026-12-25, owner's report: the later rain is tied to the rain now ("Yağış saat 14.00 sonrasında ara verebilir, ama saat
       19.00 ile 20.00 arasında şemsiye yine lazım olabilir."), and what comes is told by its name (`PrecipitationWords`: both talks
       and the answers). Hail or a thunderstorm in a second wet period is warned about with its own hours, and the rain answer for a
-      part of the day speaks for that part only. Same text as iOS for 4000 random days (compared once). Not in 1.0.23; comes with the next version
+      part of the day speaks for that part only. Same text as iOS for 4000 random days (compared once). In 1.0.24
 - [x] "Yarın" card: Sabah, Öğle, Akşam, Gece (the night after; the demo data now covers three days)
 - [x] 545 core tests green (4 opt-in skipped); debug app builds. Not tried on a phone
 - [ ] Still iOS only: "Yol Durumu" (needs a paid, keyed traffic provider behind a proxy; owner's call), Apple Watch
@@ -383,6 +383,10 @@ Updated: 2026-11-20
       hint in the settings, release notes). Uploaded by the owner and sent to Google review for the closed track on
       2026-12-24 14:42 (33.9 MB per phone instead of 27.5; no phone lost). Passed review, available to the testers since 15:18
       the same day. **Code 22 is used up.**
+- [ ] 1.0.24 (code 25; umbrella, hail and thunderstorm wording): signed bundle built 2026-12-25 (52.7 MB, jar verified; `:core:test`
+      1304, 0 failed, 4 skipped; Android CI green on the same code). Release APK checked on the emulator as an update over 1.0.23
+      (own voice, no second introduction, live answers for İstanbul, Muğla and Bodrum, no crash), not on a phone; no storm
+      or hail was in the live forecast, that wording is covered by the tests only. **Not uploaded yet**
 - [x] 1.0.23 (code 24; "Pofuduk'tan Video Gönder", he introduces himself once, travel words, the two club names): signed bundle
       built 2026-12-24 (52.7 MB, jar verified; `:core:test` 1279, 0 failed; Android CI green on the same code). Release APK
       checked on the emulator (fresh install introduces him, the next openings do not, a video is made and the share sheet

@@ -37,6 +37,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap.
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.24**
+Pofuduk şemsiyeyi artık daha anlaşılır anlatıyor. Şu an yağıyorsa ve yağış akşam yeniden başlayacaksa ikisini bağlıyor: "Yağış saat 14.00 sonrasında ara verebilir, ama saat 19.00 ile 20.00 arasında şemsiye yine lazım olabilir." Gelecek olan karsa kar, doluysa dolu diyor. Dolu ve gök gürültülü sağanak uyarısı da kendi saatini söylüyor. "Öğlen yağmur var mı?" gibi sorularda yalnızca sorduğun saatleri anlatıyor.
+
 **1.0.23**
 Yeni: "Pofuduk'tan Video Gönder". Pofuduk yarının havasını annene, babana ya da arkadaşına kendi sesiyle anlatan kısa bir video hazırlar, sen de WhatsApp gibi uygulamalardan paylaşırsın. Video telefonunda hazırlanır; Pofuduk'un kendi sesinin çalıştığı telefonlarda var.
 
