@@ -408,6 +408,9 @@ Updated: 2026-11-20
       forecast (its licence allows passing it on). Emulator: made in 34 s with the live forecast, 1080x1920, picture and giggle
       in step; stopping, leaving the app, no network, rotation, dark mode and a screen left open until the next day tried. Not
       tried: a real phone, the 720p fallback, TalkBack. A device fix abroad is now named after the city, as in the search
+- [x] The videos end with an invitation instead of the giggle (2026-12-25, owner's idea; same as iOS; after 1.0.24): "Beni
+      telefonuna ücretsiz yükleyebilirsin, adım Pofuduk!", spoken and shown under his name; for "Herkese" without the name,
+      which he has just told. It names no platform. Emulator: a 14 s video with the live forecast, picture and sound in step
 - [x] He introduces himself once (2026-12-24, owner's request; same as iOS; in 1.0.23): "Ben Pofuduk" only in the first thing he
       is heard saying after installing, afterwards "Merhaba! Senin için hava durumunu inceledim." (`IntroductionStore`,
       `Briefing.onceKnown`). Someone who updates knows him already. Tried on the emulator: new user, second opening, update,

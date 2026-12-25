@@ -29,7 +29,6 @@ import com.pofuduk.app.character.cloudBodyPath
 import com.pofuduk.app.character.drawPofuduk
 import com.pofuduk.app.character.drawWeatherEffects
 import com.pofuduk.app.character.pofudukHeight
-import com.pofuduk.app.character.reactionAt
 import com.pofuduk.app.ui.theme.LightPalette
 import com.pofuduk.app.ui.theme.backgroundGradient
 import com.pofuduk.core.clip.ClipMoment
@@ -37,7 +36,6 @@ import com.pofuduk.core.clip.ClipTimeline
 import com.pofuduk.core.clip.WeatherClipTexts
 import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.speech.TextRange
-import kotlin.math.ceil
 
 /**
  * One picture of a clip at any moment, in a 360 x 640 design space (iOS `ClipScene.swift`). The app's own renderer draws Pofuduk.
@@ -68,9 +66,7 @@ class ClipScene(context: Context, private val timeline: ClipTimeline) {
     }
 
     private val namePaint = paint(40f, 900, palette.accent)
-    private val claimPaint = paint(17f, 700, palette.ink)
     private val brandPaint = paint(15f, 800, palette.ink.copy(alpha = 0.85f))
-    private val laughPaint = paint(19f, 800, palette.accent)
 
     private val temperatures = Line(clip.temperatures, paint(27f, 800, palette.accent), CARD_TEXT_WIDTH, 27f)
     private val place = Line(clip.place, paint(27f, 800, palette.ink), CARD_TEXT_WIDTH - temperatures.width - 12, 12f)
@@ -115,17 +111,16 @@ class ClipScene(context: Context, private val timeline: ClipTimeline) {
         translate(centre.x - 100 * POFUDUK, centre.y - 100 * POFUDUK - settling(seconds) * POFUDUK) {
             scale(POFUDUK, POFUDUK, Offset.Zero) { drawPofuduk(moment.appearance, moment.clock, cloud) }
         }
-        moment.appearance.reactionAt(moment.clock)?.let { laughBubble(it.laugh, it.progress, centre) }
 
         val sentence = moment.sentence
         val outro = moment.outroAge
-        if (outro != null) outro(outro) else if (sentence != null) bubble(sentence.text, moment.spoken, moment.sentenceAge)
+        if (sentence != null && outro != null) outro(sentence.text, moment.spoken, outro)
+        else if (sentence != null) bubble(sentence.text, moment.spoken, moment.sentenceAge)
         text(WeatherClipTexts.BRAND, brandPaint, WIDTH / 2, 614f)
     }
 
     /** Every mood floats in its own way; he glides from one to the next instead of jumping. */
     private fun settling(seconds: Double): Float {
-        // The giggle comes so soon after the last word that two of them overlap.
         return jumps.entries.sumOf { (change, jump) ->
             val left = if (change > seconds) 0.0 else 1 - ((seconds - change) / 0.25).coerceAtMost(1.0)
             jump * left * left * (3 - 2 * left)
@@ -163,20 +158,20 @@ class ClipScene(context: Context, private val timeline: ClipTimeline) {
         drawRoundRect(Color.White.copy(alpha = alpha), at, size, CornerRadius(radius))
     }
 
-    /** As large as fits above the app's name. */
-    private fun words(sentence: String): StaticLayout {
-        var size = 22f
+    /** As large as fits: [largest] at most, and no higher than [room]. */
+    private fun words(sentence: String, largest: Float, room: Int): StaticLayout {
+        var size = largest
         while (true) {
             val layout = StaticLayout.Builder.obtain(sentence, 0, sentence.length, paint(size, 700, palette.ink), (WIDTH - 56 - 28).toInt())
                 .setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(3f, 1f).setIncludePad(false)
                 .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).build()
-            if (layout.height <= 116 || size <= 14) return layout
+            if (layout.height <= room || size <= 14) return layout
             size -= 1
         }
     }
 
     private fun DrawScope.bubble(sentence: String, spoken: TextRange?, age: Double) {
-        val layout = bubbles.getOrPut(sentence) { words(sentence) }
+        val layout = bubbles.getOrPut(sentence) { words(sentence, 22f, 116) }
         val at = Offset(28f, BUBBLE_TOP)
         val grown = (0.92 + 0.08 * (age / 0.16).coerceIn(0.0, 1.0)).toFloat()
         withTransform({ scale(grown, grown, Offset(WIDTH / 2, BUBBLE_TOP)) }) {
@@ -208,25 +203,17 @@ class ClipScene(context: Context, private val timeline: ClipTimeline) {
         }
     }
 
-    /** "Hihi!" floats up and fades, as in the app. */
-    private fun DrawScope.laughBubble(laugh: String, progress: Double, centre: Offset) {
-        val alpha = if (progress > 0.75) ((1 - progress) * 4).toFloat().coerceIn(0f, 1f) else 1f
-        val grown = (0.6 + 0.4 * minOf(1.0, progress * 5)).toFloat()
-        val at = centre + Offset(74f, -92f - (progress * 24).toFloat())
-        val size = Size(laughPaint.measureText(laugh) + 28, 34f)
-        withTransform({ scale(grown, grown, at) }) {
-            drawRoundRect(Color.White.copy(alpha = 0.95f * alpha), at - Offset(size.width / 2, size.height / 2), size, CornerRadius(17f))
-            laughPaint.alpha = ceil(255 * alpha).toInt()
-            text(laugh, laughPaint, at.x, at.y + 6.5f)
-        }
-    }
-
-    private fun DrawScope.outro(age: Double) {
+    /** The last sentence, under the app's name. */
+    private fun DrawScope.outro(sentence: String, spoken: TextRange?, age: Double) {
+        val layout = bubbles.getOrPut(sentence) { words(sentence, 17f, 50) }
         val grown = (0.7 + 0.3 * (age / 0.25).coerceIn(0.0, 1.0)).toFloat()
-        withTransform({ scale(grown, grown, Offset(WIDTH / 2, BUBBLE_TOP + 45)) }) {
-            panel(Offset(28f, BUBBLE_TOP), Size(WIDTH - 56, 98f), 24f, alpha = 0.95f)
+        withTransform({ scale(grown, grown, Offset(WIDTH / 2, BUBBLE_TOP + 61)) }) {
+            panel(Offset(28f, BUBBLE_TOP), Size(WIDTH - 56, 122f), 24f, alpha = 0.95f)
             text(WeatherClipTexts.OUTRO_TITLE, namePaint, WIDTH / 2, BUBBLE_TOP + 45)
-            text(WeatherClipTexts.OUTRO_CLAIM, claimPaint, WIDTH / 2, BUBBLE_TOP + 75)
+            translate(28f + 14, BUBBLE_TOP + 60) {
+                if (spoken != null) highlight(layout, spoken)
+                layout.draw(drawContext.canvas.nativeCanvas)
+            }
         }
     }
 

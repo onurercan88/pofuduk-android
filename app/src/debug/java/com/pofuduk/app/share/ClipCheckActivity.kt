@@ -4,9 +4,9 @@ import android.app.Activity
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.util.Log
+import com.pofuduk.core.clip.ClipRecipient
 import com.pofuduk.core.clip.ClipTimeline
 import com.pofuduk.core.clip.WeatherClip
-import com.pofuduk.core.model.TapReaction
 import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.speech.SpokenWords
 import com.pofuduk.core.speech.TextRange
@@ -51,11 +51,11 @@ class ClipCheckActivity : Activity() {
         for (sample in samples) {
             val clip = WeatherClip(
                 sample.theme, sample.place, "25 Aralık Çarşamba", sample.condition, sample.temperatures,
-                listOf("Canım arkadaşım, merhaba!", sample.sentence), TapReaction.laugh(0),
+                listOf("Canım arkadaşım, merhaba!", sample.sentence, ClipRecipient.FRIEND.invitation),
             )
-            val timeline = ClipTimeline(clip, clip.sentences.map(::silent), ShortArray(100))
+            val timeline = ClipTimeline(clip, clip.sentences.map(::silent))
             val scene = ClipScene(this, timeline)
-            val moments = mapOf("greeting" to 1.4, "weather" to timeline.sentences[1].to - 0.7, "laugh" to timeline.laughAt + 0.75, "outro" to timeline.duration - 0.5)
+            val moments = mapOf("greeting" to 1.4, "weather" to timeline.sentences[1].to - 0.7, "invitation" to timeline.nameAt + 1.5, "outro" to timeline.duration - 0.5)
             for ((name, at) in moments) {
                 scene.draw(at, picture)
                 File(folder, "${sample.theme.name.lowercase()}-$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }

@@ -2,8 +2,6 @@ package com.pofuduk.core.clip
 
 import com.pofuduk.core.model.CharacterAppearance
 import com.pofuduk.core.model.CharacterMood
-import com.pofuduk.core.model.TapReaction
-import com.pofuduk.core.model.TapReactionPlayback
 import com.pofuduk.core.speech.SpokenWordCue
 import com.pofuduk.core.speech.SpokenWordsText
 import com.pofuduk.core.speech.TextRange
@@ -28,34 +26,34 @@ data class ClipMoment(
     val appearance: CharacterAppearance,
     /** What the character's animation clock shows ([ClipTimeline.instant] in seconds). */
     val clock: Double,
-    /** On the screen until the next one begins, or the outro. */
+    /** On the screen until the next one begins; the last one stays, on the card with the app's name. */
     val sentence: ClipSentence?,
     /** Being heard right now. */
     val spoken: TextRange?,
     /** Seconds since [sentence] appeared. */
     val sentenceAge: Double,
-    /** Seconds since the app's name appeared; null before. */
+    /** Seconds since the card with the app's name appeared; null before. */
     val outroAge: Double?,
 )
 
 /**
- * What is heard in a clip and when: a silent smile, the sentences, a giggle, and the name of the app. Times are seconds in the clip.
+ * What is heard in a clip and when: a silent smile, the sentences, the last of them beside the app's name, and a happy end.
+ * Times are seconds in the clip.
  *
- * @param laugh the giggle, mono at [RATE].
+ * @param spoken the clip's sentences; at least one.
  */
-class ClipTimeline(val clip: WeatherClip, spoken: List<Pair<SpokenWordsText, VoiceSentence>>, laugh: ShortArray) {
+class ClipTimeline(val clip: WeatherClip, spoken: List<Pair<SpokenWordsText, VoiceSentence>>) {
     val sentences: List<ClipSentence>
-    val laughAt: Double
+
+    /** When the card with the app's name appears: with the last sentence. */
+    val nameAt: Double
     val duration: Double
 
     /** When Pofuduk begins to move in another way. The pictures ease over the jump. */
-    val changes: List<Double> get() =
-        listOfNotNull(sentences.firstOrNull()?.from, sentences.lastOrNull()?.let { it.to + MOUTH_CLOSES }, laughAt, laughAt + TapReaction.DURATION)
+    val changes: List<Double> get() = listOf(sentences.first().from, sentences.last().to + MOUTH_CLOSES)
 
     /** Mono at [RATE], as long as the clip. */
     val samples: ShortArray
-
-    private val playback: TapReactionPlayback
 
     init {
         require(spoken.isNotEmpty())
@@ -66,19 +64,14 @@ class ClipTimeline(val clip: WeatherClip, spoken: List<Pair<SpokenWordsText, Voi
             at = to + VoicePlayback.SENTENCE_PAUSE
             ClipSentence(text.subtitle, from, to, words(text, voice, from, to))
         }
-        laughAt = sentences.last().to + BEFORE_LAUGH
-        duration = laughAt + TapReaction.DURATION + OUTRO
+        nameAt = sentences.last().from
+        duration = sentences.last().to + ENDING
         samples = ShortArray((duration * RATE).toInt())
         for (i in spoken.indices) {
-            place(ClipSounds.resampled(spoken[i].second.samples, VoicePlayback.PLAYBACK_RATE, RATE), sentences[i].from)
+            val sound = ClipSounds.resampled(spoken[i].second.samples, VoicePlayback.PLAYBACK_RATE, RATE)
+            val first = (sentences[i].from * RATE).toInt()
+            sound.copyInto(samples, first, 0, minOf(sound.size, samples.size - first))
         }
-        place(laugh, laughAt)
-        playback = TapReactionPlayback(TapReaction.choose(clip.theme, CharacterMood.HAPPY), clip.laugh, instant(laughAt))
-    }
-
-    private fun place(sound: ShortArray, from: Double) {
-        val first = (from * RATE).toInt()
-        sound.copyInto(samples, first, 0, minOf(sound.size, samples.size - first))
     }
 
     private fun words(text: SpokenWordsText, voice: VoiceSentence, from: Double, to: Double): List<ClipWord> {
@@ -95,19 +88,18 @@ class ClipTimeline(val clip: WeatherClip, spoken: List<Pair<SpokenWordsText, Voi
     fun moment(at: Double): ClipMoment {
         val sentence = sentences.lastOrNull { it.from <= at }
         val word = sentence?.words?.lastOrNull { it.from <= at }
-        val outro = (at - laughAt - TapReaction.DURATION).takeIf { it >= 0 }
         val mood = when {
-            sentence != null && at < sentences.last().to + MOUTH_CLOSES -> CharacterMood.SPEAKING
-            outro != null -> CharacterMood.CELEBRATING
-            else -> CharacterMood.HAPPY
+            sentence == null -> CharacterMood.HAPPY
+            at < sentences.last().to + MOUTH_CLOSES -> CharacterMood.SPEAKING
+            else -> CharacterMood.CELEBRATING
         }
         return ClipMoment(
-            appearance = CharacterAppearance(mood, clip.theme, speechCue = word?.cue, tapReaction = playback),
+            appearance = CharacterAppearance(mood, clip.theme, speechCue = word?.cue),
             clock = CLOCK_START + at,
-            sentence = sentence.takeIf { outro == null },
+            sentence = sentence,
             spoken = word?.range?.takeIf { at < sentence.to },
             sentenceAge = if (sentence == null) 0.0 else at - sentence.from,
-            outroAge = outro,
+            outroAge = (at - nameAt).takeIf { it >= 0 },
         )
     }
 
@@ -115,8 +107,7 @@ class ClipTimeline(val clip: WeatherClip, spoken: List<Pair<SpokenWordsText, Voi
         /** Samples per second; what every phone's AAC encoder takes. */
         const val RATE = 48_000
         const val INTRO = 0.7
-        const val BEFORE_LAUGH = 0.25
-        const val OUTRO = 1.9
+        const val ENDING = 1.6
         private const val MOUTH_CLOSES = 0.12
         private const val FASTEST_LETTER = 0.02
 

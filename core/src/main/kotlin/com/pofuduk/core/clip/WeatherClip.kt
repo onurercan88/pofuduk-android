@@ -8,7 +8,6 @@ import com.pofuduk.core.engine.DayOutlookEngine
 import com.pofuduk.core.engine.DayQuarter
 import com.pofuduk.core.engine.RainExpectation
 import com.pofuduk.core.engine.WindLevel
-import com.pofuduk.core.model.TapReaction
 import com.pofuduk.core.model.WeatherCondition
 import com.pofuduk.core.model.WeatherDataSource
 import com.pofuduk.core.model.WeatherSnapshot
@@ -26,7 +25,14 @@ enum class ClipRecipient(val title: String, internal val greeting: String, inter
     MOTHER("Anneme", "Anneciğim, merhaba!", "Seni çok seviyorum!"),
     FATHER("Babama", "Babacığım, merhaba!", "Seni çok seviyorum!"),
     LOVED_ONE("Sevdiğime", "Canım, merhaba!", "Seni çok seviyorum!"),
-    FRIEND("Arkadaşıma", "Canım arkadaşım, merhaba!", "Kendine iyi bak!"),
+    FRIEND("Arkadaşıma", "Canım arkadaşım, merhaba!", "Kendine iyi bak!");
+
+    /**
+     * The last sentence, for whoever receives the video, on whatever phone. It names no platform (Apple's Guideline 2.3.10 forbids it on
+     * iOS). His name is in it where the greeting has not told it.
+     */
+    val invitation: String get() =
+        if (this == EVERYONE) "Beni telefonuna ücretsiz yükleyebilirsin!" else "Beni telefonuna ücretsiz yükleyebilirsin, adım Pofuduk!"
 }
 
 /** What a clip to share says and shows: tomorrow's weather, told by Pofuduk. */
@@ -40,10 +46,8 @@ data class WeatherClip(
     val condition: String,
     /** "10° / 15°" */
     val temperatures: String,
-    /** Spoken, and shown as they are. */
+    /** Spoken, and shown as they are. The last one is the recipient's [ClipRecipient.invitation]. */
     val sentences: List<String>,
-    /** One of [TapReaction.laughs]. */
-    val laugh: String,
 )
 
 /** Fixed words of the clips and their screen. */
@@ -52,7 +56,6 @@ object WeatherClipTexts {
     const val CARD_SUBTITLE = "Yarının havasını sevdiklerine Pofuduk anlatsın"
     const val BRAND = "Pofuduk · Konuşan Hava Durumu"
     const val OUTRO_TITLE = "Pofuduk"
-    const val OUTRO_CLAIM = "Havayı bir de ondan dinle!"
     /** In every picture. Clips always tell Open-Meteo's forecast: its licence lets everybody pass it on when it is named. */
     const val CREDIT = "Hava verisi: Open-Meteo.com (CC BY 4.0) · Ses: yapay zekâ"
     /** Goes along as a message, where the app that receives the clip takes one. */
@@ -109,9 +112,8 @@ class WeatherClipEngine(private val outlook: DayOutlookEngine = DayOutlookEngine
             temperatures = "${minus(day.low)} / ${minus(day.high)}",
             sentences = listOfNotNull(
                 recipient.greeting, weather(snapshot.place.name, day, falling, sky), advice(theme, condition, day.high),
-                recipient.farewell,
+                recipient.farewell, recipient.invitation,
             ),
-            laugh = TapReaction.laughs[if (recipient == ClipRecipient.EVERYONE) 1 else 0],
         )
     }
 

@@ -6,7 +6,6 @@ import com.pofuduk.core.model.CharacterMood
 import com.pofuduk.core.model.DailyForecast
 import com.pofuduk.core.model.HourlyForecast
 import com.pofuduk.core.model.Place
-import com.pofuduk.core.model.TapReaction
 import com.pofuduk.core.model.WeatherCondition
 import com.pofuduk.core.model.WeatherDataSource
 import com.pofuduk.core.model.WeatherSnapshot
@@ -61,15 +60,17 @@ class WeatherClipTest {
     @Test fun rainForEveryone() {
         val clip = clip(snapshot(WeatherCondition.RAIN, chance = 90, low = 10.3, high = 14.7))
         assertEquals(
-            listOf("Merhaba, ben Pofuduk!", "Yarın İstanbul'da yağmur var, hava en fazla 15 derece.", "Şemsiyeni yanına almayı unutma!"),
-            clip.sentences,
+            listOf(
+                "Merhaba, ben Pofuduk!", "Yarın İstanbul'da yağmur var, hava en fazla 15 derece.", "Şemsiyeni yanına almayı unutma!",
+                "Beni telefonuna ücretsiz yükleyebilirsin!",
+            ),
+            clip.sentences, "his name once",
         )
         assertEquals(WeatherTheme.RAINY, clip.theme)
         assertEquals("İstanbul", clip.place)
         assertEquals("15 Kasım Pazar", clip.date, "a clip is still around when \"yarın\" is over")
         assertEquals("Yağmurlu", clip.condition)
         assertEquals("10° / 15°", clip.temperatures)
-        assertEquals("Ha ha ha!", clip.laugh)
     }
 
     @Test fun snowForMother() {
@@ -77,12 +78,11 @@ class WeatherClipTest {
         assertEquals(
             listOf(
                 "Anneciğim, merhaba!", "Yarın İstanbul'da kar yağışı var, hava en fazla eksi 3 derece.", "Atkını ve bereni takmayı unutma!",
-                "Seni çok seviyorum!",
+                "Seni çok seviyorum!", "Beni telefonuna ücretsiz yükleyebilirsin, adım Pofuduk!",
             ),
             clip.sentences,
         )
         assertEquals("−7° / −3°", clip.temperatures)
-        assertEquals("Hihi!", clip.laugh)
     }
 
     @Test fun whatIsOnlyPossibleIsCalledPossible() {
@@ -210,24 +210,25 @@ class WeatherClipTest {
 
     private fun timeline(): ClipTimeline {
         val clip = clip(snapshot(WeatherCondition.RAIN, chance = 90))
-        return ClipTimeline(clip, clip.sentences.map(::voice), ShortArray(ClipTimeline.RATE / 2) { -2_000 })
+        return ClipTimeline(clip, clip.sentences.map(::voice))
     }
 
     @Test fun oneAfterTheOther() {
         val timeline = timeline()
-        assertEquals(listOf(0.7, 2.05, 3.4), timeline.sentences.map { Math.round(it.from * 1000) / 1000.0 })
-        assertEquals(4.65, timeline.laughAt, 1e-9)
-        assertEquals(4.65 + TapReaction.DURATION + 1.9, timeline.duration, 1e-9)
+        assertEquals(listOf(0.7, 2.05, 3.4, 4.75), timeline.sentences.map { Math.round(it.from * 1000) / 1000.0 })
+        assertEquals(4.75, timeline.nameAt, 1e-9)
+        assertEquals(5.75 + 1.6, timeline.duration, 1e-9)
         assertEquals((timeline.duration * 48_000).toInt(), timeline.samples.size)
         fun heard(at: Double) = timeline.samples[(at * 48_000).toInt()].toInt()
         assertEquals(0, heard(0.3), "it begins with a silent smile")
         assertEquals(1_000, heard(1.2))
         assertEquals(0, heard(1.9), "a pause between the sentences")
         assertEquals(1_000, heard(2.5))
-        assertEquals(-2_000, heard(4.9), "the giggle")
+        assertEquals(1_000, heard(4.9), "the invitation")
+        assertEquals(0, heard(5.8), "no giggle")
         assertEquals(0, heard(timeline.duration - 0.1))
-        assertEquals(4, timeline.changes.size)
-        timeline.changes.zip(listOf(0.7, 4.52, 4.65, 6.45)).forEach { (change, at) -> assertEquals(at, change, 1e-9) }
+        assertEquals(2, timeline.changes.size)
+        timeline.changes.zip(listOf(0.7, 5.87)).forEach { (change, at) -> assertEquals(at, change, 1e-9) }
     }
 
     // Whose forecast
@@ -263,18 +264,22 @@ class WeatherClipTest {
         val pause = timeline.moment(3.2)
         assertEquals("Yarın İstanbul'da yağmur var, hava en fazla 15 derece.", pause.sentence?.text, "it stays until the next one")
         assertNull(pause.spoken)
+        assertNull(pause.outroAge)
 
-        val laughing = timeline.moment(timeline.laughAt + 0.5)
-        assertEquals(CharacterMood.HAPPY, laughing.appearance.mood)
-        val playback = assertNotNull(laughing.appearance.tapReaction)
-        assertEquals(TapReaction.TWIRL_UMBRELLA, playback.reaction)
-        assertEquals(0.5 / TapReaction.DURATION, assertNotNull(playback.progress(laughing.clock)), 1e-6)
-        assertNull(timeline.moment(1.0).let { it.appearance.tapReaction?.progress(it.clock) })
+        // The app's name comes with the invitation, whose words are followed like all the others.
+        val inviting = timeline.moment(timeline.nameAt + 0.5)
+        assertEquals(CharacterMood.SPEAKING, inviting.appearance.mood)
+        assertEquals(ClipRecipient.EVERYONE.invitation, inviting.sentence?.text)
+        assertNotNull(inviting.spoken)
+        assertEquals(0.5, assertNotNull(inviting.outroAge), 1e-9)
 
         val outro = timeline.moment(timeline.duration - 0.1)
         assertEquals(CharacterMood.CELEBRATING, outro.appearance.mood)
-        assertNull(outro.sentence)
-        assertEquals(1.8, assertNotNull(outro.outroAge), 1e-9)
+        assertEquals(ClipRecipient.EVERYONE.invitation, outro.sentence?.text, "it stays to be read")
+        assertNull(outro.spoken)
+        assertEquals(2.5, assertNotNull(outro.outroAge), 1e-9)
+        // He does not laugh in a video.
+        assertTrue((0..73).all { timeline.moment(it / 10.0).appearance.tapReaction == null })
     }
 
     // Another sample rate
