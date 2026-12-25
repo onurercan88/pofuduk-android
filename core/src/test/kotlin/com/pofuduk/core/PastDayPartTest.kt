@@ -43,7 +43,7 @@ class PastDayPartTest {
             "Gün sonuna kadar toplam yaklaşık 10 milimetre yağış bekleniyor.",
         )
         check(
-            18, Scenario.CLOUDY, "Öğleden sonra kar var mı?",
+            18, Scenario.CLOUDY, "Bugün öğleden sonra kar var mı?",
             "Öğleden sonrası geride kaldı, günün kalanına bakıyorum.",
             "Bugün kar beklenmiyor.",
         )
@@ -127,7 +127,7 @@ class PastDayPartTest {
         for ((text, part) in parts) assertEquals(part, WeatherQueryParser().parse(text).dayPart, text)
     }
 
-    /** A part word moves the hour it belongs to and no other one; greetings and ranges name no part. */
+    /** A part word moves the hour it belongs to and no other one; greetings name no part, and from when, until when are hours of their own. */
     @Test fun thePartBelongsToTheHourItIsSaidWith() {
         val parts = mapOf(
             "İyi geceler, yarın saat 7'de hava nasıl?" to DayPart.Hour(7),
@@ -136,14 +136,14 @@ class PastDayPartTest {
             "Bu akşam yola çıkıyorum, yarın saat 9'da hava nasıl?" to DayPart.Hour(9),
             "Sabah yağmur yağdı, saat 5'te yine yağar mı?" to DayPart.Hour(17),
             "Sabah yağmur yağdı, akşam da yağar mı?" to DayPart.Evening,
-            "Öğlen 12.00 ile akşam 18.00 arası yağmur var mı?" to null,
-            "Saat 12'den akşama kadar yağmur var mı?" to null,
-            "Akşama kadar yağmur yağacak mı?" to null,
-            "Akşam 8'e kadar yağmur var mı?" to null,
-            "Akşam 8'den 11'e kadar yağmur var mı?" to DayPart.Evening,
-            "Akşam 8'den sonra yağmur var mı?" to DayPart.Evening,
-            "Sabah 9'dan sonra yağmur var mı?" to null,
-            "Akşam saat 8'den sabaha kadar yağmur var mı?" to DayPart.Night,
+            "Öğlen 12.00 ile akşam 18.00 arası yağmur var mı?" to DayPart.Span(12, 18),
+            "Saat 12'den akşama kadar yağmur var mı?" to DayPart.Span(12, 18),
+            "Akşama kadar yağmur yağacak mı?" to DayPart.Span(0, 18),
+            "Akşam 8'e kadar yağmur var mı?" to DayPart.Span(0, 20),
+            "Akşam 8'den 11'e kadar yağmur var mı?" to DayPart.Span(20, 23),
+            "Akşam 8'den sonra yağmur var mı?" to DayPart.Span(20, 24),
+            "Sabah 9'dan sonra yağmur var mı?" to DayPart.Span(9, 24),
+            "Akşam saat 8'den sabaha kadar yağmur var mı?" to DayPart.Span(20, 30),
             "Bu gece sabaha kadar yağmur yağar mı?" to DayPart.Night,
             "Sabaha karşı don olur mu, hava nasıl?" to DayPart.Night,
             "Sabaha karşı saat 5'te hava nasıl?" to DayPart.NightHour(5),
@@ -162,8 +162,8 @@ class PastDayPartTest {
             "Öğleden sonra 3'te yağmur var mı?" to DayPart.Hour(15),
             "19:00'da hava nasıl?" to DayPart.Hour(19),
             "Akşam 10 derece olur mu?" to DayPart.Evening,
-            "Gece yarısından sonra yağmur var mı?" to DayPart.Night,
-            "Geceyarısından sonra kar yağar mı?" to DayPart.Night,
+            "Gece yarısından sonra yağmur var mı?" to DayPart.Span(24, 30),
+            "Geceyarısından sonra kar yağar mı?" to DayPart.Span(24, 30),
             "Bu gecemi yağmur yağacak?" to DayPart.Night,
             "Öğleden önce yağmur var mı?" to DayPart.Morning,
         )
@@ -193,50 +193,56 @@ class PastDayPartTest {
             "Sabah 9'da çıktım, akşam 8'de döneceğim, yağmur var mı?" to DayPart.Hour(20),
             "Ayın 3'ü gece yağmur var mı?" to DayPart.Night,
             "Aralığın 31'i gece kar yağar mı?" to DayPart.Night,
-            "Gece yarısına kadar yağmur var mı?" to null,
-            "Gece yarısından önce yağmur var mı?" to null,
-            "Akşam saat 8'den gece yarısına kadar yağmur var mı?" to DayPart.Evening,
-            "Gece 2'ye kadar yağmur yağar mı?" to DayPart.Night,
-            "Gece 12'ye kadar yağmur yağar mı?" to null,
-            "Akşam 8'den gece 2'ye kadar yağmur var mı?" to DayPart.Night,
-            "Akşam 10 ile gece 2 arası yağmur var mı?" to DayPart.Night,
-            "Gece 12 ile sabah 6 arası yağmur var mı?" to DayPart.Night,
-            "Sabah 9'dan akşam 6'ya kadar yağmur var mı?" to null,
-            "Saat 2 ile 4 saatleri arasında yağmur var mı?" to null,
+            "Gece yarısına kadar yağmur var mı?" to DayPart.Span(0, 24),
+            "Gece yarısından önce yağmur var mı?" to DayPart.Span(0, 24),
+            "Akşam saat 8'den gece yarısına kadar yağmur var mı?" to DayPart.Span(20, 24),
+            "Gece 2'ye kadar yağmur yağar mı?" to DayPart.Span(0, 26),
+            "Gece 12'ye kadar yağmur yağar mı?" to DayPart.Span(0, 24),
+            "Akşam 8'den gece 2'ye kadar yağmur var mı?" to DayPart.Span(20, 26),
+            "Akşam 10 ile gece 2 arası yağmur var mı?" to DayPart.Span(22, 26),
+            "Gece 12 ile sabah 6 arası yağmur var mı?" to DayPart.Span(24, 30),
+            "Sabah 9'dan akşam 6'ya kadar yağmur var mı?" to DayPart.Span(9, 18),
+            "Saat 2 ile 4 saatleri arasında yağmur var mı?" to DayPart.Span(14, 16),
             "Ankara İstanbul arası yola çıkıyorum, saat 8'de yağmur var mı?" to DayPart.Hour(8),
             "Sıcaklık gece 5'e kadar düşer mi?" to DayPart.Night,
             "Hava bu akşam 10'a kadar düşer mi?" to DayPart.Evening,
         )
         for ((text, part) in parts) assertEquals(part, WeatherQueryParser().parse(text).dayPart, text)
         // The night of the named day, or the one before its morning.
-        val nights = mapOf(
-            "Yarın gece sabaha kadar yağmur yağar mı?" to DateReference.Tomorrow,
-            "Yarın akşam 8'den sabaha kadar yağmur var mı?" to DateReference.Tomorrow,
-            "Yarın gece sabaha karşı yağmur var mı?" to DateReference.Tomorrow,
-            "Cumartesi gecesi sabaha kadar yağmur var mı?" to DateReference.Weekday(7),
-            "Bu akşam yola çıkıyorum, yarın sabaha kadar yağmur var mı?" to DateReference.Today,
-            "Yarın sabaha karşı yağmur var mı?" to DateReference.Today,
+        val nights = listOf(
+            Triple("Yarın gece sabaha kadar yağmur yağar mı?", DateReference.Tomorrow, DayPart.Night),
+            Triple("Yarın akşam 8'den sabaha kadar yağmur var mı?", DateReference.Tomorrow, DayPart.Span(20, 30)),
+            Triple("Yarın gece sabaha karşı yağmur var mı?", DateReference.Tomorrow, DayPart.Night),
+            Triple("Cumartesi gecesi sabaha kadar yağmur var mı?", DateReference.Weekday(7), DayPart.Night),
+            Triple("Bu akşam yola çıkıyorum, yarın sabaha kadar yağmur var mı?", DateReference.Today, DayPart.Span(18, 30)),
+            Triple("Yarın sabaha karşı yağmur var mı?", DateReference.Today, DayPart.Night),
         )
-        for ((text, date) in nights) {
+        for ((text, date, part) in nights) {
             val intent = WeatherQueryParser().parse(text)
             assertEquals(date, intent.date, text)
-            assertEquals(DayPart.Night, intent.dayPart, text)
+            assertEquals(part, intent.dayPart, text)
         }
     }
 
     /** "Akşama kadar" after a question about noon does not mean noon. */
     @Test fun aSpanDoesNotKeepThePartAskedBefore() {
         val now = TestClock.date(hour = 10)
-        for (text in listOf("Akşama kadar yağmur yağar mı?", "Peki saat 5'ten sonra?", "Saat 14 ile 16 arası yağmur var mı?", "Sabah ve akşam yağmur var mı?")) {
+        val spans = mapOf(
+            "Akşama kadar yağmur yağar mı?" to DayPart.Span(0, 18),
+            "Peki saat 5'ten sonra?" to DayPart.Span(17, 24),
+            "Saat 14 ile 16 arası yağmur var mı?" to DayPart.Span(14, 16),
+            "Sabah ve akşam yağmur var mı?" to DayPart.Span(6, 23),
+        )
+        for ((text, span) in spans) {
             val talk = ConversationManager()
             talk.interpret("Öğlen yağmur var mı?", now)
-            assertEquals(null, talk.interpret(text, now).dayPart, text)
+            assertEquals(span, talk.interpret(text, now).dayPart, text)
         }
         val talk = ConversationManager()
         talk.interpret("Yarın öğlen yağmur var mı?", now)
         val next = talk.interpret("Akşama kadar yağmur yağar mı?", now)
         assertEquals(DateReference.Tomorrow, next.date)
-        assertEquals(null, next.dayPart)
+        assertEquals(DayPart.Span(0, 18), next.dayPart)
         // Since when is no such span, nor is a temperature.
         talk.interpret("Akşam yağmur var mı?", now)
         assertEquals(DayPart.Evening, talk.interpret("Sıcaklık 5'e kadar düşer mi?", now).dayPart)
@@ -295,7 +301,7 @@ class PastDayPartTest {
     /** A night runs into the next day: its small hours are that night's, whichever day was named. */
     @Test fun theNightGoesOnAfterMidnight() {
         assertEquals("Bu gece yağmur bekleniyor, yaklaşık 3 saat sürebilir.", ask("Bu gece yağmur var mı?", 20, rainy(20, 1, 2, 4)).first())
-        assertEquals("Bu gece yağmur bekleniyor, yaklaşık 3 saat sürebilir.", ask("Yarın sabaha kadar yağmur var mı?", 20, rainy(20, 1, 2, 4)).first())
+        assertEquals("Bu gece saat 02.00 civarında yağmur bekleniyor, yaklaşık 3 saat sürebilir.", ask("Yarın sabaha kadar yağmur var mı?", 20, rainy(20, 1, 2, 4)).first())
         assertEquals("Yarın gece saat 02.00 civarında yağmur bekleniyor.", ask("Yarın gece saat 2'de yağmur var mı?", 20, rainy(20, 2, 2, 2)).first())
         assertEquals("Yarın gece saat 02.00 civarında yağış beklenmiyor.", ask("Yarın gece saat 2'de yağmur var mı?", 20, rainy(20, 1, 2, 2)).first())
         assertEquals("Yarın saat 05.00 civarında yağmur bekleniyor.", ask("Yarın sabah saat 5'te yağmur var mı?", 20, rainy(20, 1, 5, 5)).first())
@@ -309,7 +315,7 @@ class PastDayPartTest {
             "Bugün yağış beklenmiyor.")
     }
 
-    /** Clothes, sun, sunscreen and wind do not take over the hour asked before. */
+    /** Sun, sunscreen and wind do not take over the hour asked before. */
     @Test fun answersThatAreNotAboutTheHour() {
         fun follow(hour: Int, s: WeatherSnapshot, vararg texts: String): List<String> {
             val talk = ConversationManager()
@@ -321,8 +327,6 @@ class PastDayPartTest {
             follow(12, sunny, "Akşam yağmur var mı?", "Güneş kremi gerekir mi?").first())
         assertEquals("Bugün İstanbul'da gün doğumu saat 07.00, gün batımı saat 17.30.",
             follow(12, sunny, "Gece saat 2'de yağmur var mı?", "Gün batımı saat kaçta?").first())
-        assertEquals(follow(20, snapshot(20, Scenario.CLOUDY), "Bugün ne giysem?"),
-            follow(20, snapshot(20, Scenario.CLOUDY), "Gece saat 2'de ne giysem?"))
         // Gusts alone make it windy.
         val calm = snapshot(15, Scenario.CLOUDY)
         val gusty = calm.copy(hourly = calm.hourly.map { it.copy(windSpeedKmh = 35.0, windGustKmh = 65.0) })
@@ -352,7 +356,7 @@ class PastDayPartTest {
         val talk = ConversationManager()
         val answers = WeatherAnswerEngine()
         fun say(text: String) = answers.answer(talk.interpret(text, now), s, now).sentences
-        assertEquals("Öğle saatleri geride kaldı, günün kalanına bakıyorum.", say("Öğlen yağmur var mı?").first())
+        assertEquals("Sabah saatleri geride kaldı, günün kalanına bakıyorum.", say("Sabah yağmur yağdı mı?").first())
         val next = talk.interpret("Yağmur ne zaman yağacak?", now)
         assertTrue(next.dayPartInherited)
         assertTrue(answers.needsLongRange(next, s, now))
@@ -370,7 +374,7 @@ class PastDayPartTest {
     /** The rain the day's summary names has fallen already, or falls at another hour. */
     @Test fun rainAtAnotherHourIsNotPutOnTheAskedOnes() {
         check(19, Scenario.RAINY_AFTERNOON, "Bugün yağmur var mı?", "Bugün yağış beklenmiyor.")
-        check(19, Scenario.RAINY_AFTERNOON, "Öğlen yağmur var mı?", "Öğle saatleri geride kaldı, günün kalanına bakıyorum.",
+        check(19, Scenario.RAINY_AFTERNOON, "Bugün öğlen yağmur var mı?", "Öğle saatleri geride kaldı, günün kalanına bakıyorum.",
             "Bugün yağış beklenmiyor.")
         check(9, Scenario.RAINY_AFTERNOON, "Akşam yağmur var mı?", "Bu akşam yağış beklenmiyor.")
         check(9, Scenario.RAINY_AFTERNOON, "Yarın sabah yağmur var mı?", "Yarın sabah yağış beklenmiyor.")
@@ -379,7 +383,7 @@ class PastDayPartTest {
     /** The day's strongest sun and wind are not the evening's, nor those of what is left of the day. */
     @Test fun theDaysMaximumIsNotThatOfItsParts() {
         check(15, Scenario.SUNNY, "Akşam UV kaç?", "Bu akşam UV indeksi 1, düşük seviyede.")
-        check(20, Scenario.SUNNY, "Öğlen UV kaç?", "Öğle saatleri geride kaldı.", "Bugünün kalanında UV indeksi 1, düşük seviyede.")
+        check(20, Scenario.SUNNY, "Bugün öğlen UV kaç?", "Öğle saatleri geride kaldı.", "Bugünün kalanında UV indeksi 1, düşük seviyede.")
         check(9, Scenario.SUNNY, "Bugün UV kaç?", "Bugün UV indeksi 7 seviyesine çıkıyor; güneş kremi kullanmanı öneririm.")
         check(9, Scenario.SUNNY, "Yarın UV kaç?", "Yarın UV indeksi 7 seviyesine çıkıyor; güneş kremi kullanmanı öneririm.")
         check(15, Scenario.STORMY, "Gece rüzgâr nasıl?",
@@ -423,20 +427,20 @@ class PastDayPartTest {
         val now = TestClock.date(hour = 14)
         val tokyo = MockWeatherData.istanbul.copy(name = "Tokyo", timeZoneIdentifier = "Asia/Tokyo")
         val there = MockWeatherData.snapshot(Scenario.CLOUDY, now, tokyo)
-        assertEquals("Öğle saatleri geride kaldı, günün kalanına bakıyorum.", ask("Öğlen yağmur var mı?", 14, there).first())
+        assertEquals("Öğle saatleri geride kaldı, günün kalanına bakıyorum.", ask("Bugün öğlen yağmur var mı?", 14, there).first())
     }
 
     /** Of several clauses the one that asks counts: what somebody does at another time is not asked about. */
     @Test fun theTimeOfTheClauseThatAsks() {
         val parts = mapOf(
-            "Yarın akşam 7'den gece 12'ye kadar yağmur var mı?" to DayPart.Evening,
-            "Akşam 7 ile gece 12 arası yağmur var mı?" to DayPart.Evening,
-            "Akşam 8 ile gece 11 arasında yağmur var mı?" to DayPart.Evening,
-            "Akşam 10'dan sabah 7'ye kadar yağmur var mı?" to DayPart.Night,
-            "Sabah 9'da çıkıyorum, akşama kadar yağmur yağar mı?" to null,
-            "Saat 2'de pikniğe gideceğiz, akşama kadar yağmur yağar mı?" to null,
-            "Bu gece 11'de yola çıkacağız, sabaha kadar kar yağar mı?" to DayPart.Night,
-            "Akşam 10'da yola çıkıyoruz, sabaha kadar yağmur var mı?" to DayPart.Night,
+            "Yarın akşam 7'den gece 12'ye kadar yağmur var mı?" to DayPart.Span(19, 24),
+            "Akşam 7 ile gece 12 arası yağmur var mı?" to DayPart.Span(19, 24),
+            "Akşam 8 ile gece 11 arasında yağmur var mı?" to DayPart.Span(20, 23),
+            "Akşam 10'dan sabah 7'ye kadar yağmur var mı?" to DayPart.Span(22, 31),
+            "Sabah 9'da çıkıyorum, akşama kadar yağmur yağar mı?" to DayPart.Span(9, 18),
+            "Saat 2'de pikniğe gideceğiz, akşama kadar yağmur yağar mı?" to DayPart.Span(14, 18),
+            "Bu gece 11'de yola çıkacağız, sabaha kadar kar yağar mı?" to DayPart.Span(23, 30),
+            "Akşam 10'da yola çıkıyoruz, sabaha kadar yağmur var mı?" to DayPart.Span(22, 30),
             "Yarın saat 6'da yola çıkıyoruz, sabah yağmur var mı?" to DayPart.Morning,
             "Yarın saat 8'de maç var, akşam yağmur yağar mı?" to DayPart.Evening,
             "Saat 3'te toplantım var, akşam yağmur yağacak mı?" to DayPart.Evening,
@@ -446,16 +450,16 @@ class PastDayPartTest {
             "Dün gece yağmur yağdı, bugün de yağar mı?" to null,
             "Bu akşam yola çıkacağız, yarın Ankara'da hava nasıl?" to null,
             "Akşam yağmur var mı yarın?" to DayPart.Evening,
-            "Sabah çıkıp akşam döneceğim, yağmur var mı?" to null,
-            "Sabah ve akşam yağmur var mı?" to null,
-            "Yarın öğlen mi akşam mı yağmur yağacak?" to null,
-            "Bu akşam ve gece yağmur var mı?" to DayPart.Evening,
+            "Sabah çıkıp akşam döneceğim, yağmur var mı?" to DayPart.Span(6, 23),
+            "Sabah ve akşam yağmur var mı?" to DayPart.Span(6, 23),
+            "Yarın öğlen mi akşam mı yağmur yağacak?" to DayPart.Span(11, 23),
+            "Bu akşam ve gece yağmur var mı?" to DayPart.Span(18, 30),
             "Gece yağmur yağmış, bugün hava nasıl?" to null,
             "Dün gece kar yağmış, bugün de yağar mı?" to null,
-            "Yağmur sabah mı yağacak akşam mı?" to null,
+            "Yağmur sabah mı yağacak akşam mı?" to DayPart.Span(6, 23),
             "Akşam hava nasıl olacak yarın?" to DayPart.Evening,
-            "Sabah 8'de çıkacağım, akşam 6'da döneceğim, şemsiye lazım mı?" to null,
-            "Saat 10'da çıkıp akşam döneceğim, yağmur var mı?" to null,
+            "Sabah 8'de çıkacağım, akşam 6'da döneceğim, şemsiye lazım mı?" to DayPart.Span(8, 19),
+            "Saat 10'da çıkıp akşam döneceğim, yağmur var mı?" to DayPart.Span(10, 23),
             "Sabah 8'de çıkıyorum, akşam yağmur var mı?" to DayPart.Evening,
             "Saat 8'de hava nasıl olacak akşam?" to DayPart.Hour(20),
             "Yarın akşam düğüne gidiyoruz, saat 7'de çıkacağız, yağmur var mı?" to DayPart.Hour(19),
@@ -499,8 +503,8 @@ class PastDayPartTest {
             "Sabah çıkıp akşam döneceğim, yağmur var mı?", "Sabah 9'dan sonra yağmur var mı?", "Sabah 9'dan akşam 6'ya kadar yağmur var mı?",
             "Sabah 8'de çıkacağım, akşam 6'da döneceğim, yağmur var mı?",
         )) assertEquals("Yarın saat 10.00 civarında yağmur bekleniyor, yaklaşık 7 saat sürebilir.", ask(text, 21, evening).first(), text)
-        assertEquals("Bu gece yağmur bekleniyor, yaklaşık 2 saat sürebilir.", ask("Sabah 6'ya kadar yağmur yağar mı?", 21, rainy(21, 1, 2, 3)).first())
-        assertEquals("Bugün yağış beklenmiyor.", ask("Bu sabahtan beri yağıyor, akşama kadar yağmur var mı?", 21, evening).first())
+        assertEquals("Bu gece saat 02.00 civarında yağmur bekleniyor, yaklaşık 2 saat sürebilir.", ask("Sabah 6'ya kadar yağmur yağar mı?", 21, rainy(21, 1, 2, 3)).first())
+        assertEquals("Yarın saat 10.00 civarında yağmur bekleniyor, yaklaşık 7 saat sürebilir.", ask("Bu sabahtan beri yağıyor, akşama kadar yağmur var mı?", 21, evening).first())
         val umbrella = "Evet, şemsiye almanı öneririm."
         assertEquals(umbrella, ask("Sabah 8'de çıkacağım, akşam 6'da döneceğim, şemsiye lazım mı?", 7, rainy(7, 0, 17, 19)).first())
         val talk = ConversationManager()

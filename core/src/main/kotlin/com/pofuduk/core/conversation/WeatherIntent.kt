@@ -10,29 +10,70 @@ sealed interface DateReference {
     data object Weekend : DateReference
     /** Foundation weekday (1 = Sunday … 7 = Saturday); the next occurrence, today included. */
     data class Weekday(val weekday: Int) : DateReference
+    /** "Haftaya cuma", "bir sonraki cuma": the one of next week. */
+    data class WeekdayNextWeek(val weekday: Int) : DateReference
     /** "26 Aralık", or "ayın 26'sı" (no month): the next such day, today included. */
     data class CalendarDay(val month: Int?, val day: Int) : DateReference
+    /** "Pazara kadar", "perşembeden sonra", "cumadan pazara kadar"; null: from today, as far as the forecast goes. */
+    data class Days(val from: DayBound?, val to: DayBound?) : DateReference
+    /** "Cuma mı cumartesi mi?", "bugün ve yarın": two days, told one after the other. */
+    data class Both(val first: DateReference, val second: DateReference) : DateReference
 }
 
-sealed interface DayPart {
-    /** Local hours covered (inclusive). */
-    val hours: IntRange
+/** Where the days asked about begin or end: "cumaya kadar" has the Friday in it, "cumadan önce" has not. */
+data class DayBound(val day: DateReference, val isIncluded: Boolean = true)
 
-    data object Morning : DayPart { override val hours = 6..11 }
-    data object Noon : DayPart { override val hours = 11..14 }
-    data object Afternoon : DayPart { override val hours = 12..17 }
-    data object Evening : DayPart { override val hours = 18..22 }
+sealed interface DayPart {
+    /** The local hours covered, counted from the day's midnight: those of the next day go on from 24. */
+    val span: IntRange
+
+    data object Morning : DayPart { override val span = 6 until 12 }
+    data object Noon : DayPart { override val span = 11 until 15 }
+    data object Afternoon : DayPart { override val span = 12 until 18 }
+    data object Evening : DayPart { override val span = 18 until 23 }
     /** Goes on after midnight, until [SMALL_HOURS] of the next day are over. */
-    data object Night : DayPart { override val hours = 21..23 }
-    data class Hour(val hour: Int) : DayPart { override val hours get() = hour..hour }
+    data object Night : DayPart { override val span = 21 until 30 }
+    data class Hour(val hour: Int) : DayPart { override val span get() = hour..hour }
     /** "Gece saat 2'de": one of the [SMALL_HOURS] of the night that begins on the day. */
-    data class NightHour(val hour: Int) : DayPart { override val hours get() = hour..hour }
+    data class NightHour(val hour: Int) : DayPart { override val span get() = hour + 24..hour + 24 }
+    /**
+     * "13 ile 16 arası", counted as in [span], without the hour [to]. From 0 it is an "until" ("akşama kadar"), up to 24 or
+     * 30 an "after" ("saat 14'ten sonra").
+     */
+    data class Span(val from: Int, val to: Int) : DayPart { override val span get() = from until to }
 
     companion object {
         /** After midnight, before morning. */
         val SMALL_HOURS = 0..5
+
+        /** A [Span], by the name of the part when it is the night. */
+        internal fun hours(from: Int, to: Int): DayPart = if (from until to == Night.span) Night else Span(from, to)
     }
 }
+
+/**
+ * An hour said without its half of the day, after a question about the evening or the night: "Peki 9'da?" is 21.00, and
+ * after "bu gece" "peki 2'de?" is two at night. Null when it does not fall into it.
+ */
+internal fun DayPart.inTheEveningOf(before: DayPart): DayPart? {
+    val earlier = before.span
+    val own = span
+    val night = DayPart.Night.span
+    if (earlier.first < LaterTime.EVENING_HOUR) return null
+    val evening = if (earlier.end <= 24) LaterTime.EVENING_HOUR until 25 else minOf(earlier.first, night.first) until night.end
+    val isOneHour = own.first == own.last
+    // "9'a kadar"
+    if (own.first == 0 && !isOneHour) return if (own.end + 11 in evening) DayPart.Span(0, own.end + 12) else null
+    val from = own.first + 12
+    if (from !in evening) return null
+    if (isOneHour) return if (from < 24) DayPart.Hour(from) else DayPart.NightHour(from - 24)
+    // "9'dan sonra" goes on to midnight, or through the night.
+    if (own.end == 24) return DayPart.Span(from, if (from < night.first) 24 else night.end)
+    return DayPart.hours(from, own.end + 12)
+}
+
+/** The hour these hours end at. */
+internal val IntRange.end: Int get() = last + 1
 
 enum class WeatherTopic {
     OVERVIEW, RAIN, RAIN_TIMING, UMBRELLA, TEMPERATURE, WIND, UV, CLOTHING, GOING_OUT, TRAVEL,
@@ -67,19 +108,27 @@ enum class WeatherTopic {
 }
 
 /** What a time without a day stands for once it is over today; the engine knows the clock, the parser does not. */
-enum class LaterTime {
-    /** "Bugün saat 8'de": the evening's eight. */
-    EVENING,
+sealed interface LaterTime {
+    /** "Bugün saat 8'de": the evening's eight. [minute]: "8 buçukta" is still to come at twenty past. */
+    data class Evening(val minute: Int = 0) : LaterTime
 
-    /** "Saat 8'de": the evening's, and after that tomorrow morning's. */
-    EVENING_OR_TOMORROW,
+    /** "Saat 8'de": the next time the clock shows it (12 hours on); "akşama kadar": until the next evening (24). */
+    data class Next(val every: Int, val minute: Int = 0) : LaterTime
 
-    /** "Sabah", "sabah 9'dan akşam 6'ya kadar": tomorrow's when it is asked in the evening. */
-    TOMORROW,
+    /** "Sabah": tomorrow's when it is asked at this hour or later. */
+    data class Tomorrow(val from: Int) : LaterTime
 
-    /** "Sabah 6'ya kadar": the night when it is asked in the evening. */
-    TONIGHT,
+    /** "3 saat sonra": whatever the hour then is. */
+    data class FromNow(val minutes: Int) : LaterTime
+
+    companion object {
+        /** From 18.00 on nobody asks about this morning. */
+        const val EVENING_HOUR = 18
+    }
 }
+
+/** A time asked about since the day was last named. */
+data class EarlierTime(val part: DayPart, val later: LaterTime?)
 
 /** Parsed from one utterance. Null fields mean "not mentioned" (may be inherited from context). */
 data class WeatherIntent(
@@ -99,8 +148,6 @@ data class WeatherIntent(
     val placeMentionIsGuess: Boolean = false,
     /** The question says "ne zaman". */
     val asksWhen: Boolean = false,
-    /** The question says from when or until when ("akşama kadar"): the part of the day asked about before is not kept. */
-    val namesSpan: Boolean = false,
     /** What is meant instead when the time asked about is over. */
     val later: LaterTime? = null,
 )
@@ -126,6 +173,8 @@ data class ResolvedQuery(
     val dayPartInherited: Boolean = false,
     /** As in [WeatherIntent], for the time in effect. */
     val later: LaterTime? = null,
+    /** "Sabah yağmur var mı?" → "Peki öğlen?" in the evening: both are tomorrow's. */
+    val earlier: List<EarlierTime> = emptyList(),
 ) {
     /** No day and no part of the day was asked about: the coming days may be searched. */
     val looksAhead: Boolean get() = !datePhrased && dayPart == null

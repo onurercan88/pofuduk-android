@@ -271,7 +271,7 @@ private fun Sources(report: MatchDayReport) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         snapshot?.let { ForecastSource(it, zone) }
         if (snapshot?.source != WeatherDataSource.DEMO) {
-            if (report.facts.past != null) OpenMeteoLink("Son günler: Open-Meteo.com (CC BY 4.0)")
+            if (report.facts.past != null) OpenMeteoLink("Son günler (hava modelinin hesabı): Open-Meteo.com (CC BY 4.0)")
             Credit(MatchDayTexts.fixturesUpdated(report.facts.fixturesUpdatedAt, zone))
         }
         Credit(MatchDayTexts.DISCLAIMER)

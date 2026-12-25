@@ -1,5 +1,6 @@
 package com.pofuduk.core.engine
 
+import com.pofuduk.core.conversation.lowercasedDay
 import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.model.HourlyForecast
 import com.pofuduk.core.model.WeatherCondition
@@ -77,6 +78,9 @@ data class UmbrellaAdvice(
         val relation: LaterPrecipitationRelation?,
     )
 
+    /** Hours asked about may go on into the day after: from its [morning] on it is named with its times. */
+    internal data class NextDay(val morning: Instant, val name: String)
+
     val isNeeded: Boolean get() = fallingNow || later.isNotEmpty()
     val isLikely: Boolean get() = fallingNow || later.any { it.isLikely }
 
@@ -93,8 +97,13 @@ data class UmbrellaAdvice(
     fun sentences(zone: ZoneId, day: String? = null, phrasing: Phrasing = Phrasing.STANDALONE, period: String? = null): List<String> =
         sentences(zone, day, phrasing, told = null, period = period)
 
+    internal fun sentences(zone: ZoneId, day: String?, period: String?, nextDay: NextDay?): List<String> =
+        sentences(zone, day, Phrasing.STANDALONE, told = null, period = period, nextDay = nextDay)
+
     /** [told]: the period the forecast has just told; only with [Phrasing.AFTER_FORECAST]. */
-    internal fun sentences(zone: ZoneId, day: String? = null, phrasing: Phrasing, told: Told?, period: String? = null): List<String> {
+    internal fun sentences(
+        zone: ZoneId, day: String? = null, phrasing: Phrasing, told: Told?, period: String? = null, nextDay: NextDay? = null,
+    ): List<String> {
         if (!isNeeded) return emptyList()
         val result = mutableListOf<String>()
         // What is said about dry hours: always last, after the warnings about the wet ones.
@@ -102,20 +111,23 @@ data class UmbrellaAdvice(
         val canCallDry = isComplete && !hasSnow
         val standalone = phrasing == Phrasing.STANDALONE
         fun clock(instant: Instant) = TurkishFormatting.clockTime(instant, zone)
-        val lead = day?.let { "$it saat" } ?: "Saat"
+        fun isNextDay(instant: Instant) = nextDay != null && !instant.isBefore(nextDay.morning)
+        fun lead(start: Instant) = if (isNextDay(start)) nextDay!!.name + " saat" else day?.let { "$it saat" } ?: "Saat"
         fun isOpen(window: Window) = !window.end.isBefore(periodEnd)
         // "Saat 08.00 ile 09.00 arasında", "Saat 14.00 sonrasında", and two of them.
         fun times(windows: List<Window>): String {
             val first = windows[0]
+            val lead = lead(first.start)
             if (windows.size == 1) return span(first.start, first.end, lead, zone)
             val second = windows[1]
+            val then = if (isNextDay(second.start) && !isNextDay(first.start)) nextDay!!.name.lowercasedDay() + " saat" else "saat"
             if (isOpen(second)) {
-                return "$lead ${clock(first.start)} ile ${clock(first.end)} arasında ve saat ${clock(second.start)} sonrasında"
+                return "$lead ${clock(first.start)} ile ${clock(first.end)} arasında ve $then ${clock(second.start)} sonrasında"
             }
-            return "$lead ${clock(first.start)} ile ${clock(first.end)} ve saat ${clock(second.start)} ile ${clock(second.end)} arasında"
+            return "$lead ${clock(first.start)} ile ${clock(first.end)} ve $then ${clock(second.start)} ile ${clock(second.end)} arasında"
         }
 
-        val warning = warning(phrasing, told, zone)
+        val warning = warning(phrasing, told, zone, nextDay)
         val strength = when {
             warning != null -> if (warning.isAboutNow) emptyList() else listOf(warning.text)
             standalone && hasHeavyRain -> listOf("Yer yer kuvvetli yağış olabilir.")
@@ -221,7 +233,7 @@ data class UmbrellaAdvice(
      * A thunderstorm or hail, with its hours unless it is there in all the wet ones: "o sırada" must not point to
      * another shower. After the forecast only what that has not told: it names one wet period of the day.
      */
-    private fun warning(phrasing: Phrasing, told: Told?, zone: ZoneId): Warning? {
+    private fun warning(phrasing: Phrasing, told: Told?, zone: ZoneId, nextDay: NextDay?): Warning? {
         fun untold(hours: List<Instant>, kind: PrecipitationKind, now: WeatherCondition): List<Instant> {
             if (phrasing != Phrasing.AFTER_FORECAST) return hours
             if (told == null || told.kind == kind) return emptyList()
@@ -242,7 +254,8 @@ data class UmbrellaAdvice(
             if (isSolid && first == (runningFrom ?: later.firstOrNull()?.start) && end == (later.lastOrNull()?.end ?: runningUntil)) {
                 return Warning(text.take(1).uppercase(Locale.ROOT) + text.drop(1), isAboutNow = false)
             }
-            return Warning("${span(first, end, "Saat", zone)} ${if (isSolid) "" else "zaman zaman "}$text", isAboutNow = false)
+            val lead = if (nextDay != null && !first.isBefore(nextDay.morning)) nextDay.name + " saat" else "Saat"
+            return Warning("${span(first, end, lead, zone)} ${if (isSolid) "" else "zaman zaman "}$text", isAboutNow = false)
         }
         return words(
             untold(thunderHours, PrecipitationKind.THUNDERSTORM, now = WeatherCondition.THUNDERSTORM), "gök gürültülü sağanak",

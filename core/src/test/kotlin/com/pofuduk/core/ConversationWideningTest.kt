@@ -203,8 +203,8 @@ class WiderAnswersTest {
         val base = snapshot()
         fun foggy(range: IntRange) =
             base.copy(hourly = base.hourly.mapIndexed { i, h -> if (i in range) h.copy(condition = WeatherCondition.FOG) else h })
-        // Tomorrow 06.00-08.00.
-        assertEquals(listOf("Yarın saat 06.00 ile 08.00 arasında sis bekleniyor."), ask("Yarın sis var mı?", foggy(30..32)))
+        // Tomorrow 06.00-09.00.
+        assertEquals(listOf("Yarın saat 06.00 ile 09.00 arasında sis bekleniyor."), ask("Yarın sis var mı?", foggy(30..32)))
         assertEquals(listOf("Yarın sis beklenmiyor."), ask("Yarın sis var mı?", base))
         assertEquals(listOf("Yarın saat 06.00 civarında sis bekleniyor."), ask("Yarın sis var mı?", foggy(30..30)))
         // No hourly data that far ahead: the day's summary decides, and without it nothing is claimed.

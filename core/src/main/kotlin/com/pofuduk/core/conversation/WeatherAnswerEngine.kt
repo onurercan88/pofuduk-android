@@ -8,7 +8,9 @@ import com.pofuduk.core.engine.ClothingRecommendationEngine
 import com.pofuduk.core.engine.LaterPrecipitationRelation
 import com.pofuduk.core.engine.PrecipitationIntensity
 import com.pofuduk.core.engine.PrecipitationKind
+import com.pofuduk.core.engine.PrecipitationOutlook
 import com.pofuduk.core.engine.PrecipitationWords
+import com.pofuduk.core.engine.UmbrellaAdvice
 import com.pofuduk.core.engine.UmbrellaAdvisor
 import com.pofuduk.core.engine.WeatherSummaryEngine
 import com.pofuduk.core.engine.WeatherThresholds
@@ -22,13 +24,17 @@ import com.pofuduk.core.model.WeatherSnapshot
 import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.util.capitalizedFirstTurkish
 import com.pofuduk.core.util.endOfDay
+import com.pofuduk.core.util.foundationWeekday
 import com.pofuduk.core.util.hour
 import com.pofuduk.core.util.isSameDay
 import com.pofuduk.core.util.localDate
 import com.pofuduk.core.util.roundedInt
 import com.pofuduk.core.util.secondsSince
+import com.pofuduk.core.util.startOfDay
 import com.pofuduk.core.util.startOfHour
+import com.pofuduk.core.util.zoned
 import java.time.Instant
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
@@ -53,7 +59,8 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         val query = settled(query, snapshot, now)
         if (!query.looksAhead) return false
         return when (query.topic) {
-            WeatherTopic.SNOW, WeatherTopic.SUNNY -> true
+            WeatherTopic.SNOW -> snapshot.current.condition != WeatherCondition.SNOW
+            WeatherTopic.SUNNY -> true
             WeatherTopic.RAIN_TIMING -> {
                 val day = dates.days(query.date, now, snapshot.place.timeZone).firstOrNull() ?: return false
                 rainLooksAhead(DayContext(day, snapshot, now, null, multiDay = false))
@@ -62,38 +69,115 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         }
     }
 
+    private data class Upcoming(val part: DayPart, val isTomorrow: Boolean)
+
     /**
-     * The day and the hours that are meant at this time. In the afternoon "saat 8'de" is 20.00, and in the evening "sabah"
-     * is tomorrow's. "Öğlen yağmur var mı?" → "Yağmur ne zaman yağacak?" at three: noon was only carried over from the
-     * question before. It is over, so this one is answered as if no part had been named; so is one that asks when it rains
-     * after a part without rain. The sunscreen question is about the day's sun, even after one about the evening.
+     * What the asked hours stand for at this time of today. In the afternoon "saat 8'de" is 20.00, in the evening "saat
+     * 2'de" is the coming night's and "sabah" tomorrow's. [isDated]: today was named, so tomorrow is not meant.
+     */
+    private fun upcoming(part: DayPart, later: LaterTime?, isDated: Boolean, now: Instant, zone: ZoneId): Upcoming {
+        val time = now.zoned(zone)
+        val hour = time.hour
+        val asked = part.span
+        val said = when (later) {
+            is LaterTime.Evening -> later.minute
+            is LaterTime.Next -> later.minute
+            else -> 0
+        }
+        val shifts = when {
+            later == null -> return Upcoming(part, false)
+            later is LaterTime.FromNow -> {
+                val then = hour + (time.minute + later.minutes) / 60
+                return when {
+                    then < 24 -> Upcoming(DayPart.Hour(then), false)
+                    then < DayPart.Night.span.end -> Upcoming(DayPart.NightHour(then - 24), false)
+                    else -> Upcoming(DayPart.Hour(minOf(then - 24, 23)), true)
+                }
+            }
+            later is LaterTime.Tomorrow -> return Upcoming(part, !isDated && hour >= later.from)
+            // Half past midnight "saat 2'de" is two in the morning.
+            later is LaterTime.Next && !isDated -> when {
+                later.every != 12 -> listOf(0, 24)
+                hour in DayPart.SMALL_HOURS -> listOf(-12, 0, 12, 24)
+                else -> listOf(0, 12, 24)
+            }
+            else -> listOf(0, 12)
+        }
+        val night = DayPart.Night.span
+        // "Akşama kadar", said at half past six, is this evening; later it is tomorrow's. "6'ya kadar" is the morning's six.
+        val isBareSix = later is LaterTime.Next && later.every == 12 && !isDated
+        if (part == DayPart.Span(0, LaterTime.EVENING_HOUR) && !isBareSix && hour in LaterTime.EVENING_HOUR until night.first) {
+            return Upcoming(DayPart.Evening, false)
+        }
+        val isHour = asked.first == asked.last
+        val isUntil = asked.first == 0 && !isHour
+        val isAfter = !isUntil && (asked.end == 24 || asked.end == night.end) && !isHour
+        for (shift in shifts) {
+            val from = if (isUntil) 0 else asked.first + shift
+            val to = if (isAfter) (if (from < night.first) 24 else night.end) else asked.end + shift
+            if (from < 0) continue
+            if (isDated && to > 24 && shift > 0) break
+            // "9'dan 5'e kadar çalışıyorum", said in the evening: tomorrow's working day, not the night.
+            if (shift == 12 && !isHour && !isUntil && !isAfter && asked.end - asked.first >= 7) continue
+            // "Saat 8'de" said at ten past eight is the next one; "beşten sonra" may have begun a while ago.
+            val isAhead = when {
+                isHour -> from > hour || (from == hour && time.minute < said + 10)
+                isAfter -> from >= hour - 3
+                else -> to > hour
+            }
+            // Before the evening nobody means two at night by "saat 2'de".
+            if (!isAhead || (!isUntil && from in 25 until 30 && hour < 21)) continue
+            return when {
+                isHour && from >= night.end -> Upcoming(DayPart.Hour(from - 24), true)
+                isHour && from >= 24 -> Upcoming(DayPart.NightHour(from - 24), false)
+                isHour -> Upcoming(if (shift < 0) DayPart.NightHour(from) else DayPart.Hour(from), false)
+                // "Öğlene kadar", asked in the evening, starts now.
+                isUntil -> Upcoming(DayPart.Span(0, to), false)
+                from >= 28 -> Upcoming(if (isAfter) DayPart.Span(from - 24, 24) else DayPart.Span(from - 24, to - 24), true)
+                else -> Upcoming(if (isAfter) DayPart.Span(from, to) else DayPart.hours(from, to), false)
+            }
+        }
+        return Upcoming(part, false)
+    }
+
+    /**
+     * The day and the hours that are meant at this time. "Öğlen yağmur var mı?" → "Yağmur ne zaman yağacak?" at three:
+     * noon was only carried over from the question before. It is over, so this one is answered as if no part had been
+     * named; so is one that asks when it rains after a part without rain. The sunscreen question is about the day's sun,
+     * even after one about the evening.
      */
     private fun settled(query: ResolvedQuery, snapshot: WeatherSnapshot, now: Instant): ResolvedQuery {
-        val isEvening = now.hour(snapshot.place.timeZone) >= EVENING_START
-        val part = query.dayPart
-        if (part == null) {
-            if (query.later == null || query.date != DateReference.Today || !isEvening) return query
-            return if (query.later == LaterTime.TONIGHT) query.copy(dayPart = DayPart.Night)
-            else query.copy(date = DateReference.Tomorrow, datePhrased = true)
-        }
+        val part = query.dayPart ?: return query
         val fresh = query.copy(dayPart = null, dayPartInherited = false)
         if (query.dayPartInherited && query.topic == WeatherTopic.UV) return fresh
         val zone = snapshot.place.timeZone
-        val day = dates.days(query.date, now, zone).singleOrNull() ?: return query
-        val asked = DayContext(day, snapshot, now, part, multiDay = false)
-        if (asked.isOver) {
-            val mayBeEvening = query.later == LaterTime.EVENING || query.later == LaterTime.EVENING_OR_TOMORROW
-            val mayBeTomorrow = query.later == LaterTime.TOMORROW || query.later == LaterTime.EVENING_OR_TOMORROW
-            return when {
-                mayBeEvening && part is DayPart.Hour && part.hour + 12 >= now.hour(zone) -> query.copy(dayPart = DayPart.Hour(part.hour + 12))
-                mayBeTomorrow && query.date == DateReference.Today && isEvening -> query.copy(date = DateReference.Tomorrow)
-                else -> if (query.dayPartInherited) fresh else query
-            }
+        fun context(q: ResolvedQuery): DayContext? =
+            dates.days(q.date, now, zone).singleOrNull()?.let { DayContext(it, snapshot, now, q.dayPart, multiDay = false) }
+        var meant = query
+        var asked = context(meant) ?: return query
+        if (asked.isToday) {
+            val isDated = query.date != DateReference.Today
+            val next = upcoming(part, query.later, isDated, now, zone)
+            meant = meant.copy(dayPart = next.part)
+            // "Sabah yağmur var mı?" → "Peki öğlen?" in the evening: both are tomorrow's; "Peki gece?" is not.
+            val goesOn = !isDated && !next.isTomorrow && next.part.span.end <= 24 &&
+                query.earlier.any {
+                    val earlier = upcoming(it.part, it.later, isDated = false, now, zone)
+                    // "Akşama kadar", asked at night, went on to tomorrow evening.
+                    earlier.isTomorrow || (earlier.part.span.first == 0 && earlier.part.span.end > 36)
+                }
+            if (next.isTomorrow || goesOn) meant = meant.copy(date = DateReference.Tomorrow)
+            asked = context(meant) ?: return meant
         }
-        if (!query.dayPartInherited || query.topic != WeatherTopic.RAIN_TIMING || !asked.isToday) return query
-        val whole = DayContext(day, snapshot, now, null, multiDay = false)
-        return if (whole.precipitatingNow || summary.precipitationOutlook(asked.hours) == null) fresh else query
+        if (asked.isOver) return if (query.dayPartInherited) fresh else meant
+        if (!query.dayPartInherited || query.topic != WeatherTopic.RAIN_TIMING) return meant
+        val whole = DayContext(asked.day, snapshot, now, null, multiDay = false)
+        return if (whole.precipitatingNow || summary.precipitationOutlook(asked.hours) == null) fresh else meant
     }
+
+    /** Half past midnight, "Bu akşam yağmur var mı?" → "Peki gece?" is about the night to come. */
+    private fun isComingNight(query: ResolvedQuery, now: Instant, zone: ZoneId): Boolean =
+        query.earlier.any { it.part.span.end <= 24 && it.part.span.first >= now.hour(zone) }
 
     /** Nothing is falling and nothing more is expected today: the rain answer goes on with the next rain. */
     private fun rainLooksAhead(c: DayContext): Boolean =
@@ -127,11 +211,16 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         val requested = dates.days(query.date, now, zone)
         val covered = dates.covered(requested, snapshot)
         val theme = WeatherSummaryEngine().analyze(snapshot, now).theme
+        if (requested.isEmpty()) {
+            return Briefing(listOf("Bu günler geride kaldı.", "Bugünü ve sonrasını sorabilirsin."), CharacterMood.THINKING, theme)
+        }
         val askedDate = if (query.date is DateReference.CalendarDay) requested.firstOrNull() else null
 
         // "Kar ne zaman yağacak?", "Ne zaman güneşli günler olacak?": no day named, so the coming days are looked at.
+        // Not while it is snowing: "Kar ne kadar sürecek?" is about that snow.
+        val isSnowingNow = query.topic == WeatherTopic.SNOW && snapshot.current.condition == WeatherCondition.SNOW
         val outlookKind = outlookKindOf(query.topic)
-        if (query.looksAhead && outlookKind != null) {
+        if (query.looksAhead && !isSnowingNow && outlookKind != null) {
             return outlookBriefing(outlooks.outlook(outlookKind, snapshot, longRange, now), query, snapshot, now, theme)
         }
 
@@ -156,7 +245,15 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             return Briefing(reply, CharacterMood.SAD, theme)
         }
 
+        if (query.date is DateReference.Days) {
+            val told = days(query.topic, covered.map { DayContext(it, snapshot, now, null, multiDay = covered.size > 1) }).toMutableList()
+            if (query.date.to != null && covered.size < requested.size) told += "Sonraki günler için tahmin henüz yayımlanmadı."
+            if (snapshot.isStale(now)) told += "Bu bilgiler güncel olmayabilir."
+            return Briefing(told, mood(theme), theme)
+        }
+
         val sentences = mutableListOf<String>()
+        val summarized = mutableListOf<DayContext>()
         var rainOutlook: WeatherOutlook? = null
         var stormFound = false
         var hailFound = false
@@ -165,7 +262,8 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             // Sunrise and sunset belong to the day, whatever part of it was named.
             val part = if (query.topic == WeatherTopic.SUN) null else query.dayPart
             var ctx = DayContext(
-                day, snapshot, now, part, multiDay = covered.size > 1, dated = askedDate != null, namesDay = query.date != DateReference.Today,
+                day, snapshot, now, part, multiDay = covered.size > 1, dated = askedDate != null,
+                namesDay = query.date != DateReference.Today || isComingNight(query, now, zone),
             )
             // "Öğlen yağmur var mı?" at four: said to be over. The rest of today is told instead, unless other days were
             // asked too.
@@ -175,7 +273,11 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 if (ctx.multiDay) continue
                 ctx = rest
             }
-            if (query.topic == WeatherTopic.HAIL || query.topic == WeatherTopic.THUNDER) {
+            // One umbrella for both days; clothes for each, where its hours are known.
+            val lacksHours = query.topic == WeatherTopic.CLOTHING && covered.any { day -> snapshot.hourly.none { it.time.isSameDay(day, zone) } }
+            if (ctx.multiDay && (query.topic == WeatherTopic.UMBRELLA || lacksHours)) {
+                summarized += ctx
+            } else if (query.topic == WeatherTopic.HAIL || query.topic == WeatherTopic.THUNDER) {
                 val result = storm(ctx, asksHail = query.topic == WeatherTopic.HAIL)
                 sentences += result.sentences
                 stormFound = stormFound || result.found
@@ -190,6 +292,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 rainOutlook = next
             }
         }
+        if (summarized.isNotEmpty()) sentences += days(query.topic, summarized)
         // Said once, however many days were asked. Hail the forecast shows ends with that it is very local. Without any,
         // a thunderstorm found stands in for it: the answer says so first and ends with what that does not tell.
         if (query.topic == WeatherTopic.HAIL) {
@@ -218,6 +321,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             DayPart.Evening -> "akşam saatleri"
             DayPart.Night -> "gece saatleri"
             is DayPart.Hour -> "saat " + clock(asked.hour)
+            is DayPart.Span -> if (asked.from == 0) "saat " + clock(asked.to) else "saat ${clock(asked.from)} ile ${clock(asked.to)} arası"
             is DayPart.NightHour, null -> "" // never over
         }
         if (c.multiDay) return "Bugün $part geride kaldı."
@@ -281,14 +385,15 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         /** The day alone ("Yarın", "Cumartesi"), without the part of it; its night goes on into the next day, so it is named. */
         val dayName: String
             get() {
-                val part = if (dayPart == DayPart.Night || dayPart is DayPart.NightHour) DayPart.Night else null
+                val isNight = isInSmallHours || window?.let { it.first >= LaterTime.EVENING_HOUR && it.end > 24 } == true
+                val part = if (isNight) DayPart.Night else null
                 return DayContext(day, snapshot, now, part, multiDay, dated, namesDay).label
             }
         /** One clock hour was asked about: the label already says it. */
         val asksHour: Boolean get() = dayPart is DayPart.Hour || dayPart is DayPart.NightHour
         /** The day's summary. Never for an hour after midnight without hourly data: that hour is the next day's. */
         val daily: DailyForecast?
-            get() = if (dayPart is DayPart.NightHour && hours.isEmpty()) null else snapshot.daily.firstOrNull { it.date.isSameDay(day, zone) }
+            get() = if ((window?.first ?: 0) >= 24 && hours.isEmpty()) null else snapshot.daily.firstOrNull { it.date.isSameDay(day, zone) }
 
         private val isAfterMidnight: Boolean get() = isToday && now.hour(zone) in DayPart.SMALL_HOURS
 
@@ -298,31 +403,60 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
          */
         private val isNightGoingOn: Boolean get() = isAfterMidnight && !namesDay
 
-        /** The asked hour after midnight belongs to the next day. */
-        private fun isNextDays(hour: Int): Boolean = !isNightGoingOn || hour < now.hour(zone)
+        /**
+         * The asked hours, counted from the day's midnight; those of the next day go on from 24. While a night is going on,
+         * its hours are today's.
+         */
+        val window: IntRange?
+            get() {
+                val asked = dayPart?.span ?: return null
+                // Not "akşam 10'dan sonra": that evening is still to come.
+                val isOfTheNight = asked.first == 0 || asked.first >= 24 ||
+                    dayPart in setOf(DayPart.Night, DayPart.Span(23, 26), DayPart.Span(21, 33))
+                if (!isNightGoingOn || !isOfTheNight || asked.end - 24 <= now.hour(zone)) return asked
+                return max(0, asked.first - 24) until asked.end - 24
+            }
+
+        /** Hours of the night that is going on. */
+        private val isInSmallHours: Boolean
+            get() {
+                val asked = dayPart?.span ?: return false
+                return asked.first >= DayPart.Night.span.first && window != asked
+            }
 
         /** Hourly entries for this day/day part; for today only from the current hour on. */
         val hours: List<HourlyForecast>
             get() {
                 val hourStart = now.startOfHour(zone)
                 val nextDay = day.endOfDay(zone)
+                val today = isToday
+                val asked = window ?: (0 until 24)
                 return snapshot.hourly.filter { h ->
-                    if (isToday && h.time.isBefore(hourStart)) return@filter false
                     val hour = h.time.hour(zone)
-                    val isSmall = hour in DayPart.SMALL_HOURS
-                    val onDay = h.time.isSameDay(day, zone)
-                    when (dayPart) {
-                        DayPart.Night -> if (isNightGoingOn) onDay && isSmall else (onDay && hour in dayPart.hours) || (isSmall && h.time.isSameDay(nextDay, zone))
-                        is DayPart.NightHour -> hour == dayPart.hour && if (isNextDays(hour)) h.time.isSameDay(nextDay, zone) else onDay
-                        null -> onDay
-                        else -> onDay && hour in dayPart.hours
+                    when {
+                        today && h.time.isBefore(hourStart) -> false
+                        h.time.isSameDay(day, zone) -> hour in asked
+                        else -> asked.end > 24 && hour + 24 in asked && h.time.isSameDay(nextDay, zone)
                     }
                 }
             }
 
+        /** The hourly data ends before the asked hours do. */
+        val isCutShort: Boolean
+            get() {
+                if ((window ?: return false).end <= 24) return false
+                return hours.lastOrNull()?.time?.isSameDay(day, zone) == true
+            }
+
+        /** The day after this one, when the asked hours go on into it: from its morning on it has to be named. */
+        val nextDay: UmbrellaAdvice.NextDay?
+            get() {
+                if ((window ?: return null).end <= DayPart.Night.span.end) return null
+                return UmbrellaAdvice.NextDay(day.endOfDay(zone).plusSeconds(6 * 3600), nameOfDay(offset(day) + 1))
+            }
+
         /** The asked part of today is over: no hour of it is left, and the day's values are not that part's. */
-        val isOver: Boolean
-            get() = isToday && dayPart != null && dayPart !is DayPart.NightHour && dayPart.hours.last < now.hour(zone)
+        val isOver: Boolean get() = isToday && window?.let { it.end <= now.hour(zone) } == true
 
         /** The asked hours start with the current hour and it is precipitating right now. */
         val precipitatingNow: Boolean
@@ -332,23 +466,79 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 return first.time.startOfHour(zone) == now.startOfHour(zone)
             }
 
+        private fun offset(time: Instant): Int = ChronoUnit.DAYS.between(now.localDate(zone), time.localDate(zone)).toInt()
+
+        /** "Bugün", "Yarın", "Cumartesi": the day so many days from now. */
+        private fun nameOfDay(offset: Int): String = when {
+            offset == 0 -> "Bugün"
+            // Past midnight "yarın" may be either day: its name tells which one is meant.
+            offset == 1 && now.hour(zone) !in DayPart.SMALL_HOURS -> "Yarın"
+            else -> {
+                val name = TurkishFormatting.weekdayNames[(now.foundationWeekday(zone) - 1 + offset).mod(7)]
+                if (offset >= 7) "Haftaya $name" else name
+            }
+        }
+
+        /** "Bu gece", "Yarın gece" */
+        private fun nameOfNight(offset: Int): String = if (offset == 0) "Bu gece" else nameOfDay(offset) + " gece"
+
+        /** The day of an hour of the answer: an hour after midnight is the night's before it. */
+        fun dayNameOf(time: Instant): String {
+            val offset = offset(time)
+            if (time.hour(zone) !in DayPart.SMALL_HOURS) return nameOfDay(offset)
+            // Half past midnight the next small hours are not this night's.
+            if (offset > 0 && now.hour(zone) in DayPart.SMALL_HOURS) return nameOfDay(offset)
+            return if (offset == 0) "Bu gece" else nameOfNight(offset - 1)
+        }
+
+        /** "Bugün akşama kadar", "Yarın saat 14.00 sonrasında", "Bu gece saat 22.00 ile 06.00 arasında" */
+        private fun labelOf(window: IntRange, base: String): String {
+            val from = window.first
+            val to = window.end
+            val offset = offset(day)
+            val night = DayPart.Night.span
+            if (from == 0) {
+                val end = if (to > 24) to - 24 else to
+                val name = if (to > 24) nameOfDay(offset + 1) else base
+                return when (end) {
+                    DayPart.Morning.span.first -> if (offset == 0) "Sabaha kadar" else "$name sabaha kadar"
+                    DayPart.Afternoon.span.first -> "$name öğlene kadar"
+                    DayPart.Evening.span.first -> "$name akşama kadar"
+                    24 -> "$name gece yarısına kadar"
+                    else -> {
+                        val said = if (end in DayPart.SMALL_HOURS) nameOfNight(if (to > 24) offset else max(0, offset - 1)) else name
+                        "$said saat ${TurkishGrammar.dative(end)} kadar"
+                    }
+                }
+            }
+            if (from == LaterTime.EVENING_HOUR && to == night.end) return (if (offset == 0) "Bu" else base) + " akşam ve gece"
+            // Hours of the night: those before midnight only when it goes on after it.
+            val isNight = (from >= LaterTime.EVENING_HOUR && to > 24) || window != dayPart?.span
+            val said = if (!isNight) base else if (offset == 0) "Bu gece" else "$base gece"
+            if (to > night.end) {
+                val start = if (from < 24) base else said
+                return "$start saat ${clock(from % 24)} ile ${nameOfDay(offset + 1).lowercasedDay()} saat ${clock(to % 24)} arasında"
+            }
+            if (from == 24 && to == night.end) return "$said yarısından sonra"
+            if (to == 24) return "$said saat ${clock(from % 24)} sonrasında"
+            return "$said saat ${clock(from % 24)} ile ${if (to > 24 && !isNight) "gece " else ""}${clock(to % 24)} arasında"
+        }
+
+        /** Before a time of its own: hours that were asked about are not said again. */
+        fun labelAt(time: Instant): String = if (dayPart is DayPart.Span) dayNameOf(time) else label
+
         /** "Yarın akşam", "Bugün saat 17.00 civarında", "Cumartesi" */
         val label: String
             get() {
-                val offset = ChronoUnit.DAYS.between(now.localDate(zone), day.localDate(zone)).toInt()
-                val weekday = TurkishFormatting.weekdayName(day, zone)
-                val base = when (offset) {
-                    0 -> "Bugün"
-                    1 -> "Yarın"
-                    else -> if (dated && offset > 1) TurkishFormatting.longDate(day, zone) else weekday
-                }
-                val comingNight = if (isAfterMidnight && namesDay) "$weekday gecesi" else null
+                val offset = offset(day)
+                val base = if (dated && offset > 1) TurkishFormatting.longDate(day, zone) else nameOfDay(offset)
+                val tonight = if (isAfterMidnight && namesDay) TurkishFormatting.weekdayName(day, zone) + " gecesi" else "Bu gece"
                 if (offset == 0) {
                     // Natural Turkish: "Bu sabah / Bu akşam / Bu gece" rather than "Bugün sabah".
                     when (dayPart) {
                         DayPart.Morning -> return "Bu sabah"
                         DayPart.Evening -> return "Bu akşam"
-                        DayPart.Night -> return comingNight ?: "Bu gece"
+                        DayPart.Night -> return tonight
                         else -> Unit
                     }
                 }
@@ -361,9 +551,10 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                     is DayPart.Hour -> "$base saat ${clock(dayPart.hour)} civarında"
                     is DayPart.NightHour -> when {
                         offset != 0 -> "$base gece"
-                        isNightGoingOn && isNextDays(dayPart.hour) -> "Yarın"
-                        else -> comingNight ?: "Bu gece"
+                        isNightGoingOn && !isInSmallHours -> "Yarın"
+                        else -> tonight
                     } + " saat ${clock(dayPart.hour)} civarında"
+                    is DayPart.Span -> labelOf(window ?: (0 until 24), base)
                     null -> base
                 }
             }
@@ -373,7 +564,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
 
     // Topics
 
-    private fun answer(topic: WeatherTopic, c: DayContext): List<String> = when (topic) {
+    internal fun answer(topic: WeatherTopic, c: DayContext): List<String> = when (topic) {
         // LONG_RANGE is answered from the long-range report by the app; here it only falls back to the day.
         // Small talk never gets here: `answer(query, ...)` replies to it first.
         WeatherTopic.OVERVIEW, WeatherTopic.TRAVEL, WeatherTopic.LONG_RANGE,
@@ -397,7 +588,8 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
 
     private fun noData(c: DayContext): String {
         val time = if (c.dayPart == DayPart.Noon) "${c.dayName} öğle saatleri" else c.label.removeSuffix(" civarında")
-        return "$time için bu bilgiye ait tahmin verisi yok."
+        val isStretch = listOf("kadar", "arasında", "sonrasında").any { time.endsWith(it) }
+        return "$time${if (isStretch) "" else " için"} bu bilgiye ait tahmin verisi yok."
     }
 
     private fun overview(c: DayContext): List<String> {
@@ -412,10 +604,14 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         // An early summer sunrise does not make the night a day.
         val byDay = if (c.dayPart == DayPart.Night) emptyList() else hours.filter { outlooks.isDaylight(it.time, c.snapshot) }
         val told = byDay.ifEmpty { hours }
-        val isWet = told.count { it.condition.isPrecipitation } * 2 >= told.size
+        // Half of them are most when they come first.
+        fun isMost(count: Int) = count * 2 > told.size || (count * 2 == told.size && summary.isLikelyWet(told[0]))
+        val isWet = isMost(told.count { it.condition.isPrecipitation })
         val sky = if (isWet) WeatherCondition.CLOUDY else dominantSky(told)
-        val words = if (told.count(summary::isLikelyWet) * 2 >= told.size) "çoğunlukla yağışlı" else TurkishFormatting.conditionName(sky, byDay.isNotEmpty())
-        val out = mutableListOf("${c.label} hava $words görünüyor.")
+        val words = if (isMost(told.count(summary::isLikelyWet))) "çoğunlukla yağışlı" else TurkishFormatting.conditionName(sky, byDay.isNotEmpty())
+        // Never "güneşli" right before "şu an yağmur var".
+        val isBetweenRain = !sky.isPrecipitation && words != "çoğunlukla yağışlı" && (c.precipitatingNow || told.any(summary::isLikelyWet))
+        val out = mutableListOf("${c.label}${if (isBetweenRain) " yağışlı saatler dışında" else ""} hava $words görünüyor.")
         val first = byDay.firstOrNull()
         val isSunnyNow = c.isToday && c.snapshot.current.isDay && outlooks.isSunnySky(c.snapshot.current.condition)
         val mayClear = first != null && !outlooks.isSunnySky(first.condition) && !(isSunnyNow && !first.time.isAfter(c.now))
@@ -506,7 +702,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         val hours = c.hours
         val zone = c.zone
         if (hours.isNotEmpty()) {
-            val p = summary.precipitationOutlook(hours) ?: return listOf(
+            val p = summary.precipitationOutlook(hours) ?: return listOfNotNull(
                 when {
                     !c.precipitatingNow -> noPrecipitation(c, repeatLabel)
                     // Only the asked hours are known to be dry: "bu sabah" says nothing about the afternoon.
@@ -514,6 +710,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                     c.dayPart == null -> "Şu an yağış var ama sonraki saatlerde başka yağış beklenmiyor."
                     else -> "Şu an yağış var ama ${c.label.take(1).lowercase(Locale.ROOT) + c.label.drop(1)} başka yağış beklenmiyor."
                 },
+                if (c.isCutShort && !c.precipitatingNow) "Gece yarısından sonrası için saatlik tahmin henüz yok." else null,
             )
             val noun = when (p.kind) {
                 PrecipitationKind.SNOW -> "kar"
@@ -522,6 +719,8 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 else -> "yağmur"
             }
             val start = TurkishFormatting.clockTime(p.start, zone)
+            // The rain after the first one: "ne zaman yağacak?" is not answered by the first alone.
+            val later = if (p.isLikely && !c.asksHour) laterRain(c, p) else emptyList()
             // Precipitating now while the forecast's period starts later: don't announce a "start".
             val current = c.snapshot.current
             val relation = if (c.precipitatingNow) {
@@ -551,7 +750,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                             "Şu an $nowNoun var; yağışın sonraki saatlerde de sürmesi bekleniyor."
                         else -> "Şu an $nowNoun var ve sonraki saatlerde de sürmesi bekleniyor."
                     },
-                )
+                ) + later
             }
             // The wet period includes the current hour and it is falling: say so, no "start" time.
             val fallingNow = if (c.precipitatingNow && !p.start.isAfter(hours.first().time)) nowNoun else null
@@ -571,21 +770,31 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             val end = summary.endOfLikelyRain(p, c.snapshot.hourly)
             val s = if (fallingNow != null) {
                 val hoursLeft = max(1, (end.secondsSince(c.now) / 3600).roundedInt())
+                val ending = if (timing && hoursLeft < 2) " Yağışın saat ${TurkishFormatting.clockTime(end, zone)} civarında dinmesi bekleniyor." else ""
                 PrecipitationWords.goingOn(
                     "Şu an $fallingNow var", change, p.kind,
                     lasting = if (hoursLeft >= 2) "yaklaşık $hoursLeft saat daha sürebilir" else null,
-                ).joinToString(" ")
+                ).joinToString(" ") + ending
             } else {
-                val isHour = c.asksHour
-                val showStart = (timing || c.dayPart == null) && !isHour
+                val isSpan = c.dayPart is DayPart.Span
+                val showStart = (timing || c.dayPart == null || isSpan) && !c.asksHour
+                // "Akşam yağmur kaçta başlar?" and it has been raining since five by then.
+                val begin = if (showStart && c.dayPart != null) beginning(p, c) else p.start
+                if (!begin.isAfter(c.now) && change == PrecipitationWords.Change.SAME && nowNoun != null) {
+                    // Asked about seven o'clock while it rains until eight.
+                    return listOf("Şu an $nowNoun var ve saat ${TurkishFormatting.clockTime(end, zone)} civarına kadar sürebilir.") + later
+                }
+                val from = TurkishFormatting.clockTime(begin, zone)
+                val day = if (isSpan || begin.isBefore(p.start)) c.dayNameOf(begin) else c.label
                 val base = when {
-                    repeatLabel && showStart -> "${c.label} saat $start civarında $noun bekleniyor."
+                    repeatLabel && showStart -> "$day saat $from civarında $noun bekleniyor."
                     repeatLabel -> "${c.label} $noun bekleniyor."
-                    showStart -> "Saat $start civarında $noun bekleniyor."
+                    // "Yarın öğlene kadar sıcaklık …": it may still be today's.
+                    showStart -> "${if (c.nextDay != null) "$day saat" else "Saat"} $from civarında $noun bekleniyor."
                     else -> "O saatlerde $noun bekleniyor."
                 }
-                val duration = (end.secondsSince(p.start) / 3600).roundedInt()
-                if (duration >= 2 && !isHour) base.dropLast(1) + ", yaklaşık $duration saat sürebilir." else base
+                val duration = (end.secondsSince(begin) / 3600).roundedInt()
+                if (duration >= 2 && !c.asksHour) base.dropLast(1) + ", yaklaşık $duration saat sürebilir." else base
             }
             val out = mutableListOf(s)
             when {
@@ -594,6 +803,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 p.intensity == PrecipitationIntensity.MODERATE -> out += "Orta şiddette bir yağış görünüyor."
                 p.intensity == PrecipitationIntensity.LIGHT -> out += "Hafif bir yağış görünüyor."
             }
+            out += later
             if (c.isToday && c.dayPart == null && !c.multiDay && p.kind != PrecipitationKind.SNOW) {
                 WeatherSummaryEngine.totalSentence(summary.wetTotalMm(hours))?.let { out += it }
             }
@@ -606,6 +816,66 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             return listOf("${c.label} yağış ihtimali yüzde $prob. Saatlik ayrıntı henüz yok.")
         }
         return listOf(noData(c))
+    }
+
+    /**
+     * When the first likely period of the asked hours really began: the hours before them may be as wet. The current hour
+     * counts only while it is raining.
+     */
+    private fun beginning(p: PrecipitationOutlook, c: DayContext): Instant {
+        if (p.start != c.hours.firstOrNull()?.time) return p.start
+        var start = p.start
+        val day = start.startOfDay(c.zone)
+        val earliest = if (c.snapshot.current.condition.isPrecipitation) c.now.minusSeconds(3600) else c.now
+        while (true) {
+            val before = c.snapshot.hourly.lastOrNull { it.time.isBefore(start) && !it.time.isBefore(start.minusSeconds(3600)) } ?: break
+            if (before.time.isBefore(day) || !before.time.isAfter(earliest) || !summary.isLikelyWet(before)) break
+            start = before.time
+        }
+        return start
+    }
+
+    /** "Saat 17.00 ile 20.00 arasında yine yağmur bekleniyor.": the likely rain of the asked hours after the first one. */
+    private fun laterRain(c: DayContext, first: PrecipitationOutlook): List<String> {
+        val hours = c.hours
+        val periods = mutableListOf<PrecipitationOutlook>()
+        var end = summary.endOfLikelyRain(first, c.snapshot.hourly)
+        while (true) {
+            val next = summary.precipitationOutlook(hours.filter { !it.time.isBefore(end) }) ?: break
+            if (!next.isLikely) break
+            periods += next
+            end = summary.endOfLikelyRain(next, c.snapshot.hourly)
+        }
+        val last = periods.lastOrNull() ?: return emptyList()
+        if (periods.size > 2) {
+            // What is no ordinary rain is named.
+            val named = periods.map { it.kind }.distinct().filter { it != PrecipitationKind.RAIN && it != first.kind }
+                .joinToString(" ve ", transform = PrecipitationWords::noun)
+            return listOf("Sonrasında da aralıklı yağış bekleniyor${if (named.isEmpty()) "" else "; $named da olabilir"}.")
+        }
+        fun clock(time: Instant) = TurkishFormatting.clockTime(time, c.zone)
+        fun times(p: PrecipitationOutlook, before: PrecipitationOutlook): String {
+            val isNight = p.start.hour(c.zone) in DayPart.SMALL_HOURS
+            val day = c.dayNameOf(p.start)
+            val time = "saat " + clock(p.start)
+            // "Bu gece saat 02.00 civarında …" and what comes the day after it.
+            val start = when {
+                !isNight && c.window != null && day != c.dayNameOf(before.start) -> "${day.lowercasedDay()} $time"
+                isNight && !p.start.isSameDay(hours[0].time, c.zone) -> "gece $time"
+                else -> time
+            }
+            // It may go on after the asked hours.
+            val stop = summary.endOfLikelyRain(p, c.snapshot.hourly)
+            return if (stop.secondsSince(p.start) > 3600) "$start ile ${clock(stop)} arasında" else "$start civarında"
+        }
+        fun again(p: PrecipitationOutlook, before: PrecipitationOutlook) = if (p.kind == before.kind) "yine " else ""
+        if (periods.size == 2 && periods[0].kind == last.kind) {
+            val both = "${times(periods[0], first)} ve ${times(last, periods[0])}"
+            return listOf("$both ${again(last, first)}${PrecipitationWords.noun(last.kind)} bekleniyor.".capitalizedFirstTurkish())
+        }
+        return (listOf(first) + periods).zipWithNext { before, p ->
+            "${times(p, before)} ${again(p, before)}${PrecipitationWords.noun(p.kind)} bekleniyor.".capitalizedFirstTurkish()
+        }
     }
 
     /** A snow question about a named day: the snow when it is coming, otherwise that none is and what falls instead. */
@@ -625,7 +895,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 val out = mutableListOf<String>()
                 val noun = CharacterPersonalityEngine.precipitationNoun(current.condition)
                 if (c.precipitatingNow && current.condition != WeatherCondition.SNOW && noun != null) out += "Şu an $noun var."
-                out += outlooks.snowSentence(first, c.label, c.snapshot, timed = !c.asksHour)
+                out += outlooks.snowSentence(first, c.labelAt(first.time), c.snapshot, timed = !c.asksHour)
                 return out
             }
             // The day's own forecast says snow, the hours do not: do not say "none" over a doubtful forecast. Not for
@@ -690,7 +960,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 }
                 val firstHail = outlooks.firstHailHour(hours)
                 if (firstHail != null) {
-                    return StormResult(listOf(outlooks.hailSentence(firstHail, c.label, c.snapshot, timed)), found = false, hail = true)
+                    return StormResult(listOf(outlooks.hailSentence(firstHail, c.labelAt(firstHail.time), c.snapshot, timed)), found = false, hail = true)
                 }
                 // The day's own forecast says hail, the hours do not: do not say "none" over a doubtful forecast. Not for
                 // today, whose figures also cover the hours that have passed.
@@ -707,7 +977,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             }
             val first = outlooks.firstStormHour(hours)
             if (first != null) {
-                return StormResult(listOf(outlooks.stormSentence(first, c.label, c.snapshot, timed)), found = true, hail = false)
+                return StormResult(listOf(outlooks.stormSentence(first, c.labelAt(first.time), c.snapshot, timed)), found = true, hail = false)
             }
             val day = c.daily
             if (!c.isToday && c.dayPart == null && day != null && day.condition == WeatherCondition.THUNDERSTORM &&
@@ -758,7 +1028,9 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             c.hours, if (c.precipitatingNow) c.snapshot.current.condition else null, periodEnd,
         )
         if (!advice.isNeeded) return listOf("Şemsiyeye gerek yok gibi görünüyor.") + rainInfo
-        val words = advice.sentences(c.zone, day = if (c.isToday) null else c.dayName, period = if (c.dayPart == null) null else c.label)
+        val words = advice.sentences(
+            c.zone, day = if (c.isToday) null else c.dayName, period = if (c.dayPart == null) null else c.label, nextDay = c.nextDay,
+        )
         // While it is falling, the first sentence already is the answer.
         if (advice.fallingNow) return words
         return listOf(if (advice.isLikely) "Evet, şemsiye almanı öneririm." else "Belki lazım olur.") + words
@@ -844,25 +1116,31 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         return "${c.label} ${c.place} ${parts.joinToString(", ")}."
     }
 
-    private fun fog(c: DayContext): String {
+    /** Fog among the asked hours belongs to the weather in general; for one hour the sky already says it. */
+    private fun fogToo(c: DayContext): String? {
+        if (c.asksHour || c.hours.none { it.condition == WeatherCondition.FOG }) return null
+        return fog(c, repeatLabel = false)
+    }
+
+    private fun fog(c: DayContext, repeatLabel: Boolean = true): String {
         val hours = c.hours
         val foggy = hours.filter { it.condition == WeatherCondition.FOG }
         if (foggy.isNotEmpty() && c.asksHour) return "${c.label} sis bekleniyor."
         if (foggy.isNotEmpty()) {
             val start = TurkishFormatting.clockTime(foggy.first().time, c.zone)
-            val end = TurkishFormatting.clockTime(foggy.last().time, c.zone)
-            return if (foggy.size == 1) {
-                "${c.label} saat $start civarında sis bekleniyor."
-            } else {
-                "${c.label} saat $start ile $end arasında sis bekleniyor."
-            }
+            val end = TurkishFormatting.clockTime(foggy.last().time.plusSeconds(3600), c.zone)
+            val from = if (repeatLabel) "${c.labelAt(foggy.first().time)} saat" else "Saat"
+            return if (foggy.size == 1) "$from $start civarında sis bekleniyor." else "$from $start ile $end arasında sis bekleniyor."
         }
         if (hours.isNotEmpty()) return "${c.label} sis beklenmiyor."
         return if (c.daily?.condition == WeatherCondition.FOG) "${c.label} sisli bir hava bekleniyor." else noData(c)
     }
 
     private fun clothing(c: DayContext): List<String> {
-        val rec = ClothingRecommendationEngine(thresholds = thresholds).recommend(c.snapshot, c.day, c.now)
+        // "Akşam ne giysem?" is about the evening, not about the warmth of midday.
+        val asked = if (c.dayPart == null || c.hours.isEmpty()) null
+        else ClothingRecommendationEngine.Asked(c.hours, c.label, isNow = c.precipitatingNow, nextDay = c.nextDay)
+        val rec = ClothingRecommendationEngine(thresholds = thresholds).recommend(c.snapshot, c.day, c.now, asked)
             ?: return listOf(noData(c))
         return rec.sentences
     }
@@ -872,6 +1150,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         temperature(c)?.let { out += it }
         out += rain(c, timing = false, repeatLabel = out.isEmpty())
         if (isWindy(c)) wind(c)?.let { out += it }
+        fogToo(c)?.let { out += it }
         return out
     }
 
@@ -883,9 +1162,6 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
 
     private companion object {
         fun clock(hour: Int): String = String.format(Locale.ROOT, "%02d.00", hour)
-
-        /** From this hour on "sabah" is tomorrow's. */
-        const val EVENING_START = 18
 
         /** Days the long-range report covers, today included (16 days of GEFS). */
         const val LONG_RANGE_DAYS = 16

@@ -1,6 +1,7 @@
 package com.pofuduk.core.engine
 
 import com.pofuduk.core.datetime.TurkishFormatting
+import com.pofuduk.core.model.HourlyForecast
 import com.pofuduk.core.model.WeatherSnapshot
 import com.pofuduk.core.util.capitalizedFirstTurkish
 import com.pofuduk.core.util.endOfDay
@@ -89,14 +90,26 @@ class ClothingRecommendationEngine(
      * [day]: any time on the wanted local day (default: today). Returns null when the forecast lacks hourly data
      * for that day — never guesses.
      */
-    fun recommend(snapshot: WeatherSnapshot, day: Instant? = null, now: Instant): ClothingRecommendation? {
+    fun recommend(snapshot: WeatherSnapshot, day: Instant? = null, now: Instant): ClothingRecommendation? =
+        recommend(snapshot, day, now, asked = null)
+
+    /** Only some hours of the day are asked about, and what they are called ("Bu akşam"). */
+    internal class Asked(
+        val hours: List<HourlyForecast>,
+        val label: String,
+        /** They have begun, with what is falling now. */
+        val isNow: Boolean,
+        val nextDay: UmbrellaAdvice.NextDay?,
+    )
+
+    internal fun recommend(snapshot: WeatherSnapshot, day: Instant?, now: Instant, asked: Asked?): ClothingRecommendation? {
         val zone = snapshot.place.timeZone
         val target = day ?: now
         val isToday = target.isSameDay(now, zone)
         val hourStart = now.startOfHour(zone)
 
-        val dayHours = snapshot.hourly.filter { it.time.isSameDay(target, zone) && (!isToday || !it.time.isBefore(hourStart)) }
-        var hours = dayHours.filter { it.time.hour(zone) in rules.activeHours }
+        val dayHours = asked?.hours ?: snapshot.hourly.filter { it.time.isSameDay(target, zone) && (!isToday || !it.time.isBefore(hourStart)) }
+        var hours = asked?.hours ?: dayHours.filter { it.time.hour(zone) in rules.activeHours }
         if (hours.isEmpty()) hours = dayHours // late evening: use what's left
         if (hours.isEmpty()) return null
 
@@ -105,6 +118,8 @@ class ClothingRecommendationEngine(
         val coldFL = feels.min()
         val warmFL = feels.max()
         val label = when {
+            // "Yarın saat 08.00 için ince bir mont …"
+            asked != null -> asked.label.replace(" civarında", " için")
             isToday -> "Bugün"
             target.localDate(zone) == now.localDate(zone).plusDays(1) -> "Yarın"
             else -> "O gün"
@@ -152,7 +167,10 @@ class ClothingRecommendationEngine(
         // Precipitation (same rules as the briefing: heavy only from amounts).
         val precipitation = summary.precipitationOutlook(dayHours)
         val rainCover = UmbrellaAdvisor(thresholds)
-            .advice(dayHours, if (isToday) snapshot.current.condition else null, target.endOfDay(zone))
+            .advice(
+                dayHours, if (asked?.isNow ?: isToday) snapshot.current.condition else null,
+                periodEnd = if (asked == null) target.endOfDay(zone) else Instant.MAX,
+            )
         if (rainCover.isNeeded) {
             items += ClothingItem.umbrella
             if (rainCover.isLikely) items += ClothingItem.waterproofShoes
@@ -184,12 +202,17 @@ class ClothingRecommendationEngine(
         // Spoken summary.
         val sentences = mutableListOf<String>()
         val tempText = TurkishFormatting.temperature(temps.max())
-        if (chillNotable) {
+        if (chillNotable && asked != null) {
+            sentences += "${asked.label} hava $tempText ama rüzgâr nedeniyle daha serin, " +
+                "${TurkishFormatting.temperature(coldFL)} gibi hissedilebilir."
+        } else if (chillNotable) {
             sentences += "$label hava $tempText civarında ama rüzgâr nedeniyle daha serin, " +
                 "${TurkishFormatting.temperature(coldFL)} gibi hissedilebilir."
         } else if (layers) {
             val warmest = feels.indexOf(warmFL)
-            sentences += if (warmFL - feels.take(warmest + 1).min() >= rules.layeringSpread) {
+            sentences += if (asked != null) {
+                "$label hava belirgin şekilde ${if (feels.indexOf(coldFL) < warmest) "ısınacak" else "serinleyecek"}."
+            } else if (warmFL - feels.take(warmest + 1).min() >= rules.layeringSpread) {
                 "$label sabahla gün ortası arasında belirgin bir sıcaklık farkı var."
             } else {
                 // It gets colder from the warmest hour on (asked in the afternoon, or a cold front): said by when it does.
@@ -204,7 +227,9 @@ class ClothingRecommendationEngine(
         }
         sentences += mainAdvice(coldFL, layers, label, hasLeadIn = sentences.isNotEmpty())
         if (precipitation?.kind == PrecipitationKind.SNOW) sentences += "Kar beklendiği için su geçirmez bir bot iyi olur."
-        sentences += rainCover.sentences(zone, day = if (isToday) null else label)
+        sentences += rainCover.sentences(
+            zone, day = if (isToday || asked != null) null else label, period = asked?.label, nextDay = asked?.nextDay,
+        )
         if (rainCover.isLikely) sentences += "Su geçirmeyen ayakkabı da iyi olur."
         if (uv >= thresholds.highUVIndex) sentences += "UV değeri yüksek; güneşten korunmayı da unutma."
 

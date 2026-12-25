@@ -74,6 +74,17 @@ object TurkishGrammar {
     /** "İstanbul" → "İstanbul'dan", "İzmir" → "İzmir'den", "Kars" → "Kars'tan". */
     fun ablative(word: String): String = "$word'${consonant(word)}${vowel(word)}n"
 
+    /** "16.00'ya", "08.00'e": as the hour is read. */
+    internal fun dative(hour: Int): String {
+        val ending = when (hour) {
+            0, 9, 10, 19 -> "a"
+            6, 16 -> "ya"
+            2, 7, 12, 17, 20, 22 -> "ye"
+            else -> "e"
+        }
+        return String.format(Locale.ROOT, "%02d.00'", hour) + ending
+    }
+
     private fun vowel(word: String): String {
         val lower = word.lowercase(TurkishLocale)
         val last = lower.lastOrNull { it in backVowels || it in frontVowels }

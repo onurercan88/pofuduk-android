@@ -90,19 +90,26 @@ HomeViewModel ──► (Phase 1: MockWeatherData | Phase A2: CachedWeatherRepos
   for answers taken from the hours (`HOURLY_TOPICS`). With several days asked, today only gets that sentence. A part inherited
   from the question before is dropped once it is over (`dayPartInherited`). Wind and UV come from the asked hours (`peak`);
   the day's maximum only for a whole day ahead.
-- **The time of day in a question** (`TimeOfDayReader`): a part word moves only the clock hour it is said with ("akşam
-  saat 8'de" → 20.00, not the 9 of "bu akşam yola çıkıyorum, yarın saat 9'da"). Greetings, "sabahtan beri", "akşama
-  kadar" and a finished event ("sabah yağdı, akşam da yağar mı?") name no part; "geçer/geçecek" is not "gece". The night
-  (`DayPart.Night`) runs on into 0–5 of the next day, "sabaha kadar/karşı" is the night, and `DayPart.NightHour` is one
-  of its small hours ("Yarın gece saat 02.00"); after midnight "bu gece" is the night still going on, and "Cumartesi
-  gecesi" the one to come. An hour takes the part right after it when none stands before ("saat 6'da sabah koşusu");
-  another clause ("bu akşam maç var, saat 3'te yola çıkacağız") does not move it. The time of an earlier clause is
-  dropped when a later one names its own part or day (`earlierClauses`); two parts in one clause ("sabah ve akşam") are
-  answered from the whole day. The reader does not know the time: it only says what is meant once the time is over
-  (`LaterTime`), and `WeatherAnswerEngine.settled` picks it: "saat 8'de" → 20.00, a morning or a plan that begins in it
-  ("sabah çıkıp akşam döneceğim") → tomorrow from 18.00 on; never for a question about the past ("sabah kaç
-  dereceydi?"). From/until when (`isSpan`) keeps no part of the question before. Rain is followed past the asked hours
-  for its length (`endOfLikelyRain`), and "güneşli mi?" about today or a part of a day gets the sky (`sunny`).
+- **The time in a question** (`QuestionWords`, `TimeOfDayReader`): `QuestionWords` splits the question into clauses by
+  its verbs; the time of the clause that asks counts, not what somebody does or did at another time ("saat 3'te
+  toplantım var, akşam yağmur yağacak mı?", "akşam ne giyeyim, sabah çok üşüdüm"). A part word moves only the clock hour
+  it is said with ("akşam saat 8'de" → 20.00). `DayPart.span` holds every time as hours from the day's midnight, those
+  of the next day from 24 on: parts, hours, from/until/between ("akşama kadar" 0–18, "8'den sonra" 20–24, "13 ile 16
+  arası"), two times ("sabah ve akşam") and trips ("sabah 8'de çıkacağım, akşam 6'da döneceğim" 8–19). Greetings and
+  "sabahtan beri" name no time. The night runs to 6.00 of the next day; after midnight "bu gece" is the one going on.
+- **Which day is meant**: the reader does not know the clock (only the weekday, for "yarın akşam ve pazar
+  sabah" and "önümüzdeki cuma"), it only says how the time repeats (`LaterTime`);
+  `WeatherAnswerEngine.upcoming` picks the next one ("saat 8'de" every 12 hours, "akşama kadar" every 24, "sabah"
+  tomorrow's from 18.00 on, or as soon as it is over when the question is about the future). Never for a question about
+  the past, nor with "bugün"/"bu sabah". "3 saat sonra" is `FromNow`, worked out by the engine. A follow-up stays on that
+  day (`ResolvedQuery.earlier`), and an hour after an evening is the evening's ("Peki 9'da?" → 21.00). Two days ("cuma mı
+  cumartesi mi?", "bugün ve yarın") are `DateReference.Both`, told one after the other. More of them ("cumaya kadar",
+  "cuma gidip pazar döneceğim", "13-15 Kasım") are `Days`, answered together in `WeatherAnswerEngineDays.kt`; "bu hafta
+  yağmur var mı?" too, while the weather of a week is the long-range report's. "Haftaya cuma" is `WeekdayNextWeek`.
+  "13.11" is a day, "18.10" and "14.05" are times (`withDatesAndTimesRead`). Past midnight "yarın" is told by the name of
+  its day. The rain answer tells when it began and ends outside the asked hours and the
+  later rain of those hours (`laterRain`); clothes are for the asked hours (`ClothingRecommendationEngine.Asked`). Any
+  change here: both platforms, and compare the answers to a long list of questions in both.
 
 ## Rules
 - No networking, business logic or speech in composables.
