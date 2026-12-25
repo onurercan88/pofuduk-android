@@ -148,7 +148,9 @@ Updated: 2026-11-20
       via Open-Meteo, comparison only; reliability text names how many models and who agrees per period; sources
       card/settings/privacy page credit ECCC and DWD. Live Istanbul on the emulator: four models, per-model rain clashes
 - [x] core tests: 364 (4 skipped: 3 opt-in long-range live tests + 1 live provider test)
-- [ ] (you) Compare the ECCC (GEM) and DWD (ICON) licence texts before releasing the build that contains them
+- [x] ECCC (GEM) and DWD (ICON) licence texts read 2026-12-25: both allow this use, commercial too, when the source is named; no logos, no
+      endorsement. The "Veri kaynağı" card names both and links to them (ECCC moved its page to /open-data/en/licence/; the old
+      address forwards in a browser)
 
 ## Done (iOS parity, 2026-12-04 — iOS core/app in sync up to 2cd1f6c)
 - [x] Open-Meteo "now" (iOS 16b805d): a rain code (61/63/80/81) with under 0.1 mm measured shows drizzle at most; heavy
@@ -288,7 +290,8 @@ Updated: 2026-11-20
 - [x] A phone that is too slow is remembered (2026-12-24, both platforms): after 5 such launches in a row the voice is no longer
       tried until the user switches it off and on. Before, every launch could begin with up to 2.5 s of waiting. Not in 1.0.21
 - [ ] Try it on a real arm64 phone (speed, sound, Bluetooth). Before a public release: LiteRT's notice lists a GPLv2 entry
-      ("Google Runtime Environment", LiteRT issue #13466); the shipped libraries need only Android's own ones and have no glibc symbols
+      ("Google Runtime Environment", LiteRT issue #13466); the shipped libraries need only Android's own ones and have no glibc symbols.
+      2026-12-25: Google has only answered "we will investigate"
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
@@ -316,7 +319,8 @@ Updated: 2026-11-20
 - [x] 1.0.10 (code 11; meteorology quiz, snow pronunciation) approved and live on the closed track 2026-12-08 17:00
       (100 %, tr-TR notes from `PLAY_STORE.md`; only warning: native debug symbols)
 - [x] **Production access granted by Google 2026-12-24 22:23** (e-mail; second application of 2026-12-23). Nothing is in production
-      yet: the first public release needs the owner's word. History: refused 2026-12-09 18:31 ("more testing"): 14 more days with ≥ 12 testers, reapply from the
+      yet: the owner tries 1.0.23 on a phone first ("Denedikten sonra", 2026-12-25). Seen that day in Play Console: no policy issue, no
+      form open, no crash or ANR in 60 days (data up to 12-24 11:00, so without 1.0.23); production has no country yet (Türkiye only, as in `PLAY_STORE.md`). History: refused 2026-12-09 18:31 ("more testing"): 14 more days with ≥ 12 testers, reapply from the
       evening of 2026-12-23; do not pause the closed track or change the tester list. The 14 days were complete and "Apply
       for production" active on 2026-12-23 18:33. Seen 18:08: 12 testers (no spare), installed audience 17 on 2026-12-21 (5-8 before the refusal), no crash or
       ANR in 28 days, **no testing feedback in Play Console and no GitHub issue**, though the form asks for a summary of it
