@@ -383,11 +383,12 @@ Updated: 2026-11-20
       hint in the settings, release notes). Uploaded by the owner and sent to Google review for the closed track on
       2026-12-24 14:42 (33.9 MB per phone instead of 27.5; no phone lost). Passed review, available to the testers since 15:18
       the same day. **Code 22 is used up.**
-- [ ] 1.0.24 (code 25; umbrella, hail and thunderstorm wording): signed bundle built 2026-12-25 (52.7 MB, jar verified; `:core:test`
+- [x] 1.0.24 (code 25; umbrella, hail and thunderstorm wording): signed bundle built 2026-12-25 (52.7 MB, jar verified; `:core:test`
       1304, 0 failed, 4 skipped; Android CI green on the same code). Release APK checked on the emulator as an update over 1.0.23
       (own voice, no second introduction, live answers for İstanbul, Muğla and Bodrum, no crash), not on a phone; no storm
       or hail was in the live forecast, that wording is covered by the tests only. Uploaded by the owner and sent to Google review
-      for the closed track on 2026-12-25 15:08 (100 %, 34 MB, no phone lost, only warning: native debug symbols). **Code 25 is used up.**
+      for the closed track on 2026-12-25 15:08 (100 %, 34 MB, no phone lost, only warning: native debug symbols). Passed the review;
+      available to the closed testers since 15:31 the same day. **Code 25 is used up.**
 - [x] 1.0.23 (code 24; "Pofuduk'tan Video Gönder", he introduces himself once, travel words, the two club names): signed bundle
       built 2026-12-24 (52.7 MB, jar verified; `:core:test` 1279, 0 failed; Android CI green on the same code). Release APK
       checked on the emulator (fresh install introduces him, the next openings do not, a video is made and the share sheet
