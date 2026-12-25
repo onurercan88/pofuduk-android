@@ -215,8 +215,8 @@ Updated: 2026-11-20
       briefing; says the hours, never from the daily probability; rainy closing lines no longer ask for an umbrella
 - [x] 2026-12-25, owner's report: the later rain is tied to the rain now ("Yağış saat 14.00 sonrasında ara verebilir, ama saat
       19.00 ile 20.00 arasında şemsiye yine lazım olabilir."), and what comes is told by its name (`PrecipitationWords`: both talks
-      and the answers). Hail or a thunderstorm in a second wet period is warned about, and the rain answer for a part of the day
-      speaks for that part only. Same text as iOS for 4000 random days (compared once). Not in 1.0.23; comes with the next version
+      and the answers). Hail or a thunderstorm in a second wet period is warned about with its own hours, and the rain answer for a
+      part of the day speaks for that part only. Same text as iOS for 4000 random days (compared once). Not in 1.0.23; comes with the next version
 - [x] "Yarın" card: Sabah, Öğle, Akşam, Gece (the night after; the demo data now covers three days)
 - [x] 545 core tests green (4 opt-in skipped); debug app builds. Not tried on a phone
 - [ ] Still iOS only: "Yol Durumu" (needs a paid, keyed traffic provider behind a proxy; owner's call), Apple Watch

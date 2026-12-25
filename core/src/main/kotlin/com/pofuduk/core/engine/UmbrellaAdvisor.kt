@@ -20,6 +20,8 @@ data class UmbrellaAdvice(
     val fallingNow: Boolean,
     /** While it is falling: when the wet run under way ends; null when the forecast shows this hour dry. */
     val runningUntil: Instant?,
+    /** The current hour, as the start of that run. */
+    internal val runningFrom: Instant? = null,
     /** The run under way is still wet in the last hour asked about. */
     val runningToEnd: Boolean,
     /** Wet periods still to come, in time order (the run under way is not repeated here). */
@@ -102,10 +104,7 @@ data class UmbrellaAdvice(
         // "Saat 08.00 ile 09.00 arasında", "Saat 14.00 sonrasında", and two of them.
         fun times(windows: List<Window>): String {
             val first = windows[0]
-            if (windows.size == 1) {
-                return if (isOpen(first)) "$lead ${clock(first.start)} sonrasında"
-                else "$lead ${clock(first.start)} ile ${clock(first.end)} arasında"
-            }
+            if (windows.size == 1) return span(first.start, first.end, lead, zone)
             val second = windows[1]
             if (isOpen(second)) {
                 return "$lead ${clock(first.start)} ile ${clock(first.end)} arasında ve saat ${clock(second.start)} sonrasında"
@@ -113,8 +112,15 @@ data class UmbrellaAdvice(
             return "$lead ${clock(first.start)} ile ${clock(first.end)} ve saat ${clock(second.start)} ile ${clock(second.end)} arasında"
         }
 
+        val warning = warning(phrasing, told, zone)
+        val strength = when {
+            warning != null -> if (warning.isAboutNow) emptyList() else listOf(warning.text)
+            standalone && hasHeavyRain -> listOf("Yer yer kuvvetli yağış olabilir.")
+            else -> emptyList()
+        }
         if (fallingNow) {
             result += if (standalone) "Şu an yağış var, şimdi çıkacaksan şemsiye al." else "Şimdi çıkacaksan şemsiye al."
+            if (warning != null && warning.isAboutNow) result += warning.text
             val end = runningUntil
             if (runningToEnd) {
                 if (standalone || (told != null && tellsLaterEnd(told.end))) {
@@ -152,7 +158,7 @@ data class UmbrellaAdvice(
             // "Take it with you" has been said already while it is falling.
             result += if (fallingNow) "Önümüzdeki saatlerde de hava çoğunlukla yağışlı görünüyor."
             else "${day ?: "Önümüzdeki saatlerde"} hava çoğunlukla yağışlı görünüyor; şemsiyeni al."
-            return result + strength(phrasing, told)
+            return result + strength
         }
 
         if (likely.isNotEmpty()) {
@@ -193,35 +199,61 @@ data class UmbrellaAdvice(
                 goesOn -> if (isOpen(last)) null else "Sonrasında yağış beklenmiyor."
                 // The break and the rest of the day have both been told: no other hours are left.
                 isOpen(last) && later.size == 1 && (pause != null || relation == LaterPrecipitationRelation.RESUMES) -> null
+                // "It may stop" without a time: the hours until then are not dry.
+                relation == LaterPrecipitationRelation.RESUMES && runningFrom != null && runningUntil != null &&
+                    runningUntil.secondsSince(runningFrom) > 3600 -> dry
                 else -> "Diğer saatlerde yağış beklenmiyor."
             }
         }
-        return result + strength(phrasing, told) + listOfNotNull(dry)
+        return result + strength + listOfNotNull(dry)
     }
 
     /** The run under way goes on past [end], and [sentences] tells until when: no other length of it fits then. */
     internal fun tellsLaterEnd(end: Instant): Boolean =
         runningUntil != null && !hasSnow && (isComplete || later.isNotEmpty()) && runningUntil.isAfter(end)
 
-    /** After the forecast only the hail or the thunderstorm it has not told: it names one wet period of the day. */
-    private fun strength(phrasing: Phrasing, told: Told?): List<String> {
-        fun isNews(hours: List<Instant>, kind: PrecipitationKind, now: WeatherCondition): Boolean {
-            if (phrasing != Phrasing.AFTER_FORECAST) return hours.isNotEmpty()
-            if (told == null || told.kind == kind) return false
-            return hours.any { hour ->
+    private class Warning(val text: String, val isAboutNow: Boolean)
+
+    /**
+     * A thunderstorm or hail, with its hours unless it is there in all the wet ones: "o sırada" must not point to
+     * another shower. After the forecast only what that has not told: it names one wet period of the day.
+     */
+    private fun warning(phrasing: Phrasing, told: Told?, zone: ZoneId): Warning? {
+        fun untold(hours: List<Instant>, kind: PrecipitationKind, now: WeatherCondition): List<Instant> {
+            if (phrasing != Phrasing.AFTER_FORECAST) return hours
+            if (told == null || told.kind == kind) return emptyList()
+            return hours.filter { hour ->
                 val isTold = !hour.isBefore(told.start) && hour.isBefore(told.end)
                 val isTheOneNow = current == now && runningUntil != null && hour.isBefore(runningUntil)
                 !isTold && !isTheOneNow
             }
         }
-        return when {
-            isNews(thunderHours, PrecipitationKind.THUNDERSTORM, now = WeatherCondition.THUNDERSTORM) ->
-                listOf("Gök gürültülü sağanak olabilir; o sırada açık alanda kalma.")
-            isNews(hailHours, PrecipitationKind.HAIL, now = WeatherCondition.HAIL) ->
-                listOf("Dolu olabilir; şemsiye yetmez, o sırada kapalı bir yerde kal.")
-            phrasing == Phrasing.STANDALONE && hasHeavyRain -> listOf("Yer yer kuvvetli yağış olabilir.")
-            else -> emptyList()
+        fun words(hours: List<Instant>, name: String, now: WeatherCondition, umbrella: String, advice: String): Warning? {
+            val first = hours.firstOrNull() ?: return null
+            if (hours.size == 1 && first == runningFrom) {
+                return Warning("Şu sıralar $name ${if (current == now) "var" else "da olabilir"}; $umbrella$advice.", isAboutNow = true)
+            }
+            val end = hours.last().plusSeconds(3600)
+            val text = "$name olabilir; ${umbrella}o sırada $advice."
+            val isSolid = end.secondsSince(first) == hours.size * 3600.0
+            if (isSolid && first == (runningFrom ?: later.firstOrNull()?.start) && end == (later.lastOrNull()?.end ?: runningUntil)) {
+                return Warning(text.take(1).uppercase(Locale.ROOT) + text.drop(1), isAboutNow = false)
+            }
+            return Warning("${span(first, end, "Saat", zone)} ${if (isSolid) "" else "zaman zaman "}$text", isAboutNow = false)
         }
+        return words(
+            untold(thunderHours, PrecipitationKind.THUNDERSTORM, now = WeatherCondition.THUNDERSTORM), "gök gürültülü sağanak",
+            now = WeatherCondition.THUNDERSTORM, umbrella = "", advice = "açık alanda kalma",
+        ) ?: words(
+            untold(hailHours, PrecipitationKind.HAIL, now = WeatherCondition.HAIL), "dolu",
+            now = WeatherCondition.HAIL, umbrella = "şemsiye yetmez, ", advice = "kapalı bir yerde kal",
+        )
+    }
+
+    /** "Saat 08.00 ile 09.00 arasında", "Saat 14.00 sonrasında" */
+    private fun span(start: Instant, end: Instant, lead: String, zone: ZoneId): String {
+        val from = "$lead ${TurkishFormatting.clockTime(start, zone)}"
+        return if (!end.isBefore(periodEnd)) "$from sonrasında" else "$from ile ${TurkishFormatting.clockTime(end, zone)} arasında"
     }
 
     /** A short line for the advice list on the home screen; null when no umbrella is needed. */
@@ -273,6 +305,7 @@ class UmbrellaAdvisor(val thresholds: WeatherThresholds = WeatherThresholds.DEFA
         return UmbrellaAdvice(
             fallingNow = fallingNow,
             runningUntil = running.lastOrNull()?.time?.plusSeconds(3600),
+            runningFrom = running.firstOrNull()?.time,
             runningToEnd = running.isNotEmpty() && running.size == hours.size,
             later = windows,
             periodEnd = periodEnd,

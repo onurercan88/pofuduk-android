@@ -247,7 +247,7 @@ class CharacterPersonalityEngine(
                 return listOf("Şu sıralar $nowNoun var. Saat $start sonrasında$also $noun ihtimali$probabilityText.")
             }
             if (startsNow && nowNoun != null && change == PrecipitationWords.Change.OTHER) {
-                return listOf("Şu sıralar $nowNoun var. Önümüzdeki saatlerde $noun ihtimali$probabilityText.")
+                return listOf(PrecipitationWords.alsoPossible("Şu sıralar $nowNoun var", p))
             }
             if (startsNow && nowNoun != null) {
                 val chance = if (probabilityText.isEmpty()) "" else ", yağış ihtimali$probabilityText"

@@ -421,8 +421,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             val change = PrecipitationWords.change(current.condition, p, underWay = true)
             if (!p.isLikely) {
                 if (fallingNow != null && change == PrecipitationWords.Change.OTHER) {
-                    val prob = p.maxProbability?.let { " yüzde $it civarında" } ?: ""
-                    return listOf("Şu an $fallingNow var. Önümüzdeki saatlerde ${PrecipitationWords.noun(p.kind)} ihtimali$prob.")
+                    return listOf(PrecipitationWords.alsoPossible("Şu an $fallingNow var", p))
                 }
                 if (fallingNow != null) {
                     val prob = p.maxProbability?.let { ", yağış ihtimali yüzde $it civarında" } ?: ""

@@ -39,6 +39,13 @@ internal object PrecipitationWords {
         }
     }
 
+    /** Something else is only possible in a period under way, which may be just the current hour. */
+    fun alsoPossible(start: String, p: PrecipitationOutlook): String {
+        val chance = p.maxProbability?.let { "yüzde $it civarında" } ?: "var"
+        return if (p.durationHours <= 1) "$start; ${noun(p.kind)} ihtimali de $chance."
+        else "$start. Önümüzdeki saatlerde ${noun(p.kind)} ihtimali $chance."
+    }
+
     /** "Hafif bir yağış bekleniyor" right after "dolu var" or "kuvvetli yağmur var", told as going on, sounds wrong. */
     fun contradicts(intensity: PrecipitationIntensity, now: WeatherCondition): Boolean =
         (intensity == PrecipitationIntensity.LIGHT || intensity == PrecipitationIntensity.MODERATE) &&

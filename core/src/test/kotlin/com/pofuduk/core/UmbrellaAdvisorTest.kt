@@ -476,18 +476,60 @@ class UmbrellaAdvisorTest {
     /** The forecast names one period: hail or a thunderstorm in another one was only "take an umbrella again". */
     @Test fun hailAfterTheToldPeriodIsWarnedAbout() {
         val hail = WeatherCondition.HAIL
-        val warning = "Dolu olabilir; şemsiye yetmez, o sırada kapalı bir yerde kal."
+        val warning = "Saat 18.00 ile 20.00 arasında dolu olabilir; şemsiye yetmez, o sırada kapalı bir yerde kal."
         val (s, now) = kinds(mapOf(11 to raining, 12 to raining, 18 to hail, 19 to hail), raining)
         for (said in listOf(main(s, now).joinToString(" "), morning(s, now))) {
             assertTrue(said.contains("şemsiye yine lazım olacak gibi görünüyor. $warning Diğer saatlerde"), said)
         }
         val (dry, _) = kinds(mapOf(11 to raining, 18 to WeatherCondition.THUNDERSTORM), cloudy)
-        assertTrue("Gök gürültülü sağanak olabilir; o sırada açık alanda kalma." in main(dry, now))
+        assertTrue("Saat 18.00 ile 19.00 arasında gök gürültülü sağanak olabilir; o sırada açık alanda kalma." in main(dry, now))
         // Told by the forecast, or falling now: not once more.
         val (told, _) = kinds(mapOf(14 to hail, 15 to hail), raining)
-        assertFalse(warning in main(told, now))
+        assertFalse(main(told, now).any { "yetmez" in it })
         val (falling, _) = kinds(mapOf(11 to hail, 15 to raining, 16 to raining), hail)
-        assertFalse(warning in main(falling, now))
+        assertFalse(main(falling, now).any { "yetmez" in it })
+    }
+
+    private fun WeatherSnapshot.possible(i: Int) =
+        copy(hourly = hourly.mapIndexed { index, hour -> if (index == i) hour.copy(precipitationProbability = 40) else hour })
+
+    /** "O sırada" pointed to the last hours named, not to the storm's own. */
+    @Test fun theStormIsToldWithItsOwnHours() {
+        val storm = WeatherCondition.THUNDERSTORM
+        // It may hail now; the rain at six in the evening is only rain.
+        val (likely, now) = kinds(mapOf(11 to WeatherCondition.HAIL, 18 to raining, 19 to raining), raining)
+        val s = likely.possible(11)
+        for (said in listOf(main(s, now).joinToString(" "), morning(s, now))) {
+            assertTrue(
+                said.contains(
+                    "Şimdi çıkacaksan şemsiye al. Şu sıralar dolu da olabilir; şemsiye yetmez, kapalı bir yerde kal. " +
+                        "Saat 18.00 ile 20.00 arasında da lazım olacak gibi görünüyor. Diğer saatlerde",
+                ),
+                said,
+            )
+        }
+        // The low chance at five is told last, the storm is at nine.
+        val evening = kinds(mapOf(14 to raining, 15 to raining, 17 to raining, 21 to storm), cloudy).first.possible(17)
+        for (said in listOf(main(evening, now).joinToString(" "), morning(evening, now), answer(evening, now).fullText)) {
+            assertTrue(
+                said.contains(
+                    "Saat 17.00 ile 18.00 arasında da düşük bir ihtimal var. " +
+                        "Saat 21.00 ile 22.00 arasında gök gürültülü sağanak olabilir; o sırada açık alanda kalma.",
+                ),
+                said,
+            )
+        }
+        // Twice, and to the end of the day.
+        val twice = kinds(mapOf(12 to raining, 15 to storm, 16 to raining, 23 to storm), cloudy).first
+        assertTrue("Saat 15.00 sonrasında zaman zaman gök gürültülü sağanak olabilir; o sırada açık alanda kalma." in main(twice, now))
+    }
+
+    /** "It may stop" has no time: the possible hours until then are not dry. */
+    @Test fun theHoursBeforeTheBreakAreNotCalledDry() {
+        val (s, now) = snapshot(mapOf(15 to 40, 16 to 40, 17 to 40, 20 to 80), hour = 15, current = raining)
+        assertEquals("Saat 20.00 ile 21.00 arasında da lazım olacak gibi görünüyor.", main(s, now).last())
+        val (short, _) = snapshot(mapOf(15 to 40, 20 to 80), hour = 15, current = raining)
+        assertEquals("Diğer saatlerde yağış beklenmiyor.", main(short, now).last())
     }
 
     /** The snow at noon is the next precipitation, not the rain after it. */
@@ -515,6 +557,8 @@ class UmbrellaAdvisorTest {
         assertTrue(same.contains("Şu an yağmur var. Saat 20.00 sonrasında da yağmur ihtimali yüzde 40"), same)
         val hail = rain(mapOf(11 to WeatherCondition.HAIL, 12 to WeatherCondition.HAIL))
         assertTrue(hail.contains("Şu an yağmur var. Önümüzdeki saatlerde dolu ihtimali yüzde 40 civarında."), hail)
+        val thisHour = rain(mapOf(11 to WeatherCondition.HAIL))
+        assertTrue(thisHour.contains("Şu an yağmur var; dolu ihtimali de yüzde 40 civarında."), thisHour)
         val noon = rain(mapOf(16 to raining, 17 to raining), chance = 80, part = DayPart.Noon)
         assertTrue(noon.contains("Şu an yağış var ama bugün öğle saatlerinde başka yağış beklenmiyor."), noon)
         assertFalse(rain(mapOf(16 to raining), chance = 80, part = DayPart.Hour(11)).contains("beklenmiyor"))
@@ -524,7 +568,7 @@ class UmbrellaAdvisorTest {
         assertEquals(
             listOf(
                 "Şu an yağış var, şimdi çıkacaksan şemsiye al.",
-                "Gök gürültülü sağanak olabilir; o sırada açık alanda kalma.", "Saat 12.00 sonrasında yağış beklenmiyor.",
+                "Şu sıralar gök gürültülü sağanak var; açık alanda kalma.", "Saat 12.00 sonrasında yağış beklenmiyor.",
             ),
             words(
                 mapOf(11 to 90), hour = 11, current = WeatherCondition.THUNDERSTORM, condition = WeatherCondition.THUNDERSTORM,
