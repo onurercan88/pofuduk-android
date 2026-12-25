@@ -37,7 +37,11 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap.
 
 ## Release notes (tr-TR, max 500 characters)
-**1.0.25**
+**1.0.25, herkese açık sürüm (öncekisi 1.0.23)**
+Pofuduk'tan Video Gönder: Videoların sonu değişti. Pofuduk artık videonun sonunda gülmüyor, videoyu alan kişiye "Beni telefonuna ücretsiz yükleyebilirsin!" diyor.
+Yağış anlatımı daha anlaşılır: Şu an yağıyorsa ve yağış sonra yeniden başlayacaksa ikisini bağlıyor. Gelecek olan karsa kar, doluysa dolu diyor. Dolu ve gök gürültülü sağanak uyarısı da kendi saatini söylüyor. "Akşam yağmur var mı?" gibi sorularda yalnızca sorduğun saatleri anlatıyor.
+
+**1.0.25, kapalı test**
 Pofuduk'tan Video Gönder: Videoların sonu değişti. Pofuduk artık videonun sonunda gülmüyor; videoyu alan kişiye kendi sesiyle "Beni telefonuna ücretsiz yükleyebilirsin!" diyor ve kendi adını da kartta gösteriyor.
 
 **1.0.24**
