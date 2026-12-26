@@ -15,6 +15,7 @@ import com.pofuduk.core.speech.SpeechTextNormalizer
 import com.pofuduk.core.speech.SpokenText
 import com.pofuduk.core.speech.SpokenWords
 import com.pofuduk.core.speech.TextRange
+import com.pofuduk.core.speech.voice.VoiceHealth
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -38,8 +39,8 @@ data class VoiceOption(val name: String, val label: String)
  * `onRangeStart` (API 26) gives the word being spoken → subtitles and lip sync use the very strings spoken.
  * No timing estimates.
  *
- * With [realistic] ("Gerçekçi ses", home screen only) that voice speaks instead whenever it can; the phone's own voice takes over
- * wherever it cannot, with the same callbacks.
+ * With [realistic] ("Gerçekçi ses") that voice speaks instead whenever it can; the phone's own voice takes over wherever it cannot,
+ * with the same callbacks. All screens share the one voice; only one of them speaks at a time.
  */
 class SpeechService(
     context: Context,
@@ -50,7 +51,11 @@ class SpeechService(
     private var isRealisticOn: Boolean = false,
     /** Two voices at once are hard to follow: with TalkBack on, everything stays with the phone's own. */
     private val isScreenReaderOn: () -> Boolean = { false },
+    /** The quiz and the games: they keep the phone busy, so a late voice counts for this screen only, not for the phone. */
+    private val isGame: Boolean = false,
 ) {
+    /** Of the realistic voice in this game. */
+    private val health = VoiceHealth()
     private val assets = context.applicationContext.assets
     private val main = Handler(Looper.getMainLooper())
     private val session = AtomicInteger(0)
@@ -79,7 +84,12 @@ class SpeechService(
         if (isStarted) listener.onReady(isTurkishAvailable || usableRealistic() != null) // before that nobody knows
     }
 
-    private fun usableRealistic(): RealisticVoice? = realistic?.takeIf { isRealisticOn && it.isUsable && !isScreenReaderOn() }
+    private fun usableRealistic(): RealisticVoice? = realistic?.takeIf {
+        isRealisticOn && it.isUsable && !isScreenReaderOn() && synchronized(health) { health.isUsable }
+    }
+
+    /** There will be something to say soon. */
+    fun prepare() { usableRealistic()?.prepare() }
 
     /** The user's switch. Turning it on tries again whatever went wrong before; turning it off removes its files. */
     fun setRealistic(on: Boolean) {
@@ -192,6 +202,9 @@ class SpeechService(
         val texts = sentences.map(SpokenWords::spoken)
         if (!voice.canSpeak(texts, rate)) return speakWithPhone(sentences, rate, from, id)
         val sink = object : RealisticVoice.Sink {
+            override val judgesPhone = !isGame
+            override fun onLate() { if (isGame) synchronized(health) { health.late() } }
+            override fun onTime() { if (isGame) synchronized(health) { health.onTime() } }
             override fun onSentenceStart(index: Int) { if (session.get() == id) listener.onSentenceStart(index) }
             override fun onWord(index: Int, range: TextRange) {
                 if (session.get() == id) listener.onWord(index, range.location, range.location + range.length)

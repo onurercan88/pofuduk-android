@@ -220,7 +220,7 @@ fun SettingsDialog(
                     SwitchRow("Gerçekçi ses (deneme)", user.realisticVoice) { on -> viewModel.updatePreferences { it.copy(realisticVoice = on) } }
                     Note(
                         "Bu ses bir insana ait değil, yapay zekâ ile üretildi. Telefonunda çalışır; Pofuduk'un söyledikleri hiçbir yere " +
-                            "gönderilmez. Şimdilik ana ekranda konuşur, yarışmada ve oyunlarda telefonunun sesi kalır.",
+                            "gönderilmez. Yarışmada ve oyunlarda da bu ses konuşur; yetişemediği yerde telefonunun sesi devam eder.",
                     )
                     if (home.realisticVoiceFailed) {
                         val phone = if (voices.isEmpty()) "" else ", Pofuduk telefonunun sesiyle konuşuyor"

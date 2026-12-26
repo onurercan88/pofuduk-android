@@ -33,6 +33,8 @@ interface WeatherAdventureFeedback {
 /** The game's own voice: made when it first has something to say, released when the game closes. */
 interface WeatherAdventureVoice : QuizVoice {
     var onEvent: (QuizSpeechEvent) -> Unit
+    /** There will be something to say soon. */
+    fun prepare() {}
     fun shutdown()
 }
 
@@ -134,6 +136,7 @@ class WeatherAdventureController(
         if (session.stage != WeatherAdventureStage.COUNTDOWN) return
         silence()
         feedback.prepare()
+        if (isSoundOn() && !isScreenReaderOn()) voice?.prepare() // for the result
         _state.update { it.copy(result = null) }
         lastFrameTime = null
         onReset()

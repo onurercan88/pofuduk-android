@@ -241,7 +241,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     /** "Pofuduk'un Hava Macerası". It speaks with a synthesizer of its own, made only when it is opened. */
     val adventure = WeatherAdventureController(
         scoreStore = graph.adventureScores,
-        makeVoice = { ScreenVoice(application).start(preferences.voiceName, preferences.voiceTone.pitchMultiplier) },
+        makeVoice = { ScreenVoice(application).start(preferences) },
         feedback = adventureFeedback,
         scope = viewModelScope,
         isSoundOn = { _state.value.soundOn },
@@ -462,6 +462,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     fun openQuiz() {
         stop()
+        prepareVoice()
         _state.update { it.copy(showQuiz = true) }
     }
 
@@ -493,11 +494,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         matchDay.load() // silent; "Yarın" may have become "Bugün"
         val current = _state.value
         clips?.renewIfOld()
+        if (!isClipScreenOpen) prepareVoice() // a quiz or a game goes on with it, too
         // Nothing starts talking over a quiz, the game or a video.
         if (current.showQuiz || skyWorld != null || adventure.stage.isPanelOpen || isClipScreenOpen) return
         // A better voice may have been downloaded in the TTS engine meanwhile: re-pick (cheap, no speech).
         if (current.preferences.voiceName == null && !current.isSpeaking) speech.setVoice(null)
-        if (current.preferences.realisticVoice && current.soundOn && !isScreenReaderOn()) realisticVoice?.prepare()
         val zone = current.snapshot?.place?.timeZone
         if (current.loadState == LoadState.Loaded && current.demoScenario == null && zone != null && notifications.shouldGreet(zone)) {
             load(autoSpeak = true)
@@ -720,6 +721,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         showWeatherAgain()
         adventure.decline()
         reactToTap()
+        prepareVoice() // he greets as soon as the world is open
         isOpeningSkyWorld = true
         skyOpening?.cancel()
         skyOpening = viewModelScope.launch {
@@ -739,7 +741,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         val coordinator = SkyWorldCoordinator(
             store = graph.skyWorldProgress,
             feedback = adventureFeedback,
-            makeVoice = { ScreenVoice(getApplication()).start(preferences.voiceName, preferences.voiceTone.pitchMultiplier) },
+            makeVoice = { ScreenVoice(getApplication()).start(preferences) },
             isScreenReaderOn = { isScreenReaderOn() },
             speechRate = { preferences.clampedSpeechRate },
             homeSoundOn = { _state.value.soundOn },
@@ -877,6 +879,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         if (new.voiceName != old.voiceName) speech.setVoice(new.voiceName)
         if (new.voiceTone != old.voiceTone) speech.setPitch(new.voiceTone.pitchMultiplier)
         if (new.realisticVoice != old.realisticVoice) switchRealisticVoice(new.realisticVoice)
+    }
+
+    private fun prepareVoice() {
+        if (preferences.realisticVoice && _state.value.soundOn && !isScreenReaderOn()) realisticVoice?.prepare()
     }
 
     private fun switchRealisticVoice(on: Boolean) {

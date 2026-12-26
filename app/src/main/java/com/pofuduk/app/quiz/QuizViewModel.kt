@@ -36,7 +36,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
             isScreenReaderOn = ::isScreenReaderOn,
         )
         speaker.onEvent = quiz::onSpeech
-        speaker.start(preferences.voiceName, preferences.voiceTone.pitchMultiplier)
+        speaker.start(preferences)
         voice = speaker
         controller = quiz
     }

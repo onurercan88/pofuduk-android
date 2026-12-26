@@ -119,7 +119,7 @@ class QuizControllerTest {
     @Test fun aVoiceThatSaysNothingDoesNotHoldTheCountdownForGood() = runTest {
         val quiz = quiz(Voice())
         quiz.play()
-        advanceTimeBy(4_900)
+        advanceTimeBy(7_400) // 2.5 s for the realistic voice, 5 s for the phone's
         assertTrue(quiz.state.value.isCountdownWaiting)
         advanceTimeBy(200)
         runCurrent()

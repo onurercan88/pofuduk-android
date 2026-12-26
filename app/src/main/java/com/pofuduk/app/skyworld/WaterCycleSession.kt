@@ -94,7 +94,7 @@ class WaterCycleSession(world: SkyWorldCoordinator) :
     fun step(dt: Double) {
         val gameTime = tickClock(dt)
         // The question's clock waits while Pofuduk is still reading it out.
-        if (gameTime > 0 && audio.track.status != PlaybackStatus.SPEAKING && engine.timeLeft != null) {
+        if (gameTime > 0 && !audio.isTalking && engine.timeLeft != null) {
             engine.tick(gameTime)
             react()
             changed()

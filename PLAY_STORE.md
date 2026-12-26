@@ -37,6 +37,9 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap; kabartma: NOAA ETOPO 2022.
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.26 (30), kapalı test**
+Pofuduk artık bilgi yarışmasında ve Gökyüzü Meydanı'nda da ana ekrandaki sesiyle konuşuyor. Ses yetişemezse telefonunun sesi kaldığı yerden devam eder. Kapatmak istersen: Ayarlar > Gerçekçi ses.
+
 **1.0.26 (29), kapalı test**
 Yağış Haritası yenilendi: Yağmur mavi, karla karışık yeşil, kar mor; koyulaştıkça yağış artıyor. Bulunduğun yerin 150 km çevresini 6 saatlik dilimlerle ya da saat saat izle. Haritanın altında yağışın ne zaman yayıldığı ve en çok nereye düşeceği yazıyor.
 

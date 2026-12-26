@@ -51,6 +51,13 @@ class RealisticVoice(
 ) {
     /** Called on a thread of this class. */
     interface Sink {
+        /** A game or the quiz draws a lot meanwhile: coming late there says nothing about the phone, only that screen draws its conclusion. */
+        val judgesPhone: Boolean get() = true
+
+        /** The voice was too slow for [Sink], or the player stood still: at most once in a [speak]. */
+        fun onLate() {}
+        /** The voice kept up for as long as anyone listened. */
+        fun onTime() {}
         fun onSentenceStart(index: Int)
         /** The piece of the subtitle being heard from now on. */
         fun onWord(index: Int, range: TextRange)
@@ -361,12 +368,12 @@ class RealisticVoice(
                 cancelled
             }
             if (wasCancelled) {
-                if (position > 0 && !wasLate) onTime()
+                if (position > 0 && !wasLate) keptUp()
                 return
             }
             synchronized(this@RealisticVoice) { if (speaking === this) speaking = null }
             if (!isComplete) sink.onFallback(current)
-            if (wasTooSlow) prepare() // the next one comes sooner, or it turns out that this phone is too slow
+            if (wasTooSlow && sink.judgesPhone) prepare() // the next one comes sooner, or it turns out that this phone is too slow
         }
 
         /** False: the phone's voice has to go on. */
@@ -397,7 +404,7 @@ class RealisticVoice(
                         return false
                     }
                     VoiceRun.Step.Done -> {
-                        onTime()
+                        keptUp()
                         if (!finish()) return false
                         if (!isOver) remember { proven() }
                         return true
@@ -411,10 +418,17 @@ class RealisticVoice(
             Log.i(TAG, "Realistic voice late")
             if (wasLate || !isFair) return
             wasLate = true
+            sink.onLate()
+            if (!sink.judgesPhone) return
             changing {
                 health.late()
                 if (wasTooSlow) remember { tooSlow() } // a player that stands still says nothing about the phone's speed
             }
+        }
+
+        private fun keptUp() {
+            onTime()
+            sink.onTime()
         }
 
         /** Until the last sample was heard. Silence keeps the player going: at the end of its data it would cut the last word short. */
@@ -472,7 +486,8 @@ class RealisticVoice(
 
     companion object {
         private const val TAG = "Pofuduk"
-        private const val IDLE_MILLIS = 60_000L
+        /** Longer than a round of the flying games: the result is to be told at once. */
+        private const val IDLE_MILLIS = 90_000L
 
         /** Bytes that must be free, twice what the weights take. */
         private const val ROOM_FOR_WEIGHTS = 64_000_000L

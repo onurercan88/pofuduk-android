@@ -116,7 +116,7 @@ class SnowflakeSession(world: SkyWorldCoordinator) :
     fun step(dt: Double) {
         val gameTime = tickClock(dt)
         // Neither the look at the crystal nor the puzzle's time runs while Pofuduk is still talking.
-        if (gameTime > 0 && audio.track.status != PlaybackStatus.SPEAKING && (engine.timeLeft != null || engine.lookLeft != null)) {
+        if (gameTime > 0 && !audio.isTalking && (engine.timeLeft != null || engine.lookLeft != null)) {
             engine.tick(gameTime)
             react()
             changed()

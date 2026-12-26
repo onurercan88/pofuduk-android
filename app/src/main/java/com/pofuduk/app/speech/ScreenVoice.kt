@@ -3,13 +3,15 @@ package com.pofuduk.app.speech
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import com.pofuduk.app.graph
 import com.pofuduk.core.minigame.WeatherAdventureVoice
+import com.pofuduk.core.model.UserPreferences
 import com.pofuduk.core.quiz.QuizSpeechEvent
 
 /**
- * [SpeechService] as the voice of a screen with a synthesizer of its own (the quiz, the mini game), so it never touches
- * the home screen's subtitles. Callbacks come on a binder thread: they are handed to the main thread, and anything
- * about an utterance replaced or stopped meanwhile is dropped.
+ * [SpeechService] as the voice of a screen with a synthesizer of its own (the quiz, the games), so it never touches the home
+ * screen's subtitles. "Gerçekçi ses" speaks here too, as on the home screen. Callbacks come on other threads: they are handed to
+ * the main thread, and anything about an utterance replaced or stopped meanwhile is dropped.
  */
 class ScreenVoice(context: Context) : WeatherAdventureVoice, SpeechListener {
     private val context = context.applicationContext
@@ -22,8 +24,11 @@ class ScreenVoice(context: Context) : WeatherAdventureVoice, SpeechListener {
         private set
 
     /** Starts the synthesizer; [QuizSpeechEvent.Ready] follows on the main thread. */
-    fun start(voiceName: String?, pitch: Float): ScreenVoice {
-        service = SpeechService(context, this, voiceName, pitch)
+    fun start(preferences: UserPreferences): ScreenVoice {
+        service = SpeechService(
+            context, this, preferences.voiceName, preferences.voiceTone.pitchMultiplier,
+            context.graph.realisticVoice, preferences.realisticVoice, isGame = true,
+        )
         return this
     }
 
@@ -31,6 +36,8 @@ class ScreenVoice(context: Context) : WeatherAdventureVoice, SpeechListener {
         generation++
         if (service?.speak(sentences, rate) != true) deliver(QuizSpeechEvent.Stopped)
     }
+
+    override fun prepare() { service?.prepare() }
 
     override fun stop() {
         // The service reports its own stop right away; the screen asked for it, so it is dropped.

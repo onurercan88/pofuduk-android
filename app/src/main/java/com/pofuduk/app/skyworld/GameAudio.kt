@@ -1,5 +1,6 @@
 package com.pofuduk.app.skyworld
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -9,12 +10,14 @@ import com.pofuduk.app.speech.ScreenVoice
 import com.pofuduk.core.minigame.WeatherAdventureHaptic
 import com.pofuduk.core.minigame.WeatherAdventureSound
 import com.pofuduk.core.quiz.QuizSpeechEvent
+import com.pofuduk.core.speech.PlaybackStatus
 import com.pofuduk.core.speech.SubtitleTrack
 import com.pofuduk.core.speech.TextRange
 
 /**
- * Everything the Sky World says and plays: Pofuduk's Turkish voice (a synthesizer of its own, made when he first has
- * something to say, so the home screen's subtitles stay untouched), the short effects and the haptics. Every sentence
+ * Everything the Sky World says and plays: Pofuduk's voice, the same as on the home screen (a [ScreenVoice] of its own,
+ * made when he first has something to say, so the home screen's subtitles stay untouched), the short effects and the
+ * haptics. Every sentence
  * he says is also kept as the caption, so the world can be played with the sound off. Port of the iOS
  * `GameAudioManager`.
  */
@@ -41,6 +44,16 @@ class GameAudio(
     private var voice: ScreenVoice? = null
     private var pending: List<String>? = null
 
+    /** The voice was asked to speak and nothing is heard yet (elapsed milliseconds). */
+    private var askedAt: Long? = null
+
+    /**
+     * He is talking or about to: the realistic voice may need a moment for its first word. The puzzles' clocks wait meanwhile, but
+     * not for a voice that never comes.
+     */
+    val isTalking: Boolean
+        get() = track.status == PlaybackStatus.SPEAKING || askedAt?.let { SystemClock.elapsedRealtime() - it < 5_000 } == true
+
     /** Shows the lines as the caption and says them (silent without sound, without a Turkish voice, or while TalkBack reads). */
     fun say(lines: List<String>) {
         show(lines)
@@ -49,6 +62,7 @@ class GameAudio(
             it.onEvent = ::onSpeech
             voice = it
         }
+        if (speaker.isAvailable != false) askedAt = SystemClock.elapsedRealtime()
         when (speaker.isAvailable) {
             true -> speaker.speak(lines, speechRate())
             null -> pending = lines // the engine is still starting
@@ -58,8 +72,7 @@ class GameAudio(
 
     /** The caption alone, without the voice. */
     fun show(lines: List<String>) {
-        pending = null
-        voice?.stop()
+        stopSpeaking()
         captionLines = lines
         captionCount += 1
         track = SubtitleTrack.load(lines)
@@ -72,17 +85,23 @@ class GameAudio(
 
     fun stopSpeaking() {
         pending = null
+        askedAt = null
         voice?.stop()
     }
 
     /** The world closes: the voice and the effects are let go. */
     fun close() {
+        askedAt = null
         voice?.shutdown()
         voice = null
         feedback.close()
     }
 
-    fun prepareEffects() = feedback.prepare()
+    /** A round begins: the effects, and the voice for what is said at its end. */
+    fun prepareEffects() {
+        feedback.prepare()
+        if (isSoundOn() && !isScreenReaderOn()) voice?.prepare()
+    }
 
     fun play(sound: WeatherAdventureSound) {
         if (isSoundOn()) feedback.play(sound)
@@ -101,9 +120,12 @@ class GameAudio(
             QuizSpeechEvent.Ready -> {
                 val lines = pending ?: return
                 pending = null
-                if (voice?.isAvailable == true) voice?.speak(lines, speechRate())
+                if (voice?.isAvailable == true) voice?.speak(lines, speechRate()) else askedAt = null
             }
-            is QuizSpeechEvent.Started -> track = track.didStart(event.sentence)
+            is QuizSpeechEvent.Started -> {
+                askedAt = null
+                track = track.didStart(event.sentence)
+            }
             is QuizSpeechEvent.Word -> {
                 val sentence = track.sentences.getOrNull(event.sentence)
                 if (sentence != null && event.start >= 0 && event.end <= sentence.length && event.start < event.end) {
@@ -111,7 +133,10 @@ class GameAudio(
                 }
             }
             is QuizSpeechEvent.Finished -> track = track.didFinish(event.sentence)
-            QuizSpeechEvent.Stopped -> track = track.didStop()
+            QuizSpeechEvent.Stopped -> {
+                askedAt = null
+                track = track.didStop()
+            }
         }
     }
 }

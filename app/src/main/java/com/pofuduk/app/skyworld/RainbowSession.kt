@@ -132,7 +132,7 @@ class RainbowSession(world: SkyWorldCoordinator) :
     fun step(dt: Double) {
         val gameTime = tickClock(dt)
         // Neither the look at the row nor the puzzle's time runs while Pofuduk is still putting the question.
-        val isAsking = audio.track.status == PlaybackStatus.SPEAKING && !isRepeating
+        val isAsking = audio.isTalking && !isRepeating
         if (gameTime > 0 && !isAsking && (engine.timeLeft != null || engine.lookLeft != null)) {
             engine.tick(gameTime)
             react()
