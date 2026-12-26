@@ -512,6 +512,8 @@ Updated: 2026-11-20
       - Largest text size: quiz countdown stays on screen, labels of the long-range charts, header of the quiz.
       - Settings: no switch for MGM warnings (nothing is ever sent), true privacy sentence, videos named in "Verilerimi sil".
       - Emulator: all of the above and denied permission → settings → back. Needs a phone: headphones and Bluetooth, a real call.
+- [x] After code 31 (2026-12-27, also on iOS): "Ne Giysem?" said "13 ile 13 derece arasında" late in the day and "-3" below zero;
+      now "13 derece civarında" and "eksi 3" (`TurkishFormatting.temperatureRange`, shared with Maç Günü). In the next bundle.
 - [x] Alarms are planned again after a restart (`BOOT_COMPLETED`, `NotificationScheduler.restore`)
 - [ ] Voice recognition itself not verified (emulator has no Turkish language pack / host mic) — check on a real phone
 - [x] Parser (same as iOS, 2026-12-24): "yolculuğa", "yolcuyum" and "yola çıkıyorum" are travel questions too, and never a place

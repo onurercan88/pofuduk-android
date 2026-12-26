@@ -23,6 +23,13 @@ object TurkishFormatting {
         return if (rounded < 0) "eksi ${-rounded} derece" else "$rounded derece"
     }
 
+    /** "4 ile 9 derece arasında", "eksi 2 ile 3 derece arasında", "5 derece civarında". */
+    fun temperatureRange(low: Double, high: Double): String {
+        val from = low.roundedInt()
+        if (from == high.roundedInt()) return "${temperature(low)} civarında"
+        return "${if (from < 0) "eksi ${-from}" else "$from"} ile ${temperature(high)} arasında"
+    }
+
     /** Compact temperature for UI, e.g. "24°". */
     fun shortTemperature(value: Double): String = "${value.roundedInt()}°"
 

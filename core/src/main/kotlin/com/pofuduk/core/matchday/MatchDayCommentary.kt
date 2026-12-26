@@ -255,7 +255,7 @@ class MatchDayCommentary(
         val falling = falling(day)
         val isDay = !isEvening(forecast, zone, now)
         val sky = if (day.condition.isPrecipitation) "" else "hava ${TurkishFormatting.conditionName(day.condition, isDay)}, "
-        val s = arrayListOf("$lead ${sky}sıcaklık ${range(day.minTemperature, day.maxTemperature)}.")
+        val s = arrayListOf("$lead ${sky}sıcaklık ${TurkishFormatting.temperatureRange(day.minTemperature, day.maxTemperature)}.")
         s += capitalized(falling?.let { chance(it) } ?: slightChance(listOf(day.condition)) ?: "yağış beklenmiyor.")
 
         val wind = Wind(day.maxWindKmh, null, thresholds)
@@ -446,7 +446,7 @@ class MatchDayCommentary(
                 else "${capitalized(names(possible))} yağış ihtimali var, $others yağış bekleniyor."
             }
         }
-        return listOf("Stadın çevresinde önümüzdeki ${days.size} günde gündüz en yüksek sıcaklık ${range(highs.min(), highs.max())}.", rain)
+        return listOf("Stadın çevresinde önümüzdeki ${days.size} günde gündüz en yüksek sıcaklık ${TurkishFormatting.temperatureRange(highs.min(), highs.max())}.", rain)
     }
 
     /** The last days say something about the pitch, so only a match that is near has them. */
@@ -458,7 +458,7 @@ class MatchDayCommentary(
     /** Said only for five full days. */
     private fun pastSentence(past: PastWeather?): String? {
         val days = past?.days?.takeIf { it.size == OpenMeteoPastWeather.DAY_COUNT } ?: return null
-        val warmth = "gündüz en yüksek sıcaklık ${range(days.minOf { it.maxTemperature }, days.maxOf { it.maxTemperature })}ydı."
+        val warmth = "gündüz en yüksek sıcaklık ${TurkishFormatting.temperatureRange(days.minOf { it.maxTemperature }, days.maxOf { it.maxTemperature })}ydı."
         val amounts = days.mapNotNull { it.precipitationSumMm }
         if (amounts.size != days.size) return "Stadın çevresinde son ${days.size} günde $warmth"
         val total = amounts.sum()
@@ -545,13 +545,6 @@ class MatchDayCommentary(
             WeatherCondition.THUNDERSTORM in conditions -> "düşük bir gök gürültülü sağanak ihtimali var."
             conditions.any { it.isPrecipitation } -> "düşük bir yağış ihtimali var."
             else -> null
-        }
-
-        /** "4 ile 9 derece arasında", "eksi 2 ile 3 derece arasında", "5 derece civarında". */
-        private fun range(low: Double, high: Double): String {
-            val from = low.roundedInt()
-            if (from == high.roundedInt()) return "${TurkishFormatting.temperature(low)} civarında"
-            return "${if (from < 0) "eksi ${-from}" else "$from"} ile ${TurkishFormatting.temperature(high)} arasında"
         }
 
         /** Every hour until [until] is there, without a gap. */

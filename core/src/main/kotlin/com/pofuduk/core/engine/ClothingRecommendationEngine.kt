@@ -148,14 +148,14 @@ class ClothingRecommendationEngine(
             warmFL >= rules.cool -> ClothingItem.longSleeve
             else -> ClothingItem.sweater
         }
-        reasons += "$label hissedilen sıcaklık ${coldFL.roundedInt()} ile ${warmFL.roundedInt()} derece arasında."
+        reasons += "$label hissedilen sıcaklık ${TurkishFormatting.temperatureRange(coldFL, warmFL)}."
 
         val layers = warmFL - coldFL >= rules.layeringSpread
         if (layers) {
             val coldHour = hours[feels.indexOf(coldFL)].time
             val warmHour = hours[feels.indexOf(warmFL)].time
-            reasons += "Saat ${TurkishFormatting.clockTime(coldHour, zone)} civarında ${coldFL.roundedInt()}, " +
-                "saat ${TurkishFormatting.clockTime(warmHour, zone)} civarında ${warmFL.roundedInt()} derece hissedilecek; " +
+            reasons += "Saat ${TurkishFormatting.clockTime(coldHour, zone)} civarında ${TurkishFormatting.temperature(coldFL)}, " +
+                "saat ${TurkishFormatting.clockTime(warmHour, zone)} civarında ${TurkishFormatting.temperature(warmFL)} hissedilecek; " +
                 "gün içinde fark büyük."
         }
 

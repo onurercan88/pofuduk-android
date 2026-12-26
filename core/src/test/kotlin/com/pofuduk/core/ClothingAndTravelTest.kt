@@ -63,6 +63,18 @@ class ClothingRecommendationEngineTest {
         assertTrue(r.summary.contains("eksi 3 derece"), r.summary)
     }
 
+    /** Late in the day one felt temperature may be all that is left; below zero the words are those he says. */
+    @Test fun feltTemperatureIsToldInWords() {
+        fun reasons(cold: Double, warm: Double) = assertNotNull(engine.recommend(snap { i, t ->
+            val felt = if (i % 24 < 12) cold else warm
+            hourly(t, felt, CLOUDY, 0, 0.0, feelsLike = felt, wind = 5.0)
+        }, now = now)).reasons
+        assertEquals("Bugün hissedilen sıcaklık 13 derece civarında.", reasons(13.0, 13.4).first())
+        assertEquals("Bugün hissedilen sıcaklık eksi 3 ile 2 derece arasında.", reasons(-3.0, 2.0).first())
+        assertEquals("Saat 08.00 civarında eksi 6 derece, saat 12.00 civarında 8 derece hissedilecek; gün içinde fark büyük.",
+            reasons(-6.0, 8.0)[1])
+    }
+
     @Test fun windyWeatherExplainsChill() {
         val r = assertNotNull(engine.recommend(snap { _, t -> hourly(t, 18.0, PARTLY_CLOUDY, 0, 0.0, feelsLike = 14.0, wind = 45.0, gust = 65.0) }, now = now))
         assertTrue("windbreaker" in ids(r))
