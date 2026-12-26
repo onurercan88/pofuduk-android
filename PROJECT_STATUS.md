@@ -247,7 +247,7 @@ Updated: 2026-11-20
 - [x] 912 core tests green (4 opt-in skipped). Emulator (debug `--ez rainMap true`): rain, snow, 24 h, dark, font 1.5 checked (before the review fixes).
       Stable emulator: `-no-window -gpu host` (`swiftshader_indirect` crashed within minutes). Not tried on a phone
 
-## Done (rain map like a printed map, 2026-12-26; not in a build yet)
+## Done (rain map like a printed map, 2026-12-26; in 1.0.26 code 29)
 - [x] Owner: make it look like a precipitation map they had seen, with a wider circle. Opens with 6-hour periods ("6 saatlik",
       four of them and "24 saatin toplamı"); "Saat saat" keeps the player and the slider. Rain blue, sleet green, snow purple
       in six steps with numbers, thin outlines, relief, shore, a dashed 150 km circle, scale, "K", and sentences on where and
@@ -419,7 +419,10 @@ Updated: 2026-11-20
       Los Angeles, where it was one in the morning; no crash), not on a phone. Uploaded by the owner, sent to Google review for
       the closed track on 2026-12-26 12:15 (34.1 MB per phone, no device lost; the same advice about debug symbols). **Code 28
       is used up.** Passed review, available to the testers since 12:44 the same day. The public release of 1.0.26 waits for the owner's trial and word.
-- [x] 2026-12-26 (after code 28, not in a build yet): a second independent check found older mistakes, fixed here and on iOS.
+- [ ] 1.0.26 (code 29; code 28 plus the new rain map and the hours counted from now, below): signed bundle built 2026-12-26
+      (55.7 MB, SHA-256 `c7841720…`; `:core:test` 1406, 0 failed, 4 skipped). Release APK checked on the emulator (fresh
+      install, Trabzon: 6 hours, total, hour by hour; no crash), not on a phone. Waits for the owner's upload to the closed track
+- [x] 2026-12-26 (after code 28, in code 29): a second independent check found older mistakes, fixed here and on iOS.
       "36 / 48 saat sonra" was answered with today's weather; "önümüzdeki 12 saatte" and "3 saat içinde" with what is left of
       today, so rain at 02.00 was missed in the evening. Now the hours are read up to ten days ahead and a span goes on past
       midnight ("Önümüzdeki 12 saatte …"). Past midnight the night to come is "Cumartesi gecesi", its rain "Pazar saat 02.00",

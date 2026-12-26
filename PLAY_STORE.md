@@ -37,6 +37,11 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap; kabartma: NOAA ETOPO 2022.
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.26 (29), kapalı test**
+Yağış Haritası yenilendi: Yağmur mavi, karla karışık yeşil, kar mor; koyulaştıkça yağış artıyor. Bulunduğun yerin 150 km çevresini 6 saatlik dilimlerle ya da saat saat izle. Haritanın altında yağışın ne zaman yayıldığı ve en çok nereye düşeceği yazıyor.
+
+Pofuduk saatleri daha iyi sayıyor: "36 saat sonra hava nasıl?" ya da akşam "Önümüzdeki 12 saatte yağmur var mı?" diye sorduğunda gece yarısından sonrasına da bakıyor.
+
 **1.0.26 (28), kapalı test**
 Gece yarısından sonra sorduğunda Pofuduk ertesi günü artık adıyla söylüyor. Cumartesi gece 01.00'de "Yarın Bursa'ya gideceğim" dersen "Pazar Bursa'da hava…" diye başlar. "Yarın ne giysem?" ve "Ne zaman gök gürler?" gibi sorularda da öyle; böylece hangi günü anlattığı karışmıyor.
 
