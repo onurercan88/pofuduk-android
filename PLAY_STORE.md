@@ -37,6 +37,13 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap; kabartma: NOAA ETOPO 2022.
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.26, herkese açık sürüm (öncekisi 1.0.25)**
+Yağış Haritası yenilendi: Bulunduğun yerin 150 km çevresini 6 saatlik dilimlerle ya da saat saat izle, yağışın ne zaman ve en çok nereye düşeceğini oku.
+Pofuduk artık yarışmada ve Gökyüzü Meydanı'nda da kendi sesiyle konuşuyor.
+Sorduğun saati ve günü daha iyi anlıyor: "Akşam saat 8'de", "Cumaya kadar yağmur var mı?"
+Maç Günü, stadın bugünkü ve önümüzdeki günlerdeki havasını gösteriyor.
+Günaydın bildirimi artık sesli geliyor, telefonunu yeniden başlatsan da kaybolmuyor.
+
 **1.0.26 (30), kapalı test**
 Pofuduk artık bilgi yarışmasında ve Gökyüzü Meydanı'nda da ana ekrandaki sesiyle konuşuyor. Ses yetişemezse telefonunun sesi kaldığı yerden devam eder. Kapatmak istersen: Ayarlar > Gerçekçi ses.
 
