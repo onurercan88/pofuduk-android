@@ -400,7 +400,13 @@ Updated: 2026-11-20
       three-day question answered), not on a phone. Uploaded by the owner, sent to Google review for the closed track on
       2026-12-26 (34.1 MB per phone, no phone lost; one advice: no native debug symbols). **Code 27 is used up.**
       Passed review, available to the testers since 11:14 the same day. Public release: see code 28.
-- [x] 2026-12-26 (after 1.0.26 (27), for the next version): from midnight to six the travel, clothing and "ne zaman" answers
+- [ ] 1.0.26 (code 28; code 27 plus the day names past midnight, below; same version name because iOS's build with the same
+      fixes is 1.0.26 too and neither is public): signed bundle built 2026-12-26 from `59be0c7` (52.8 MB, jar verified, SHA-256
+      `4c11ba3b…`; `:core:test` green). Release APK checked on the emulator as an update over 27 (trip and "24 saat sonra" for
+      Los Angeles, where it was one in the morning; no crash), not on a phone. Uploaded by the owner, sent to Google review for
+      the closed track on 2026-12-26 12:15 (34.1 MB per phone, no device lost; the same advice about debug symbols). **Code 28
+      is used up.** The public release of 1.0.26 waits for the owner's trial and word.
+- [x] 2026-12-26 (after 1.0.26 (27), in code 28): from midnight to six the travel, clothing and "ne zaman" answers
   also call the next day by its name ("Pazar Bursa'da hava …") instead of "Yarın" (`DayPart.namesTomorrow`; same as iOS). An
   independent check found and this fixed: the same in "gece 2'de" and after rain in the small hours; "24 saat sonra" past midnight
   told the weather of the current hour; clothes for two days called the second "o gün"; a trip a week ahead says "Haftaya".
