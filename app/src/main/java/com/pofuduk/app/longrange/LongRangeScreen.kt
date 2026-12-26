@@ -563,7 +563,7 @@ private fun SourcesCard(analysis: LongRangeAnalysis) {
             analysis.report.otherModels.forEach { source ->
                 when (source.model) {
                     ForecastModelID.GEM_ENSEMBLE ->
-                        SourceLink("Kanada GEM: Environment and Climate Change Canada", "https://eccc-msc.github.io/open-data/licence/readme_en/")
+                        SourceLink("Kanada GEM: Environment and Climate Change Canada", "https://eccc-msc.github.io/open-data/en/licence/")
                     ForecastModelID.ICON ->
                         SourceLink("ICON: Deutscher Wetterdienst", "https://www.dwd.de/EN/service/legal_notice/legal_notice_node.html")
                     else -> Unit

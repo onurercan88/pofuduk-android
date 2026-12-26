@@ -156,9 +156,9 @@ class TravelWeatherSummaryEngine(
             s += "Birkaç gün sonrası için tahminler daha belirsiz; yola çıkmadan önce tekrar bakmanı öneririm."
         }
         if (o != null) {
-            val hours = (zone.rules.getOffset(now).totalSeconds - o.timeZone.rules.getOffset(now).totalSeconds) / 3600
-            if (hours != 0) {
-                s += "${dest.name} saati ${o.name} saatinden ${kotlin.math.abs(hours)} saat ${if (hours > 0) "ileride" else "geride"}; saatler yerel saate göre."
+            val minutes = (zone.rules.getOffset(now).totalSeconds - o.timeZone.rules.getOffset(now).totalSeconds) / 60
+            if (minutes != 0) {
+                s += "${dest.name} saati ${o.name} saatinden ${spokenDifference(kotlin.math.abs(minutes))} ${if (minutes > 0) "ileride" else "geride"}; saatler yerel saate göre."
             }
         }
 
@@ -174,6 +174,16 @@ class TravelWeatherSummaryEngine(
 
     companion object {
         const val MAX_TRAVEL_DAYS = 7
+
+        /** Not every zone is whole hours away: Delhi is "2 buçuk saat", Tehran "yarım saat", Kathmandu "2 saat 45 dakika". */
+        internal fun spokenDifference(minutes: Int): String {
+            val hours = minutes / 60
+            return when (val rest = minutes % 60) {
+                0 -> "$hours saat"
+                30 -> if (hours == 0) "yarım saat" else "$hours buçuk saat"
+                else -> (if (hours == 0) "" else "$hours saat ") + "$rest dakika"
+            }
+        }
 
         /** Calendar days from departure through return, in [zone], capped at [MAX_TRAVEL_DAYS]. */
         fun travelDays(departure: Instant, returnDate: Instant?, zone: ZoneId): List<LocalDate> {

@@ -92,8 +92,12 @@ class MainActivity : ComponentActivity() {
         quiz.appDidReturn()
     }
 
+    /** The window lost the focus and the app was not left since: quick settings, the notification shade or a dialog. */
+    private var isOnlyCovered = false
+
     override fun onResume() {
         super.onResume()
+        isOnlyCovered = false
         viewModel.onResume()
     }
 
@@ -110,6 +114,9 @@ class MainActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         // (The Sky World has a window of its own and pauses on that window's focus.)
         if (!hasFocus && !isChangingConfigurations) viewModel.adventure.appBecameInactive()
+        // After anything else onResume has just looked.
+        if (hasFocus && isOnlyCovered) viewModel.recover()
+        isOnlyCovered = !hasFocus
     }
 
     override fun onStop() {
@@ -117,7 +124,7 @@ class MainActivity : ComponentActivity() {
         // Never keep talking in the background.
         if (!isChangingConfigurations) {
             viewModel.isOnScreen = false
-            viewModel.stop()
+            viewModel.appDidLeave()
             viewModel.clips?.appLeftScreen()
             quiz.appDidLeave()
         }

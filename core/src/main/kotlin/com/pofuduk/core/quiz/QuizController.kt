@@ -4,6 +4,7 @@ import com.pofuduk.core.model.CharacterAppearance
 import com.pofuduk.core.model.CharacterMood
 import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.speech.PlaybackStatus
+import com.pofuduk.core.speech.SpeechLoss
 import com.pofuduk.core.speech.SpokenWordCue
 import com.pofuduk.core.speech.SubtitleTrack
 import com.pofuduk.core.speech.TextRange
@@ -197,12 +198,11 @@ class QuizController(
 
     /**
      * A voice that falls silent without saying so (no events at all) must not hold the countdown for good. The
-     * patience grows with the sentence, for voices that report no single words, and leaves room for the phone's voice when the
-     * realistic one does not come.
+     * patience leaves room for the phone's voice when the realistic one does not come.
      */
     private fun watchReading() {
         readingGuard?.cancel()
-        val patience = 5_000L + (VoiceRun.START_PATIENCE * 1_000).toLong() + 150L * (_state.value.track.currentSentence?.length ?: 0)
+        val patience = SpeechLoss.patienceMillis(_state.value.track.currentSentence.orEmpty()) + (VoiceRun.START_PATIENCE * 1_000).toLong()
         readingGuard = scope.launch {
             delay(patience)
             startCountdown()

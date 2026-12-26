@@ -430,6 +430,7 @@ Updated: 2026-11-20
       still busy, the voice came late twice and the phone's voice took over; four openings after that were all in time. Uploaded by the
       owner, sent to Google review for the closed track on 2026-12-26 17:25 (36.8 MB per phone, no device lost; the same advice
       about debug symbols). **Code 30 is used up.** Passed review, available to the testers since 17:51 the same day. Owner: "Denedim, yayınla"; sent to Google review for Production (Türkiye, full rollout) on 2026-12-26 20:34, **public since 20:43** (Play Console and the store page looked at).
+- [ ] 1.0.27 (code 31): see "Open items closed" below.
 - [x] 2026-12-26 (after code 28, in code 29): a second independent check found older mistakes, fixed here and on iOS.
       "36 / 48 saat sonra" was answered with today's weather; "önümüzdeki 12 saatte" and "3 saat içinde" with what is left of
       today, so rain at 02.00 was missed in the evening. Now the hours are read up to ten days ahead and a span goes on past
@@ -496,13 +497,22 @@ Updated: 2026-11-20
       is heard saying after installing, afterwards "Merhaba! Senin için hava durumunu inceledim." (`IntroductionStore`,
       `Briefing.onceKnown`). Someone who updates knows him already. Tried on the emulator: new user, second opening, update,
       sound off, replay before and after the place is known
-- [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
+- [x] Open items closed (2026-12-26, in code 31; what fits on iOS is there too):
+      - Sound: `SpokenSound` (headphones pulled out, a call, another player → he stops, "Devam et" goes on with the sentence; other
+        apps are turned down while he speaks), also for the video preview. Leaving the app keeps the narration paused.
+      - The phone's speech engine: crashed or updated in the middle of a sentence → the whole text after 5 s + 150 ms per letter, and
+        the engine is built anew. Tried by stopping Google's engine on the emulator.
+      - Travel search abroad (`DestinationResolver`, time zone from Open-Meteo); differences of half hours are told ("2 buçuk saat");
+        endings after foreign names ("Nancy'de").
+      - "Hava durumu alınamadı" loads by itself when the app is opened again or the connection is back.
+      - Largest text size: quiz countdown stays on screen, labels of the long-range charts, header of the quiz.
+      - Settings: no switch for MGM warnings (nothing is ever sent), true privacy sentence, videos named in "Verilerimi sil".
+      - Emulator: all of the above and denied permission → settings → back. Needs a phone: headphones and Bluetooth, a real call.
 - [x] Alarms are planned again after a restart (`BOOT_COMPLETED`, `NotificationScheduler.restore`)
 - [ ] Voice recognition itself not verified (emulator has no Turkish language pack / host mic) — check on a real phone
 - [x] Parser (same as iOS, 2026-12-24): "yolculuğa", "yolcuyum" and "yola çıkıyorum" are travel questions too, and never a place
       name. In 1.0.23
-- [ ] Not tested by hand yet: offline/failed screen, denied-permission → settings → resume path, Android 8–11 (requestSingleUpdate path)
-- [ ] If the TTS engine restarts mid-briefing (e.g. engine update), speech stops and subtitles stay on the last sentence — consider rebinding/retry
+- [ ] Not tested by hand yet: Android 8–11 (location through `LocationManagerCompat`)
 - [x] Phases A2–A7 (ROADMAP.md)
 - [x] A6: WeatherKit proxy (`proxy/weatherkit-worker`, 9 Node tests) + Apple Weather provider/cross-check in core
       (25 tests), attribution UI; verified on the emulator against the Worker code with a fake Apple upstream

@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -13,11 +14,13 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pofuduk.app.ui.theme.LocalPalette
@@ -117,32 +120,37 @@ internal fun LongRangeChart(
     xGrid: Boolean = true,
 ) {
     val palette = LocalPalette.current
-    val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(color = palette.ink, fontSize = 11.sp, fontFamily = Nunito)
     val gridColor = palette.inkSecondary.copy(alpha = 0.2f)
     val axisDays = LongRangeFormat.axisDays(analysis)
     val domainEnd = LongRangeFormat.domainEnd(analysis).toFloat()
     val semantics = if (description == null) Modifier.clearAndSetSemantics {} else Modifier.clearAndSetSemantics { contentDescription = description }
-    Canvas(Modifier.fillMaxWidth().height(heightDp.dp).then(semantics)) {
-        val left = axis.ticks.maxOf { measurer.measure(axis.label(it), labelStyle).size.width }.toFloat() + 6.dp.toPx()
-        val bottom = 18.dp.toPx()
-        val top = 6.dp.toPx()
-        val plotWidth = size.width - left
-        val plotHeight = size.height - bottom - top
-        val x = { day: Number -> left + day.toFloat() / domainEnd * plotWidth }
-        val y = { value: Double -> (top + (1 - (value - axis.low) / (axis.high - axis.low)) * plotHeight).toFloat() }
+    val density = LocalDensity.current
+    // The labels share a drawing of a fixed height, so they grow only a little; the sentences around it grow with the text size.
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+        // Asked for in here: it measures with the text size it finds.
+        val measurer = rememberTextMeasurer()
+        Canvas(Modifier.fillMaxWidth().height(heightDp.dp).then(semantics)) {
+            val left = axis.ticks.maxOf { measurer.measure(axis.label(it), labelStyle).size.width }.toFloat() + 6.dp.toPx()
+            val bottom = measurer.measure("0", labelStyle).size.height + 3.dp.toPx()
+            val top = 6.dp.toPx()
+            val plotWidth = size.width - left
+            val plotHeight = size.height - bottom - top
+            val x = { day: Number -> left + day.toFloat() / domainEnd * plotWidth }
+            val y = { value: Double -> (top + (1 - (value - axis.low) / (axis.high - axis.low)) * plotHeight).toFloat() }
 
-        for (tick in axis.ticks) {
-            drawLine(gridColor, Offset(left, y(tick)), Offset(size.width, y(tick)), 1.dp.toPx())
-            val text = measurer.measure(axis.label(tick), labelStyle)
-            drawText(text, topLeft = Offset(left - 4.dp.toPx() - text.size.width, y(tick) - text.size.height / 2f))
+            for (tick in axis.ticks) {
+                drawLine(gridColor, Offset(left, y(tick)), Offset(size.width, y(tick)), 1.dp.toPx())
+                val text = measurer.measure(axis.label(tick), labelStyle)
+                drawText(text, topLeft = Offset(left - 4.dp.toPx() - text.size.width, y(tick) - text.size.height / 2f))
+            }
+            for (number in axisDays) {
+                if (xGrid) drawLine(gridColor, Offset(x(number), top), Offset(x(number), top + plotHeight), 1.dp.toPx())
+                val text = measurer.measure(LongRangeFormat.day(number, analysis), labelStyle)
+                drawText(text, topLeft = Offset(x(number) - text.size.width / 2f, top + plotHeight + 3.dp.toPx()))
+            }
+            for (layer in layers) drawLayer(layer, analysis.days, x, y)
         }
-        for (number in axisDays) {
-            if (xGrid) drawLine(gridColor, Offset(x(number), top), Offset(x(number), top + plotHeight), 1.dp.toPx())
-            val text = measurer.measure(LongRangeFormat.day(number, analysis), labelStyle)
-            drawText(text, topLeft = Offset(x(number) - text.size.width / 2f, top + plotHeight + 3.dp.toPx()))
-        }
-        for (layer in layers) drawLayer(layer, analysis.days, x, y)
     }
 }
 

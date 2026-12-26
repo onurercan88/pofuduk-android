@@ -4,6 +4,7 @@ import com.pofuduk.core.model.WeatherCondition
 import com.pofuduk.core.util.TurkishLocale
 import com.pofuduk.core.util.foundationWeekday
 import com.pofuduk.core.util.roundedInt
+import java.text.Normalizer
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -86,9 +87,22 @@ object TurkishGrammar {
     }
 
     private fun vowel(word: String): String {
-        val lower = word.lowercase(TurkishLocale)
-        val last = lower.lastOrNull { it in backVowels || it in frontVowels }
+        var last: Char? = null
+        var previous: Char? = null // null after a vowel, too
+        for (letter in word.lowercase(TurkishLocale)) {
+            val vowel = if (letter == 'y' && previous != null) 'i' else plainVowel(letter)
+            last = vowel ?: last
+            previous = letter.takeIf { vowel == null && it.isLetter() }
+        }
         return if (last == null || last in backVowels) "a" else "e"
+    }
+
+    /** Places abroad have letters Turkish does not: "Tromsø", "Győr", "Reykjavík". (A "y" after a consonant is an "i": "Nancy'de".) */
+    private fun plainVowel(letter: Char): Char? = when (letter) {
+        in backVowels, in frontVowels -> letter
+        'ø', 'ő' -> 'ö'
+        'ű' -> 'ü'
+        else -> Normalizer.normalize(letter.toString(), Normalizer.Form.NFD).first().takeIf { it in backVowels || it in frontVowels }
     }
 
     private fun consonant(word: String): String =

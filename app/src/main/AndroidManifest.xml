@@ -4,6 +4,8 @@
 
     <!-- Forecast download (Open-Meteo). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Tells when the connection is back: the "Hava durumu alınamadı" screen then loads by itself. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Approximate location only, foreground only; asked after Pofuduk's explanation. No FINE, no BACKGROUND. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.location" android:required="false" />

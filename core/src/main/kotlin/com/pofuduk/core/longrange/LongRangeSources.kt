@@ -78,7 +78,7 @@ data class ForecastModelDescriptor(
             "Environment and Climate Change Canada", 0.25, emptyList(), 21, 384,
             DataLicense(
                 "ECCC Data Services End-use Licence", "Data Source: Environment and Climate Change Canada",
-                "https://eccc-msc.github.io/open-data/licence/readme_en/", reuseVerified = false,
+                "https://eccc-msc.github.io/open-data/en/licence/", reuseVerified = false,
             ),
             ForecastAccessStatus.REQUIRES_SERVER_PROCESSING,
         )

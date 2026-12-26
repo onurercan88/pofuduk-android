@@ -87,9 +87,10 @@ import com.pofuduk.core.notification.MorningBriefingSettings
 import com.pofuduk.core.notification.NotificationCategory
 import java.util.Locale
 
+/** Without MGM_WARNING: the app has no feed of official warnings, so its switch would promise what never comes. */
 private val configurable = listOf(
     NotificationCategory.RAIN_SOON, NotificationCategory.HEAVY_RAIN, NotificationCategory.SEVERE_WEATHER,
-    NotificationCategory.STRONG_WIND, NotificationCategory.TEMPERATURE_CHANGE, NotificationCategory.MGM_WARNING,
+    NotificationCategory.STRONG_WIND, NotificationCategory.TEMPERATURE_CHANGE,
 )
 
 private fun hhmm(minute: Int) = String.format(Locale.ROOT, "%02d.%02d", minute / 60, minute % 60)
@@ -354,7 +355,7 @@ fun SettingsDialog(
                             }
                         }
                     }
-                    Note("Sessiz saatlerde yalnızca turuncu ve kırmızı seviyedeki resmi MGM uyarıları gönderilir.")
+                    Note("Sessiz saatlerde hava bildirimi gönderilmez. Günaydın bildirimi seçtiğin saatte gelir.")
                     if (state.lastPlanned.isNotEmpty()) {
                         Text("Planlanan bildirimler", color = palette.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
                         state.lastPlanned.forEach { n ->
@@ -393,7 +394,8 @@ fun SettingsDialog(
 
             Section("Gizlilik") {
                 Note(
-                    "Konumun yalnızca uygulama açıkken ve sadece hava durumu için kullanılır; takip edilmez, satılmaz, paylaşılmaz. " +
+                    "Konumun yalnızca uygulama açıkken istenir. Hava durumunu almak için yaklaşık 1 km'ye yuvarlanıp Apple Weather'a ve " +
+                        "Open-Meteo'ya, yer adını bulmak için de telefonunun konum adı hizmetine gönderilir. Takip edilmez, satılmaz. " +
                         "Mikrofon yalnızca sen düğmeye bastığında açılır. Tüm tercihler bu cihazda saklanır; hesap gerekmez.",
                 )
                 LinkRow("Gizlilik politikası") { uri.openUri("https://onurercan88.github.io/pofuduk-android/gizlilik.html") }
@@ -420,7 +422,7 @@ fun SettingsDialog(
             title = { Text("Tüm verilerin silinsin mi?") },
             text = {
                 Text(
-                    "Kayıtlı konum, önbellekteki tahminler (uzun vadeli veri dahil) ve harita parçaları, bildirim ve günaydın ayarları, kişiselleştirme${if (offersMatchDay) ", seçtiğin takım" else ""}, sohbet geçmişi, oyun rekoru, bilgi yarışması geçmişi ve Gökyüzü Dünyası'ndaki ilerlemen silinir. " +
+                    "Kayıtlı konum, önbellekteki tahminler (uzun vadeli veri dahil) ve harita parçaları, bildirim ve günaydın ayarları, kişiselleştirme${if (offersMatchDay) ", seçtiğin takım" else ""}, sohbet geçmişi, hazırladığın videolar, oyun rekoru, bilgi yarışması geçmişi ve Gökyüzü Dünyası'ndaki ilerlemen silinir. " +
                         "Bekleyen bildirimler iptal edilir.",
                 )
             },

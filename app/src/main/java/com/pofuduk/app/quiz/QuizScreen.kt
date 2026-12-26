@@ -80,13 +80,28 @@ fun QuizDialog(controller: QuizController, onClose: () -> Unit) {
                     .background(Brush.verticalGradient(backgroundGradient(theme, palette.isDark)))
                     .windowInsetsPadding(WindowInsets.safeDrawing),
             ) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    CloseButton(back, Modifier.align(Alignment.CenterStart), text = if (showsHistory) "‹ Geri" else "Kapat")
+                val closing = if (showsHistory) "‹ Geri" else "Kapat"
+                val title: @Composable (Modifier) -> Unit = { modifier ->
                     Text(
                         if (showsHistory) "İstatistiklerim" else QuizTexts.CARD_TITLE,
                         color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                        modifier = Modifier.align(Alignment.Center).padding(horizontal = 88.dp).semantics { heading() },
+                        modifier = modifier.semantics { heading() },
                     )
+                }
+                if (isLargeText()) {
+                    // In the middle of the screen it would run into the button.
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CloseButton(back, text = closing)
+                        title(Modifier.weight(1f))
+                    }
+                } else {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        CloseButton(back, Modifier.align(Alignment.CenterStart), text = closing)
+                        title(Modifier.align(Alignment.Center).padding(horizontal = 88.dp))
+                    }
                 }
 
                 val session = state.session

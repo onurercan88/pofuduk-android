@@ -19,7 +19,7 @@ core/      Pure Kotlin/JVM library (no Android imports). Port of iOS PofudukCore
   clip/           Videos to share: what he says (WeatherClipEngine) and when (ClipTimeline); always Open-Meteo's forecast
   minigame/       "Pofuduk'un Hava Macerası": rules, engine, spawner, score, controller, synthesized sounds
 app/       Android app (Jetpack Compose, single activity, MVVM)
-  speech/         SpeechService — TextToSpeech tr-TR adapter; RealisticVoice — the optional model voice (LiteRT, module voice-runtime)
+  speech/         SpeechService — TextToSpeech tr-TR adapter; SpokenSound — audio focus and headphones; RealisticVoice — the optional model voice (LiteRT, module voice-runtime)
   location/       DeviceLocationProvider (LocationManager + Geocoder, coarse only) + LocationService (core policy)
   data/           SharedPreferencesStore (KeyValueStore)
   home/           HomeViewModel (load state machine, StateFlow) + HomeScreen + LocationViews
@@ -40,7 +40,9 @@ app/       Android app (Jetpack Compose, single activity, MVVM)
 | One TTS utterance per sentence, ids `session:index` | `onStart` = exact sentence sync, `onRangeStart` = word highlight + lip sync. Subtitles are the spoken strings — no timing estimates. Stale sessions are ignored. |
 | Character drawn with Compose Canvas in a 200×200 design space | Port of the iOS SwiftUI shapes; no assets; respects "Remove animations" (frozen still frame). Swap point: `CharacterView(appearance)`. |
 | Mini game on Compose Canvas with a `withFrameNanos` loop; no game engine or library | iOS uses SpriteKit; three lanes and a few shapes do not need one. All rules stay in `core` with a fixed-step engine, so they are tested on the JVM. |
-| Game sounds are computed at run time and played with AudioTrack, no audio focus | No audio files to ship or license; other apps' music is never ducked or stopped. |
+| Game sounds are computed at run time and played with AudioTrack, no audio focus (nor for the giggle after a tap) | No audio files to ship or license; other apps' music is never ducked or stopped by them. |
+| His voice and the video preview take audio focus (transient, may duck) and watch for unplugged headphones, both in `SpokenSound` | Music is turned down while he speaks. A call, another player or lost headphones pause him; nothing resumes by itself (same as iOS). "May duck" is ignored: message sounds and TalkBack cause it. A refused request changes nothing. |
+| A watchdog on the phone's voice (`SpeechLoss.patienceMillis`), and a new `TextToSpeech` when `speak` returns ERROR | An engine that dies reports nothing, and newer Android versions do not connect to it again. The text is then shown without sound. |
 | `SubtitleTrack` is immutable (returns new values) | Safe as Compose state; TTS callbacks update a `StateFlow` atomically. |
 | No cloud backup (`allowBackup=false`, data extraction rules exclude all) | Privacy: nothing leaves the device. |
 | Permissions added per phase | Phase 1 (demo) requests none. |

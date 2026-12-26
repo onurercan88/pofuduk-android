@@ -54,15 +54,18 @@ import com.pofuduk.core.quiz.QuizSpokenLine
 import com.pofuduk.core.quiz.QuizTexts
 import com.pofuduk.core.quiz.QuizUiState
 
-/** One screen of the quiz: centred and scrollable. */
+/** One screen of the quiz: centred and scrollable. [above] keeps its place while the rest scrolls. */
 @Composable
-fun QuizPage(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        content = content,
-    )
+fun QuizPage(above: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        above?.invoke()
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content,
+        )
+    }
 }
 
 /** The big line of a result screen, led by its symbol. */
@@ -87,20 +90,21 @@ fun QuizQuestionScreen(controller: QuizController, state: QuizUiState, session: 
     val palette = LocalPalette.current
     // On screen: read aloud, or else counted down at once (a redraw restarts neither).
     LaunchedEffect(session.current.id) { controller.questionAppeared() }
-    QuizPage {
+    // With large text the page is long: the seconds stay above it, so that they are in sight while the options are read.
+    val large = isLargeText()
+    QuizPage(above = if (large) { { QuizCountdown(state, slim = true) } } else null) {
         QuizHeader(session)
         if (session.isFinalQuestion) QuizFinalBanner()
 
         val mascot = @Composable {
             QuizMascot(state.appearance, size = 96.dp, description = "Pofuduk cevabını bekliyor", urgency = state.urgency)
         }
-        // On a card: the warning colours are too pale for small text on the bare background.
-        if (isLargeText()) {
+        if (large) {
             mascot()
-            HomeCard { QuizCountdown(state) }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 mascot()
+                // On a card: the warning colours are too pale for small text on the bare background.
                 HomeCard(Modifier.weight(1f)) { QuizCountdown(state) }
             }
         }

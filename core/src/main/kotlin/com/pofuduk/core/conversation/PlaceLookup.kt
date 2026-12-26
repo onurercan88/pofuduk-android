@@ -12,10 +12,13 @@ class PlaceLookup(
     private val search: suspend (name: String) -> List<Place>,
     private val zoneAt: suspend (Coordinate) -> String?,
 ) {
-    suspend fun find(mention: String, exactly: Boolean): Place? {
-        val match = PlaceMention.firstMatch(mention, search(mention), exactly) ?: return null
-        if (match.timeZoneIdentifier.isNotEmpty()) return match
-        val zone = zoneAt(match.coordinate) ?: return null
-        return match.copy(timeZoneIdentifier = zone)
+    suspend fun find(mention: String, exactly: Boolean): Place? =
+        PlaceMention.firstMatch(mention, search(mention), exactly)?.let { withTimeZone(it) }
+
+    /** The place with its time zone, which is asked for only if it is missing; null when it could not be had. */
+    suspend fun withTimeZone(place: Place): Place? {
+        if (place.timeZoneIdentifier.isNotEmpty()) return place
+        val zone = zoneAt(place.coordinate) ?: return null
+        return place.copy(timeZoneIdentifier = zone)
     }
 }

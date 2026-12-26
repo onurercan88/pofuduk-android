@@ -62,6 +62,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.pofuduk.app.home.HomeCard
+import com.pofuduk.app.speech.SpokenSound
 import com.pofuduk.app.ui.CloseButton
 import com.pofuduk.app.ui.PillButton
 import com.pofuduk.app.ui.PofudukIcons
@@ -181,15 +182,26 @@ private fun KeepScreenOn() {
 private fun ClipPlayer(file: File, clip: WeatherClip?, playsAtOnce: Boolean) {
     val palette = LocalPalette.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val app = LocalContext.current.applicationContext
     var isPlaying by remember(file) { mutableStateOf(false) }
     var hasPlayed by rememberSaveable(file.path) { mutableStateOf(false) }
+    val sound = remember(file) { SpokenSound(app, AudioAttributes.CONTENT_TYPE_MOVIE) }
     val player = remember(file) {
         MediaPlayer().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
-            setOnCompletionListener { isPlaying = false }
+            // Headphones pulled out, a call or another player: as after a tap.
+            sound.onLost = {
+                pause()
+                isPlaying = false
+            }
+            setOnCompletionListener {
+                isPlaying = false
+                sound.close()
+            }
             setOnPreparedListener {
                 // Once, and not in the background nor under the sheet of apps: nothing would pause it there.
                 if (playsAtOnce && !hasPlayed && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    sound.open()
                     it.start()
                     isPlaying = true
                     hasPlayed = true
@@ -200,10 +212,16 @@ private fun ClipPlayer(file: File, clip: WeatherClip?, playsAtOnce: Boolean) {
             setDataSource(file.path)
         }
     }
-    DisposableEffect(player) { onDispose { player.release() } }
+    DisposableEffect(player) {
+        onDispose {
+            sound.close() // first: a late loss must not reach a player that is gone
+            player.release()
+        }
+    }
     val pause = {
         if (isPlaying) player.pause()
         isPlaying = false
+        sound.close()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { pause() }
     Box(
@@ -217,6 +235,7 @@ private fun ClipPlayer(file: File, clip: WeatherClip?, playsAtOnce: Boolean) {
                 if (isPlaying) {
                     pause()
                 } else {
+                    sound.open()
                     player.start()
                     isPlaying = true
                 }

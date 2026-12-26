@@ -320,7 +320,7 @@ internal fun SkyGlyph(size: Int = 15, draw: DrawScope.() -> Unit) {
     Canvas(Modifier.size(size.dp)) { scale(this.size.minDimension / 24f, Offset.Zero) { draw() } }
 }
 
-/** The round pause button at the start of the bar. */
+/** The round pause button at the start of the bar; paler while there is no running round to pause. */
 @Composable
 internal fun SkyPauseButton(enabled: Boolean = true, onClick: () -> Unit) {
     val palette = LocalPalette.current
@@ -345,7 +345,7 @@ internal fun SkyPauseButton(enabled: Boolean = true, onClick: () -> Unit) {
             ),
         Alignment.Center,
     ) {
-        SkyGlyph(20) { glyphPause(palette.ink) }
+        SkyGlyph(20) { glyphPause(palette.ink.copy(alpha = if (enabled) 1f else 0.35f)) }
     }
 }
 

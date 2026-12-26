@@ -233,9 +233,29 @@ class TravelWeatherTest {
         assertTrue(summary.briefing.fullText.contains("Londra saati İstanbul saatinden 3 saat geride"), summary.briefing.fullText)
     }
 
+    /** Delhi is two and a half hours ahead of Turkey; it was told as "2 saat". */
+    @Test fun timeDifferenceWithPartOfAnHour() {
+        val delhi = Place("Delhi", coordinate = Coordinate(28.6, 77.2), timeZoneIdentifier = "Asia/Kolkata", source = LocationSource.MANUAL)
+        val days = TravelWeatherSummaryEngine.travelDays(now, null, delhi.timeZone)
+        val summary = engine.summarize(MockWeatherData.snapshot(Scenario.CLOUDY, now, delhi), snapshot(istanbul, Scenario.CLOUDY), days, now)
+        assertTrue(summary.briefing.fullText.contains("Delhi saati İstanbul saatinden 2 buçuk saat ileride"), summary.briefing.fullText)
+        assertEquals(listOf("yarım saat", "1 saat", "2 saat 45 dakika", "45 dakika"),
+            listOf(30, 60, 165, 45).map(TravelWeatherSummaryEngine::spokenDifference))
+    }
+
     @Test fun ablative() {
         assertEquals("İstanbul'dan", TurkishGrammar.ablative("İstanbul"))
         assertEquals("İzmir'den", TurkishGrammar.ablative("İzmir"))
         assertEquals("Kars'tan", TurkishGrammar.ablative("Kars"))
+    }
+
+    @Test fun locativeOfNamesAbroad() {
+        for (name in listOf("Nancy", "Calgary", "Brooklyn", "Sydney", "Tromsø", "Győr", "Santa Fé")) {
+            assertTrue(TurkishGrammar.locative(name) in setOf("$name'de", "$name'te"), TurkishGrammar.locative(name))
+        }
+        assertEquals("Reykjavík'te", TurkishGrammar.locative("Reykjavík"))
+        for (name in listOf("Hatay", "Konya", "Alanya", "Bombay", "Bogotá", "York")) {
+            assertTrue(TurkishGrammar.locative(name) in setOf("$name'da", "$name'ta"), TurkishGrammar.locative(name))
+        }
     }
 }

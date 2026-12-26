@@ -86,6 +86,17 @@ class PlaceQuestionFlowTest {
         assertNull(PlaceMention.firstMatch("Heidelberg", listOf(found("Ankara"))))
     }
 
+    @Test fun aDestinationIsAskedForItsTimeZoneOnlyWithoutOne() = runBlocking {
+        val asked = mutableListOf<Coordinate>()
+        val lookup = PlaceLookup(search = { emptyList() }, zoneAt = { asked += it; "Europe/Berlin" })
+        val abroad = found("Heidelberg", zone = "")
+        assertEquals(found("Heidelberg", zone = "Europe/Berlin"), lookup.withTimeZone(abroad))
+        assertEquals(listOf(abroad.coordinate), asked)
+        assertEquals(found("Kadıköy"), lookup.withTimeZone(found("Kadıköy")))
+        assertEquals(1, asked.size, "a place that has its zone is not asked about")
+        assertNull(PlaceLookup({ emptyList() }, { null }).withTimeZone(abroad))
+    }
+
     @Test fun theOpenMeteoTimeZoneIsReadAndFailuresAreNull() = runBlocking {
         val http = StubHttpClient("""{"latitude":49.4,"longitude":8.7,"timezone":"Europe/Berlin"}""")
         assertEquals("Europe/Berlin", OpenMeteoTimeZone(http).zoneAt(Coordinate(49.4093, 8.6942)))

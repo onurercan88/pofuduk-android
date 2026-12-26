@@ -172,8 +172,7 @@ fun TravelDialog(t: TravelUiState, viewModel: HomeViewModel, onDismiss: () -> Un
                 }
             }
             Text(
-                "Yol ve trafik durumu bilgisi verilmez; yalnızca hava tahmini gösterilir. Tahminler yerel saate göredir. " +
-                    "Şimdilik yalnızca Türkiye'deki yerler aranabilir.",
+                "Yol ve trafik durumu bilgisi verilmez; yalnızca hava tahmini gösterilir. Tahminler yerel saate göredir.",
                 color = palette.inkSecondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 16.dp),
             )
         }

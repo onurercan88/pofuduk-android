@@ -68,6 +68,16 @@ data class SubtitleTrack(
     fun didPause(): SubtitleTrack = if (status == PlaybackStatus.SPEAKING) copy(status = PlaybackStatus.PAUSED) else this
     fun didResume(): SubtitleTrack = if (status == PlaybackStatus.PAUSED) copy(status = PlaybackStatus.SPEAKING) else this
 
+    /**
+     * The sound was taken away (a call, headphones pulled out): "Devam et" goes on with the same sentence, also in the pause before the
+     * next part of a long narration ([moreToCome]). Before the first word there is nothing to go on with.
+     */
+    fun wasInterrupted(moreToCome: Boolean): SubtitleTrack = when {
+        status == PlaybackStatus.IDLE -> showBeginningWithoutAudio()
+        status == PlaybackStatus.FINISHED && moreToCome -> copy(status = PlaybackStatus.PAUSED)
+        else -> didPause()
+    }
+
     /** Stopping keeps the last sentence visible; the full transcript stays available. */
     fun didStop(): SubtitleTrack =
         copy(wordRange = null, status = if (status != PlaybackStatus.FINISHED) PlaybackStatus.STOPPED else status)

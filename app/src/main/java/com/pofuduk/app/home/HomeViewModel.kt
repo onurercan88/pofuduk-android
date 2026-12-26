@@ -1,6 +1,8 @@
 package com.pofuduk.app.home
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.Network
 import android.util.Log
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.getValue
@@ -39,8 +41,6 @@ import com.pofuduk.core.longrange.LongRangeNarration
 import com.pofuduk.core.conversation.TravelWeatherService
 import com.pofuduk.core.conversation.WeatherQueryService
 import com.pofuduk.app.speech.VoiceOption
-import com.pofuduk.core.data.TurkishProvinces
-import com.pofuduk.core.conversation.WeatherQueryParser
 import com.pofuduk.core.engine.TravelSummary
 import java.time.LocalDate
 import java.time.ZoneId
@@ -93,6 +93,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -306,7 +308,30 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     /** On the main thread, so that it never comes in the middle of TextToSpeech's own start. */
     private val voiceListener: () -> Unit = { viewModelScope.launch { showRealisticVoice(); speech.reportReady() } }
 
+    /** The forecast could have been tried again, but he was occupied: Android says only once that the connection is back. */
+    private var recoveryWaits = false
+
+    /** Quick settings are often closed seconds before the connection is really there. */
+    private val connection = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            viewModelScope.launch {
+                // Also said at every start: a load that is under way uses the connection by itself.
+                if (isOnScreen && _state.value.loadState is LoadState.Failed) recover()
+            }
+        }
+    }
+
     init {
+        // Some phones refuse this in spite of the permission (seen with WorkManager): then only opening the app loads again.
+        runCatching { application.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(connection) }
+            .onFailure { Log.w(TAG, "no news about the connection: ${it.javaClass.simpleName}") }
+        // Not Main.immediate: between two steps of one tap ("Şimdi değil", then his answer) he only seems to be free.
+        viewModelScope.launch(Dispatchers.Main) {
+            combine(_state, adventure.state) { _, _ -> isOccupied() }.distinctUntilChanged().collect { occupied ->
+                // Only for what waited, so that a server that is down is not asked forever.
+                if (!occupied && recoveryWaits && isOnScreen) recover()
+            }
+        }
         realisticVoice?.usableListeners?.add(voiceListener)
         showRealisticVoice()
         restoreFavouriteClub()
@@ -319,6 +344,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     private fun load(autoSpeak: Boolean, forceRefresh: Boolean = false, isRetry: Boolean = false) {
         loadJob?.cancel()
         locationRetry.cancel()
+        recoveryWaits = false
         val goesOn = isRetry && holdsNarration && !isAboutHome
         if (!goesOn) {
             cancelNarration()
@@ -492,6 +518,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun onResume() {
         notifications.refreshPermission()
         matchDay.load() // silent; "Yarın" may have become "Bugün"
+        speech.reviveIfLost()
         val current = _state.value
         clips?.renewIfOld()
         if (!isClipScreenOpen) prepareVoice() // a quiz or a game goes on with it, too
@@ -508,12 +535,32 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             locationRetry.retryNow() // the badge says the last fix failed: coming back is a good moment to try again
             return
         }
-        val s = current.loadState
-        if (s is LoadState.NeedsLocation && s.prompt is LocationPrompt.Issue &&
+        recover()
+    }
+
+    /**
+     * Without a forecast on screen: loads again when what was missing may be back, the connection or the location. Called
+     * when the user returns to the app, when the [connection] is back, and when only the window was covered: quick settings do
+     * not pause the app. Closing a dialog comes here too, so nothing happens in any other state.
+     */
+    fun recover() {
+        val s = _state.value.loadState
+        val canLocate = s is LoadState.NeedsLocation && s.prompt is LocationPrompt.Issue &&
             location.permission == LocationPermission.AUTHORIZED
-        ) {
-            load(autoSpeak = true)
-        }
+        if (s !is LoadState.Failed && !canLocate) return
+        recoveryWaits = isOccupied()
+        if (!recoveryWaits) load(autoSpeak = true, isRetry = true)
+    }
+
+    /**
+     * Nothing may start by itself now: something is open or loading, he listens, speaks, thinks or waits for the answer to
+     * his invitation, or what the user asked for waits for "Devam et".
+     */
+    private fun isOccupied(): Boolean = with(_state.value) {
+        loadState == LoadState.Loading || showSettings || showLocationPicker || showQuiz || showClothing || showTravel ||
+            showRainMap || showMatchDay || showLongRange || isClipScreenOpen || skyWorld != null || isOpeningSkyWorld ||
+            adventure.stage != WeatherAdventureStage.NORMAL_HOME || isListening || isThinking ||
+            isSpeaking || isPreparingSpeech || holdsNarration && (track.isActive || pendingParts.isNotEmpty())
     }
 
     /** Forgets what "Peki akşam?" would refer to, and the suggestion state that went with it. */
@@ -549,10 +596,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         val s = _state.value
         val track = s.track
         when (track.status) {
-            PlaybackStatus.SPEAKING -> {
-                speech.stop()
-                _state.update { it.copy(track = track.didPause()) }
-            }
+            PlaybackStatus.SPEAKING -> pause()
             PlaybackStatus.PAUSED -> {
                 val spoken = s.soundOn && speech.speak(track.sentences, preferences.clampedSpeechRate, track.currentIndex ?: 0)
                 if (!spoken) showEverythingWithoutAudio()
@@ -560,6 +604,24 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             // Between two parts of a long narration the rest still follows, so not say(), which would drop it.
             else -> if (holdsNarration) speakNow(s.message, s.lastQuestion) else playBriefing()
         }
+    }
+
+    private fun pause() {
+        val track = _state.value.track
+        speech.stop()
+        _state.update { it.copy(track = track.didPause()) }
+    }
+
+    /**
+     * Never keep talking in the background. What he was saying waits for "Devam et", as on iOS, also when a ringing phone had
+     * paused him before the call covered the app.
+     */
+    fun appDidLeave() {
+        nextPartJob?.cancel()
+        val track = _state.value.track.wasInterrupted(moreToCome = pendingParts.isNotEmpty())
+        speech.stop()
+        _state.update { it.copy(track = track) }
+        endListening(sendQuestion = false)
     }
 
     // Clothing
@@ -577,7 +639,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         say(Briefing(recommendation.sentences, CharacterMood.HAPPY, _state.value.theme), question = null)
     }
 
-    /** Stops speaking and listening (also called when the app goes to the background). */
+    /** Stops speaking and listening. */
     fun stop() {
         cancelNarration()
         speech.stop()
@@ -633,7 +695,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                 else -> queryService().answer(asked, currentPlace = _state.value.snapshot?.place)
             }
             _state.update { it.copy(isThinking = false) }
-            say(answer, question)
+            say(answer, question, aboutHome = missing == null && asked.province == null && asked.namedPlace == null)
         }
     }
 
@@ -800,7 +862,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     /**
      * Speaks a message through the subtitle/speech pipeline. A message with follow-ups is told part by part; without
      * sound or a voice its whole text is shown at once, like any other answer. [repeats]: see [holdsNarration].
-     * [aboutHome]: false when it does not depend on the home place (a match has a place of its own).
+     * [aboutHome]: false when it does not depend on the home place (a match and a named city have a place of their own).
      */
     private fun say(message: Briefing, question: String?, repeats: Boolean = true, aboutHome: Boolean = true) {
         cancelNarration()
@@ -959,7 +1021,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     }
     fun closeTravel() = _state.update { it.copy(showTravel = false) }
 
-    /** Destination search: offline provinces first (also "Bursa'ya" style input), then the platform geocoder. */
+    /** Destination search, all over the world ([com.pofuduk.core.conversation.DestinationResolver]). */
     fun travelQuery(text: String) {
         _state.update { it.copy(travel = it.travel.copy(query = text, destination = null, summary = null, error = null)) }
         travelSearchJob?.cancel()
@@ -969,15 +1031,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         }
         travelSearchJob = viewModelScope.launch {
             delay(350)
-            val offline = (listOfNotNull(WeatherQueryParser().province(text)) + TurkishProvinces.search(text).take(5))
-                .distinct().map { it.place }
-            val online = location.search(text).filter { p -> offline.none { it.displayName == p.displayName } }
-            _state.update { it.copy(travel = it.travel.copy(candidates = (offline + online).take(12))) }
+            graph.destinations.candidates(text).collect { found ->
+                _state.update { it.copy(travel = it.travel.copy(candidates = found)) }
+            }
         }
     }
 
-    fun selectDestination(place: Place) = _state.update {
-        it.copy(travel = it.travel.copy(destination = place, query = place.displayName, candidates = emptyList(), summary = null))
+    fun selectDestination(place: Place) {
+        travelSearchJob?.cancel() // what it still finds must not open the list again
+        _state.update {
+            it.copy(travel = it.travel.copy(destination = place, query = place.displayName, candidates = emptyList(), summary = null))
+        }
     }
 
     fun setTravelDates(departure: LocalDate, returnDate: LocalDate?) = _state.update {
@@ -986,19 +1050,30 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     fun showTravelWeather() {
         val t = _state.value.travel
-        val destination = t.destination ?: return
+        val picked = t.destination ?: return
         _state.update { it.copy(travel = it.travel.copy(isLoading = true, error = null)) }
         viewModelScope.launch {
-            val zone = destination.timeZone
-            val result = travelService.summary(
-                destination, t.departure.atTime(12, 0).atZone(zone).toInstant(),
-                t.returnDate?.atTime(12, 0)?.atZone(zone)?.toInstant(), origin = _state.value.snapshot?.place,
-            )
+            // Without the time zone of a place abroad the days would be wrong: no forecast then.
+            val destination = graph.placeLookup.withTimeZone(picked)
+            val result = if (destination == null) {
+                TravelWeatherService.Result.Failure(WeatherError.NETWORK)
+            } else {
+                val zone = destination.timeZone
+                travelService.summary(
+                    destination, t.departure.atTime(12, 0).atZone(zone).toInstant(),
+                    t.returnDate?.atTime(12, 0)?.atZone(zone)?.toInstant(), origin = _state.value.snapshot?.place,
+                )
+            }
             _state.update {
+                val travel = it.travel.copy(isLoading = false)
+                // Another place or other dates were chosen meanwhile: this forecast is not theirs.
+                if (travel.destination != picked || travel.departure != t.departure || travel.returnDate != t.returnDate) {
+                    return@update it.copy(travel = travel)
+                }
                 when (result) {
-                    is TravelWeatherService.Result.Success -> it.copy(travel = it.travel.copy(isLoading = false, summary = result.summary))
+                    is TravelWeatherService.Result.Success -> it.copy(travel = travel.copy(destination = destination, summary = result.summary))
                     is TravelWeatherService.Result.Failure ->
-                        it.copy(travel = it.travel.copy(isLoading = false, summary = null, error = result.error.turkishExplanation))
+                        it.copy(travel = travel.copy(summary = null, error = result.error.turkishExplanation))
                 }
             }
         }
@@ -1209,11 +1284,23 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     override fun onVoiceLost() = showEverythingWithoutAudio()
 
+    /** The parts still to come are kept: they follow once "Devam et" or "Tekrar dinle" was tapped. */
+    override fun onInterrupted() {
+        nextPartJob?.cancel()
+        _state.update {
+            it.copy(
+                track = it.track.wasInterrupted(moreToCome = pendingParts.isNotEmpty()),
+                isSpeaking = false, isPreparingSpeech = false, speechCue = null,
+            )
+        }
+    }
+
     override fun onStopped() {
         _state.update { it.copy(track = it.track.didStop(), isSpeaking = false, isPreparingSpeech = false, speechCue = null) }
     }
 
     override fun onCleared() {
+        runCatching { getApplication<Application>().getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(connection) }
         adventure.quit()
         recognizer.stop()
         realisticVoice?.usableListeners?.remove(voiceListener)

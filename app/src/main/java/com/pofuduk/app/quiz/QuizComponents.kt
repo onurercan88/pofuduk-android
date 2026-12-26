@@ -40,6 +40,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -58,6 +59,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -71,6 +73,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -266,9 +270,12 @@ fun QuizMessageCard(text: String, spokenWord: TextRange? = null) {
     }
 }
 
-/** The seconds left, large, with a bar and a warning in words and an icon as they run out. */
+/**
+ * The seconds left, large, with a bar and a warning in words and an icon as they run out. [slim]: the same in a low bar,
+ * for the place above the page.
+ */
 @Composable
-fun QuizCountdown(state: QuizUiState) {
+fun QuizCountdown(state: QuizUiState, slim: Boolean = false) {
     val palette = LocalPalette.current
     val urgency = state.urgency
     val color = when (urgency) {
@@ -287,6 +294,10 @@ fun QuizCountdown(state: QuizUiState) {
     val fraction by animateFloatAsState(
         state.fractionLeft.toFloat(), if (rememberReduceMotion()) snap() else tween(200, easing = LinearEasing), label = "time",
     )
+    if (slim) {
+        SlimCountdown(state, fraction, color, icon, warning)
+        return
+    }
     // The warnings grow, the card does not: the options must not move while the player aims at one. The hidden
     // texts hold the room of the largest digits and the longest, largest warning.
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -322,6 +333,47 @@ fun QuizCountdown(state: QuizUiState) {
     }
 }
 
+/** Its text grows only so far that the bar stays low: with large text the question and the options need the room. */
+@Suppress("DEPRECATION")
+@Composable
+private fun SlimCountdown(state: QuizUiState, fraction: Float, color: Color, icon: ImageVector, warning: String) {
+    val palette = LocalPalette.current
+    val density = LocalDensity.current
+    val view = LocalView.current
+    val calm = state.urgency == QuizTimerUrgency.CALM
+    val urgent = state.urgency >= QuizTimerUrgency.ATTENTION
+    val time = "Kalan süre ${state.secondsLeft} saniye"
+    // TalkBack says the last ten and five seconds by itself. As a live region this one element would say every second.
+    LaunchedEffect(urgent, warning) { if (urgent) view.announceForAccessibility(warning) }
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 4.dp)
+                .clearAndSetSemantics { contentDescription = if (calm && !state.isCountdownWaiting) time else "$time. $warning" }
+                .background(palette.surfaceStrong.copy(alpha = 1f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                // Holds the room of two digits, so that nothing moves at 9.
+                Text("00", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.alpha(0f))
+                Text("${state.secondsLeft}", color = color, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.fillMaxWidth().height(10.dp).background(palette.ink.copy(alpha = 0.15f), CircleShape)) {
+                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(color, CircleShape))
+                }
+                CountdownLine(
+                    icon, warning, if (calm) palette.inkSecondary else color, 13.sp,
+                    if (urgent) FontWeight.Bold else FontWeight.Medium, Modifier, maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun CountdownLine(
     icon: ImageVector,
@@ -330,10 +382,14 @@ private fun CountdownLine(
     fontSize: TextUnit,
     fontWeight: FontWeight,
     modifier: Modifier,
+    maxLines: Int = Int.MAX_VALUE,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-        Text(text, color = color, fontSize = fontSize, fontWeight = fontWeight, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+        Text(
+            text, color = color, fontSize = fontSize, fontWeight = fontWeight, textAlign = TextAlign.Center,
+            maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+        )
     }
 }
 

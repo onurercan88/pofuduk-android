@@ -8,6 +8,7 @@ import com.pofuduk.core.speech.LipSync
 import com.pofuduk.core.speech.MouthPose
 import com.pofuduk.core.speech.PlaybackStatus
 import com.pofuduk.core.speech.SentenceSegmenter
+import com.pofuduk.core.speech.SpeechLoss
 import com.pofuduk.core.speech.SpokenWordCue
 import com.pofuduk.core.speech.SubtitleTrack
 import com.pofuduk.core.speech.TextRange
@@ -109,6 +110,42 @@ class SubtitleTrackTest {
         val t = SubtitleTrack(listOf("Bir.", "İki.")).showAllWithoutAudio()
         assertEquals(PlaybackStatus.FINISHED, t.status)
         assertEquals(listOf("Bir.", "İki."), t.spokenSentences)
+    }
+
+    @Test fun losingTheSoundKeepsTheSentence() {
+        val speaking = SubtitleTrack(listOf("Bir.", "İki.")).didStart(0).didFinish(0).didStart(1).willSpeak(TextRange(0, 3), 1)
+        val paused = speaking.wasInterrupted(moreToCome = false)
+        assertEquals(speaking.copy(status = PlaybackStatus.PAUSED), paused)
+        assertEquals(paused, paused.wasInterrupted(moreToCome = true), "Lost once more before he went on")
+    }
+
+    @Test fun losingTheSoundBeforeTheFirstWordGoesBackToTheBeginning() {
+        val t = SubtitleTrack(listOf("Bir.", "İki.")).wasInterrupted(moreToCome = true)
+        assertEquals(PlaybackStatus.STOPPED, t.status)
+        assertEquals("Bir.", t.currentSentence)
+    }
+
+    @Test fun losingTheSoundAfterTheLastWordMattersOnlyWhenMoreIsToCome() {
+        val told = SubtitleTrack(listOf("Bir.", "İki.")).didStart(1).didFinish(1)
+        assertEquals(told, told.wasInterrupted(moreToCome = false))
+        val waiting = told.wasInterrupted(moreToCome = true)
+        assertEquals(PlaybackStatus.PAUSED, waiting.status)
+        assertEquals("İki.", waiting.currentSentence)
+        val stopped = SubtitleTrack(listOf("Bir.", "İki.")).didStart(0).didStop()
+        assertEquals(stopped, stopped.wasInterrupted(moreToCome = true))
+    }
+}
+
+class SpeechLossTest {
+    @Test fun onlyARealLossOfTheSoundEndsHisSpeech() {
+        // AudioManager: -1 for good, -2 for a while (a call), -3 may duck (a message sound, TalkBack), 1 to 4 gains, 0 none.
+        assertEquals(listOf(-2, -1), (-3..4).filter(SpeechLoss::byFocus))
+    }
+
+    @Test fun patienceGrowsWithTheSentence() {
+        assertEquals(5_000L, SpeechLoss.patienceMillis(""))
+        assertEquals(6_200L, SpeechLoss.patienceMillis("Merhaba!"))
+        assertTrue(SpeechLoss.patienceMillis("Bugün hava güneşli.") > SpeechLoss.patienceMillis("Merhaba!"))
     }
 }
 

@@ -7,13 +7,12 @@ import android.content.pm.PackageManager
 import android.location.Address
 import android.location.Geocoder
 import android.location.Location
-import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
-import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import com.pofuduk.core.conversation.PlaceMention
 import com.pofuduk.core.data.TurkishProvinces
 import com.pofuduk.core.model.Coordinate
@@ -137,28 +136,14 @@ class DeviceLocationProvider(context: Context) {
         val TURKEY_BOUNDS = doubleArrayOf(35.8, 25.6, 42.2, 44.9)
     }
 
+    /** The compat version also ends its request on Android 8-10 when the provider is switched off meanwhile. */
     @SuppressLint("MissingPermission")
     private suspend fun single(provider: String): Location? = suspendCancellableCoroutine { cont ->
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val signal = CancellationSignal()
-            cont.invokeOnCancellation { signal.cancel() }
-            manager.getCurrentLocation(provider, signal, context.mainExecutor) { cont.resume(it) }
-        } else {
-            val listener = object : LocationListener {
-                override fun onLocationChanged(location: Location) {
-                    if (cont.isActive) cont.resume(location)
-                }
-
-                @Deprecated("Deprecated in Java")
-                override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
-                override fun onProviderDisabled(provider: String) {
-                    if (cont.isActive) cont.resume(null)
-                }
-            }
-            cont.invokeOnCancellation { manager.removeUpdates(listener) }
-            @Suppress("DEPRECATION")
-            manager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+        val signal = CancellationSignal()
+        LocationManagerCompat.getCurrentLocation(manager, provider, signal, ContextCompat.getMainExecutor(context)) {
+            if (cont.isActive) cont.resume(it)
         }
+        cont.invokeOnCancellation { signal.cancel() }
     }
 
     /** Province/district for a (coarsened) coordinate; offline nearest-province fallback. */
@@ -213,8 +198,9 @@ class DeviceLocationProvider(context: Context) {
         .distinctBy { it.displayName }
 
     /**
-     * Anywhere in the world: a name in a question that no offline list knows ("Kadıköy'de hava nasıl?"). The geocoder
-     * tells no time zone, so a result abroad has an empty one ([com.pofuduk.core.conversation.PlaceLookup] asks for it).
+     * Anywhere in the world: a name in a question that no offline list knows ("Kadıköy'de hava nasıl?"), or a travel
+     * destination. The geocoder tells no time zone, so a result abroad has an empty one
+     * ([com.pofuduk.core.conversation.PlaceLookup] asks for it).
      */
     suspend fun findAnywhere(name: String): List<Place> = geocodeName(name, bounds = null).map { place(it, name) }
 
