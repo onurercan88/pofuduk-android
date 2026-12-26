@@ -392,6 +392,12 @@ Updated: 2026-11-20
       Release APK checked on the emulator as an update over 1.0.24 (video with the new ending, share sheet, no crash), not on
       a phone. Uploaded by the owner and sent to Google review for the closed track on 2026-12-25 16:21 (34 MB per phone, no phone
       lost). Passed review, available to the testers since 16:52. **Code 26 is used up.**
+- [x] 1.0.26 (code 27; questions about hours and days, Maç Günü's coming days, the good-morning notification): signed bundle
+      built 2026-12-25 from `19ba73d` (52.8 MB, jar verified, SHA-256 `744b2ef7…`; Android CI green). Release APK checked on the
+      emulator as an update over 1.0.24 (seven mornings planned, the notification delivered on time after a restart, a
+      three-day question answered), not on a phone. Uploaded by the owner, sent to Google review for the closed track on
+      2026-12-26 (34.1 MB per phone, no phone lost; one advice: no native debug symbols). **Code 27 is used up.** The
+      public release waits for the owner's trial and word.
       **Public on Google Play since 2026-12-25 17:26** (sent 17:07 on the owner's word "Denedim, yayınla"; Türkiye, full rollout;
       store page checked), with a note that also tells what was new in 1.0.24 (the public one before was 1.0.23)
 - [x] 1.0.24 (code 25; umbrella, hail and thunderstorm wording): signed bundle built 2026-12-25 (52.7 MB, jar verified; `:core:test`
