@@ -1,5 +1,6 @@
 package com.pofuduk.core.engine
 
+import com.pofuduk.core.conversation.DayPart
 import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.datetime.TurkishGrammar
 import com.pofuduk.core.model.Briefing
@@ -168,12 +169,14 @@ class TravelWeatherSummaryEngine(
         return TravelSummary(dest, o, rows, missing, uniquePacking, Briefing(s, CharacterMood.HAPPY, theme))
     }
 
-    private fun dayLabel(date: Instant, now: Instant, zone: ZoneId): String =
-        when (ChronoUnit.DAYS.between(now.localDate(zone), date.localDate(zone))) {
-            0L -> "Bugün"
-            1L -> "Yarın"
+    private fun dayLabel(date: Instant, now: Instant, zone: ZoneId): String {
+        val offset = ChronoUnit.DAYS.between(now.localDate(zone), date.localDate(zone))
+        return when {
+            offset == 0L -> "Bugün"
+            offset == 1L && !DayPart.namesTomorrow(now, zone) -> "Yarın"
             else -> TurkishFormatting.weekdayName(date, zone)
         }
+    }
 
     companion object {
         const val MAX_TRAVEL_DAYS = 7

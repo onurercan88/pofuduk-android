@@ -85,7 +85,7 @@ class WeatherOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds
         fun `when`(date: Instant): String {
             val days = offset(date)
             return when {
-                days <= 1 -> "yarın"
+                days <= 1 && !DayPart.namesTomorrow(now, zone) -> "yarın"
                 days <= 6 -> "${TurkishFormatting.weekdayName(date, zone)} günü"
                 else -> "${TurkishFormatting.dayMonth(date, zone)} ${TurkishFormatting.weekdayName(date, zone)}"
             }

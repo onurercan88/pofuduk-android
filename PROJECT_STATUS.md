@@ -400,6 +400,8 @@ Updated: 2026-11-20
       public release waits for the owner's trial and word.
       **Public on Google Play since 2026-12-25 17:26** (sent 17:07 on the owner's word "Denedim, yayınla"; Türkiye, full rollout;
       store page checked), with a note that also tells what was new in 1.0.24 (the public one before was 1.0.23)
+- [x] 2026-12-26 (after 1.0.26 (27), for the next version): from midnight to six the travel, clothing and "ne zaman" answers
+  also call the next day by its name ("Pazar Bursa'da hava …") instead of "Yarın" (`DayPart.namesTomorrow`; same as iOS).
 - [x] 1.0.24 (code 25; umbrella, hail and thunderstorm wording): signed bundle built 2026-12-25 (52.7 MB, jar verified; `:core:test`
       1304, 0 failed, 4 skipped; Android CI green on the same code). Release APK checked on the emulator as an update over 1.0.23
       (own voice, no second introduction, live answers for İstanbul, Muğla and Bodrum, no crash), not on a phone; no storm

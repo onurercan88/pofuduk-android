@@ -315,6 +315,25 @@ class QuestionTimeTest {
         for ((hour, text, answer) in answers) assertEquals(answer, ask(hour, snapshot(hour), text, minute = 10).first(), "$hour $text")
     }
 
+    /** The clothes and the "ne zaman" answers call the next day what the others do. */
+    @Test fun pastMidnightEveryAnswerNamesTheNextDay() {
+        for (hour in listOf(0, 5, 6, 15)) {
+            val day = if (hour < 6) "Pazar" else "Yarın"
+            val s = snapshot(hour).with(WeatherCondition.THUNDERSTORM, 38..40)
+            val clothes = ask(hour, s, "Yarın ne giysem?", minute = 10).joinToString(" ")
+            assertTrue(clothes.startsWith("$day "), "$hour $clothes")
+            assertEquals(hour >= 6, clothes.contains("yarın", ignoreCase = true), "$hour $clothes")
+            val showers = snapshot(hour).with(WeatherCondition.RAIN, 33..33, 36..36, 39..39, 42..42)
+            val umbrella = ask(hour, showers, "Yarın ne giysem?", minute = 10).joinToString(" ")
+            assertTrue("ilki ${if (hour < 6) day else "yarın"} saat 09.00" in umbrella, "$hour $umbrella")
+            val inside = if (hour < 6) "Pazar günü" else "yarın"
+            assertEquals(
+                "İlk gök gürültülü sağanak ihtimali $inside görünüyor; yağış ihtimali yüzde 80.",
+                ask(hour, s, "Ne zaman gök gürler?", minute = 10).first(), "$hour",
+            )
+        }
+    }
+
     /** "Peki öğlen?" after a question about tomorrow morning is about the same day. */
     @Test fun aFollowUpStaysOnTheDay() {
         val s = snapshot(20)

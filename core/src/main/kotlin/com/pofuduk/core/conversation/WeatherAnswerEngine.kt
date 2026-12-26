@@ -471,13 +471,15 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         /** "Bugün", "Yarın", "Cumartesi": the day so many days from now. */
         private fun nameOfDay(offset: Int): String = when {
             offset == 0 -> "Bugün"
-            // Past midnight "yarın" may be either day: its name tells which one is meant.
-            offset == 1 && now.hour(zone) !in DayPart.SMALL_HOURS -> "Yarın"
+            offset == 1 && !DayPart.namesTomorrow(now, zone) -> "Yarın"
             else -> {
                 val name = TurkishFormatting.weekdayNames[(now.foundationWeekday(zone) - 1 + offset).mod(7)]
                 if (offset >= 7) "Haftaya $name" else name
             }
         }
+
+        /** "Yarın", or its name past midnight. */
+        val tomorrow: String get() = nameOfDay(1)
 
         /** "Bu gece", "Yarın gece" */
         private fun nameOfNight(offset: Int): String = if (offset == 0) "Bu gece" else nameOfDay(offset) + " gece"
@@ -1140,7 +1142,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         // "Akşam ne giysem?" is about the evening, not about the warmth of midday.
         val asked = if (c.dayPart == null || c.hours.isEmpty()) null
         else ClothingRecommendationEngine.Asked(c.hours, c.label, isNow = c.precipitatingNow, nextDay = c.nextDay)
-        val rec = ClothingRecommendationEngine(thresholds = thresholds).recommend(c.snapshot, c.day, c.now, asked)
+        val rec = ClothingRecommendationEngine(thresholds = thresholds).recommend(c.snapshot, c.day, c.now, asked, c.tomorrow)
             ?: return listOf(noData(c))
         return rec.sentences
     }

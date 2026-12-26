@@ -2,6 +2,9 @@ package com.pofuduk.core.conversation
 
 import com.pofuduk.core.data.TurkishProvinces
 import com.pofuduk.core.model.Place
+import com.pofuduk.core.util.hour
+import java.time.Instant
+import java.time.ZoneId
 
 sealed interface DateReference {
     data object Today : DateReference
@@ -45,6 +48,9 @@ sealed interface DayPart {
     companion object {
         /** After midnight, before morning. */
         val SMALL_HOURS = 0..5
+
+        /** Past midnight "yarın" may be either day: an answer calls the next day by its name then ("Pazar"). */
+        fun namesTomorrow(now: Instant, zone: ZoneId): Boolean = now.hour(zone) in SMALL_HOURS
 
         /** A [Span], by the name of the part when it is the night. */
         internal fun hours(from: Int, to: Int): DayPart = if (from until to == Night.span) Night else Span(from, to)

@@ -173,6 +173,16 @@ class TravelWeatherTest {
         assertTrue(summary.briefing.fullText.contains("daha belirsiz"), "Day +3 is flagged as less certain")
     }
 
+    /** From midnight to six "yarın" may be either day: the answer says "Pazar", as every other answer does. */
+    @Test fun pastMidnightTomorrowIsCalledByItsName() {
+        val days = TravelWeatherSummaryEngine.travelDays(TestClock.date(12, day = 15), TestClock.date(12, day = 16), TestClock.istanbul)
+        for ((hour, name) in listOf(0 to "Pazar", 5 to "Pazar", 6 to "Yarın", 23 to "Yarın")) {
+            val sentences = engine.summarize(snapshot(bursa, Scenario.SUNNY), null, days, TestClock.date(hour, minute = 10)).briefing.sentences
+            assertTrue(sentences[0].startsWith("$name Bursa'da hava"), "$hour ${sentences[0]}")
+            assertTrue(sentences.any { it.startsWith("Pazartesi ") }, "$hour $sentences")
+        }
+    }
+
     @Test fun missingFutureForecast() {
         val days = TravelWeatherSummaryEngine.travelDays(TestClock.date(9, day = 25), null, TestClock.istanbul)
         val summary = engine.summarize(snapshot(bursa, Scenario.SUNNY), null, days, now)

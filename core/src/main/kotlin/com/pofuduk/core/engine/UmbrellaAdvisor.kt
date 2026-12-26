@@ -285,7 +285,10 @@ data class UmbrellaAdvice(
     }
 
     /** "Saat 08.00 …" in the middle of a sentence. */
-    private fun lowercasedFirst(text: String) = text.take(1).lowercase(Locale.forLanguageTag("tr-TR")) + text.drop(1)
+    /** "ilki Pazar saat 02.00 civarında": the name of a day keeps its capital. */
+    private fun lowercasedFirst(text: String) =
+        if (TurkishFormatting.weekdayNames.any { text.startsWith(it) }) text
+        else text.take(1).lowercase(Locale.forLanguageTag("tr-TR")) + text.drop(1)
 }
 
 class UmbrellaAdvisor(val thresholds: WeatherThresholds = WeatherThresholds.DEFAULT) {
