@@ -16,6 +16,7 @@ import com.pofuduk.core.model.Coordinate
 import com.pofuduk.core.model.HourlyForecast
 import com.pofuduk.core.model.LocationSource
 import com.pofuduk.core.model.Place
+import com.pofuduk.core.model.WeatherCondition
 import com.pofuduk.core.model.WeatherCondition.CLEAR
 import com.pofuduk.core.model.WeatherCondition.CLOUDY
 import com.pofuduk.core.model.WeatherCondition.PARTLY_CLOUDY
@@ -241,6 +242,26 @@ class TravelWeatherTest {
         assertTrue(summary.briefing.fullText.contains("Delhi saati İstanbul saatinden 2 buçuk saat ileride"), summary.briefing.fullText)
         assertEquals(listOf("yarım saat", "1 saat", "2 saat 45 dakika", "45 dakika"),
             listOf(30, 60, 165, 45).map(TravelWeatherSummaryEngine::spokenDifference))
+    }
+
+    /** "Hava çisentili. Yağış beklenmiyor." was told of a day with 59 % (Delhi): no single hour reached the limit. */
+    @Test fun aRainyDayWithoutARainyHourIsNotCalledDry() {
+        fun told(day: Int, at: Instant, condition: WeatherCondition, probability: Int?): String {
+            val dry = snapshot(bursa, Scenario.CLOUDY, at = at)
+            val wet = dry.copy(
+                hourly = dry.hourly.map { it.copy(condition = WeatherCondition.CLOUDY, precipitationProbability = 10, precipitationMm = 0.0) },
+                daily = dry.daily.map { it.copy(condition = condition, precipitationProbability = probability) },
+            )
+            val days = TravelWeatherSummaryEngine.travelDays(TestClock.date(9, day = day), null, TestClock.istanbul)
+            return engine.summarize(wet, null, days, at).briefing.fullText
+        }
+        val evening = TestClock.date(20, day = 14)
+        val drizzle = WeatherCondition.DRIZZLE
+        assertTrue("Yağış ihtimali yüzde 59." in told(15, evening, drizzle, 59))
+        assertTrue("Yağış ihtimali düşük." in told(15, evening, drizzle, 20))
+        assertTrue("Yağış beklenmiyor." in told(15, evening, WeatherCondition.CLOUDY, 10))
+        assertTrue("Günün kalanında yağış beklenmiyor." in told(14, evening, drizzle, 59))
+        assertTrue("Yağış ihtimali yüzde 59." in told(14, TestClock.date(1, day = 14), drizzle, 59))
     }
 
     @Test fun ablative() {

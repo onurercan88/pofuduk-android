@@ -120,8 +120,11 @@ class TravelWeatherSummaryEngine(
                 }
                 s += if (p.isLikely) "$part $noun bekleniyor." else "$part $noun ihtimali var."
             }
-            firstHours.isNotEmpty() -> s += "Yağış beklenmiyor."
+            // The day's rain may have fallen already, and its hours may each stay below what is worth naming.
+            firstHours.isNotEmpty() && first.date.isSameDay(now, zone) && now.hour(zone) >= 6 ->
+                s += if (first.condition.isPrecipitation) "Günün kalanında yağış beklenmiyor." else "Yağış beklenmiyor."
             firstProb != null && firstProb >= thresholds.possiblePrecipitationProbability -> s += "Yağış ihtimali yüzde $firstProb."
+            firstHours.isNotEmpty() -> s += if (first.condition.isPrecipitation) "Yağış ihtimali düşük." else "Yağış beklenmiyor."
         }
         val wind = firstHours.mapNotNull { it.windSpeedKmh }.maxOrNull()
         if (wind != null && wind >= thresholds.strongWindKmh) s += "Rüzgâr saatte ${wind.roundedInt()} kilometreye kadar çıkabilir."

@@ -503,7 +503,8 @@ Updated: 2026-11-20
       - The phone's speech engine: crashed or updated in the middle of a sentence → the whole text after 5 s + 150 ms per letter, and
         the engine is built anew. Tried by stopping Google's engine on the emulator.
       - Travel search abroad (`DestinationResolver`, time zone from Open-Meteo); differences of half hours are told ("2 buçuk saat");
-        endings after foreign names ("Nancy'de").
+        endings after foreign names ("Nancy'de"). A trip's rainy day is no longer followed by "Yağış beklenmiyor." when no single
+        hour reaches the limit: the day's chance is told, or "Günün kalanında yağış beklenmiyor.".
       - "Hava durumu alınamadı" loads by itself when the app is opened again or the connection is back.
       - Largest text size: quiz countdown stays on screen, labels of the long-range charts, header of the quiz.
       - Settings: no switch for MGM warnings (nothing is ever sent), true privacy sentence, videos named in "Verilerimi sil".
