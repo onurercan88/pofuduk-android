@@ -307,7 +307,7 @@ class PastDayPartTest {
         assertEquals("Yarın saat 05.00 civarında yağmur bekleniyor.", ask("Yarın sabah saat 5'te yağmur var mı?", 20, rainy(20, 1, 5, 5)).first())
         // At three in the morning "bu gece" is the night still going on; two o'clock is the next one's.
         assertEquals("Bu gece yağış beklenmiyor.", ask("Bu gece yağmur var mı?", 3, rainy(3, 0, 21, 23)).first())
-        assertEquals("Yarın saat 02.00 civarında yağmur bekleniyor.", ask("Gece saat 2'de yağmur var mı?", 3, rainy(3, 1, 2, 2)).first())
+        assertEquals("Pazar saat 02.00 civarında yağmur bekleniyor.", ask("Gece saat 2'de yağmur var mı?", 3, rainy(3, 1, 2, 2)).first())
         // The rain before the evening is told.
         assertEquals("Bugün saat 14.00 civarında yağmur bekleniyor, yaklaşık 3 saat sürebilir.", ask("Akşama kadar yağmur yağacak mı?", 10, rainy(10, 0, 14, 16)).first())
         // The morning named is this one, not the coming night.

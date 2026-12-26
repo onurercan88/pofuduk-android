@@ -183,6 +183,14 @@ class TravelWeatherTest {
         }
     }
 
+    /** A Saturday a week ahead is not today's name. */
+    @Test fun aDayOfNextWeekIsCalledSo() {
+        val days = listOf(21, 22).map { java.time.LocalDate.of(2026, 11, it) }
+        val sentences = engine.summarize(snapshot(bursa, Scenario.SUNNY), null, days, now).briefing.sentences
+        assertTrue(sentences[0].startsWith("Haftaya Cumartesi Bursa'da hava"), sentences[0])
+        assertTrue(sentences.any { it.startsWith("Haftaya Pazar ") }, "$sentences")
+    }
+
     @Test fun missingFutureForecast() {
         val days = TravelWeatherSummaryEngine.travelDays(TestClock.date(9, day = 25), null, TestClock.istanbul)
         val summary = engine.summarize(snapshot(bursa, Scenario.SUNNY), null, days, now)

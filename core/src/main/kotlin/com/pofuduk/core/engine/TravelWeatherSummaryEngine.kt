@@ -174,6 +174,7 @@ class TravelWeatherSummaryEngine(
         return when {
             offset == 0L -> "Bugün"
             offset == 1L && !DayPart.namesTomorrow(now, zone) -> "Yarın"
+            offset >= 7 -> "Haftaya " + TurkishFormatting.weekdayName(date, zone)
             else -> TurkishFormatting.weekdayName(date, zone)
         }
     }

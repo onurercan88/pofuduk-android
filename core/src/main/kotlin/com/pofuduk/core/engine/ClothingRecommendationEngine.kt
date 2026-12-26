@@ -102,9 +102,9 @@ class ClothingRecommendationEngine(
         val nextDay: UmbrellaAdvice.NextDay?,
     )
 
-    /** [tomorrow]: what an answer calls the next day. */
+    /** [dayName]: what an answer calls the day when it is not today. */
     internal fun recommend(
-        snapshot: WeatherSnapshot, day: Instant?, now: Instant, asked: Asked?, tomorrow: String = "Yarın",
+        snapshot: WeatherSnapshot, day: Instant?, now: Instant, asked: Asked?, dayName: String? = null,
     ): ClothingRecommendation? {
         val zone = snapshot.place.timeZone
         val target = day ?: now
@@ -124,7 +124,8 @@ class ClothingRecommendationEngine(
             // "Yarın saat 08.00 için ince bir mont …"
             asked != null -> asked.label.replace(" civarında", " için")
             isToday -> "Bugün"
-            target.localDate(zone) == now.localDate(zone).plusDays(1) -> tomorrow
+            dayName != null -> dayName
+            target.localDate(zone) == now.localDate(zone).plusDays(1) -> "Yarın"
             else -> "O gün"
         }
 

@@ -90,7 +90,8 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                 val then = hour + (time.minute + later.minutes) / 60
                 return when {
                     then < 24 -> Upcoming(DayPart.Hour(then), false)
-                    then < DayPart.Night.span.end -> Upcoming(DayPart.NightHour(then - 24), false)
+                    // Past midnight the same hour of the next day is no longer this night's.
+                    then < DayPart.Night.span.end && hour !in DayPart.SMALL_HOURS -> Upcoming(DayPart.NightHour(then - 24), false)
                     else -> Upcoming(DayPart.Hour(minOf(then - 24, 23)), true)
                 }
             }
@@ -478,8 +479,8 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             }
         }
 
-        /** "Yarın", or its name past midnight. */
-        val tomorrow: String get() = nameOfDay(1)
+        /** "Yarın", "Cumartesi", "18 Kasım Çarşamba": the day without any part of it. */
+        val wholeDay: String get() = if (dated && offset(day) > 1) TurkishFormatting.longDate(day, zone) else nameOfDay(offset(day))
 
         /** "Bu gece", "Yarın gece" */
         private fun nameOfNight(offset: Int): String = if (offset == 0) "Bu gece" else nameOfDay(offset) + " gece"
@@ -533,7 +534,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         val label: String
             get() {
                 val offset = offset(day)
-                val base = if (dated && offset > 1) TurkishFormatting.longDate(day, zone) else nameOfDay(offset)
+                val base = wholeDay
                 val tonight = if (isAfterMidnight && namesDay) TurkishFormatting.weekdayName(day, zone) + " gecesi" else "Bu gece"
                 if (offset == 0) {
                     // Natural Turkish: "Bu sabah / Bu akşam / Bu gece" rather than "Bugün sabah".
@@ -553,7 +554,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
                     is DayPart.Hour -> "$base saat ${clock(dayPart.hour)} civarında"
                     is DayPart.NightHour -> when {
                         offset != 0 -> "$base gece"
-                        isNightGoingOn && !isInSmallHours -> "Yarın"
+                        isNightGoingOn && !isInSmallHours -> nameOfDay(1)
                         else -> tonight
                     } + " saat ${clock(dayPart.hour)} civarında"
                     is DayPart.Span -> labelOf(window ?: (0 until 24), base)
@@ -860,9 +861,10 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
             val isNight = p.start.hour(c.zone) in DayPart.SMALL_HOURS
             val day = c.dayNameOf(p.start)
             val time = "saat " + clock(p.start)
-            // "Bu gece saat 02.00 civarında …" and what comes the day after it.
+            // "Bu gece saat 02.00 civarında …" and what comes the day after it. "Gece saat 02.00" did not say which day.
+            val isUnnamed = before.start != first.start && before.start.hour(c.zone) in DayPart.SMALL_HOURS
             val start = when {
-                !isNight && c.window != null && day != c.dayNameOf(before.start) -> "${day.lowercasedDay()} $time"
+                !isNight && c.window != null && (isUnnamed || day != c.dayNameOf(before.start)) -> "${day.lowercasedDay()} $time"
                 isNight && !p.start.isSameDay(hours[0].time, c.zone) -> "gece $time"
                 else -> time
             }
@@ -1142,7 +1144,7 @@ class WeatherAnswerEngine(val thresholds: WeatherThresholds = WeatherThresholds.
         // "Akşam ne giysem?" is about the evening, not about the warmth of midday.
         val asked = if (c.dayPart == null || c.hours.isEmpty()) null
         else ClothingRecommendationEngine.Asked(c.hours, c.label, isNow = c.precipitatingNow, nextDay = c.nextDay)
-        val rec = ClothingRecommendationEngine(thresholds = thresholds).recommend(c.snapshot, c.day, c.now, asked, c.tomorrow)
+        val rec = ClothingRecommendationEngine(thresholds = thresholds).recommend(c.snapshot, c.day, c.now, asked, c.wholeDay)
             ?: return listOf(noData(c))
         return rec.sentences
     }

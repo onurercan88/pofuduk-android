@@ -334,6 +334,41 @@ class QuestionTimeTest {
         }
     }
 
+    /** An hour the night going on has passed is the next day's, and so is the same hour a day later. */
+    @Test fun pastMidnightTheHoursOfTheNextNight() {
+        val answers = listOf(
+            Triple(1, "Gece 12'de yağmur var mı?", "Pazar saat 00.00 civarında yağış beklenmiyor."),
+            Triple(3, "Bu gece saat 2'de yağmur var mı?", "Pazar saat 02.00 civarında yağış beklenmiyor."),
+            Triple(1, "Gece 2'de yağmur var mı?", "Bu gece saat 02.00 civarında yağış beklenmiyor."),
+            Triple(3, "24 saat sonra yağmur var mı?", "Pazar saat 03.00 civarında yağmur bekleniyor."),
+            Triple(5, "20 saat sonra yağmur var mı?", "Pazar saat 01.00 civarında yağış beklenmiyor."),
+            Triple(3, "20 saat sonra yağmur var mı?", "Bugün saat 23.00 civarında yağış beklenmiyor."),
+            Triple(22, "4 saat sonra yağmur var mı?", "Bu gece saat 02.00 civarında yağış beklenmiyor."),
+            Triple(15, "24 saat sonra yağmur var mı?", "Yarın saat 15.00 civarında yağış beklenmiyor."),
+        )
+        for ((hour, text, answer) in answers) {
+            assertEquals(answer, ask(hour, snapshot(hour).with(WeatherCondition.RAIN, 27..27), text, minute = 10).first(), "$hour $text")
+        }
+    }
+
+    /** Rain of the next day says so, also after rain in the small hours that was called "gece" only. */
+    @Test fun rainOfTheNextDayIsNotTakenForTodays() {
+        for ((hour, day) in listOf(1 to "Pazar", 8 to "yarın")) {
+            val s = snapshot(hour).with(WeatherCondition.RAIN, 19..20, 26..27, 37..40)
+            val text = ask(hour, s, "Bu akşam 6'dan yarın akşam 6'ya kadar yağmur var mı?", minute = 10).joinToString(" ")
+            assertTrue("Gece saat 02.00 ile 04.00 arasında ve $day saat 13.00 ile 17.00 arasında yine yağmur bekleniyor." in text, text)
+        }
+    }
+
+    /** Clothes for two days: each is called by its name, not "o gün". */
+    @Test fun theClothesOfTwoDaysNameBoth() {
+        for ((hour, first) in listOf(1 to "Pazar ", 15 to "Yarın ")) {
+            val text = ask(hour, snapshot(hour), "Yarın ve pazartesi ne giysem?", minute = 10).joinToString(" ")
+            assertTrue(text.startsWith(first) && ". Pazartesi " in text, "$hour $text")
+            assertFalse("O gün" in text, "$hour $text")
+        }
+    }
+
     /** "Peki öğlen?" after a question about tomorrow morning is about the same day. */
     @Test fun aFollowUpStaysOnTheDay() {
         val s = snapshot(20)
