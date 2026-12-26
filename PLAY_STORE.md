@@ -37,7 +37,12 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap.
 
 ## Release notes (tr-TR, max 500 characters)
-**1.0.26**
+**1.0.26 (28), kapalı test**
+Gece yarısından sonra sorduğunda Pofuduk ertesi günü artık adıyla söylüyor. Cumartesi gece 01.00'de "Yarın Bursa'ya gideceğim" dersen "Pazar Bursa'da hava…" diye başlar. "Yarın ne giysem?" ve "Ne zaman gök gürler?" gibi sorularda da öyle; böylece hangi günü anlattığı karışmıyor.
+
+Gece "24 saat sonra yağmur var mı?" dediğinde artık doğru saatin havasını anlatıyor. "Yarın ve pazartesi ne giysem?" sorusunda da iki günü adıyla söylüyor.
+
+**1.0.26 (27), kapalı test**
 Maç Günü artık ileriye bakıyor: Stadın çevresinde geçmiş günlerin yerine bugünün ve önümüzdeki günlerin havasını görürsün.
 
 Pofuduk sorduğun zamanı daha iyi anlıyor. "Akşam saat 8'de" dediğinde saat 20.00'ye, akşam "Sabah yağmur var mı?" dediğinde yarın sabaha bakar. "Sabah 8'de çıkıp akşam 6'da döneceğim, şemsiye lazım mı?" ya da "Cumaya kadar yağmur var mı?" diye de sorabilirsin.
