@@ -7,8 +7,9 @@ import com.pofuduk.core.data.TurkishProvinces
  * ("ı→i, ş→s, ğ→g, ü→u, ö→o, ç→c", apostrophes removed).
  *
  * [weekday]: today's (1 = Sunday … 7 = Saturday), for "yarın akşam ve pazar sabah" and "önümüzdeki cuma"; null: not known.
+ * [hour]: the hour it is, for the day "önümüzdeki 36 saat" end on; null: not known.
  */
-class WeatherQueryParser(private val weekday: Int? = null) {
+class WeatherQueryParser(private val weekday: Int? = null, private val hour: Int? = null) {
     fun parse(text: String): WeatherIntent {
         val normalized = withDatesAndTimesRead(withDaysReadAsOne(TurkishProvinces.normalize(text).replace("'", "").replace("’", "")))
         val question = QuestionWords(normalized)
@@ -30,7 +31,9 @@ class WeatherQueryParser(private val weekday: Int? = null) {
         val wording = " " + words.joinToString(" ") + " "
         fun asks(phrases: Array<String>): Boolean = phrases.any { wording.contains(" $it") }
         val (topic, hasTopic) = resolveTopic(words, date, ::asks, namesCity = city != null)
-        if (date == null && time.part == null && topic != WeatherTopic.LONG_RANGE && !topic.isSmallTalk) date = parsePeriod(tokens, topic)
+        if (date == null && time.part == null && topic != WeatherTopic.LONG_RANGE && !topic.isSmallTalk) {
+            date = parsePeriod(question, topic) ?: daysToCome(question)
+        }
         // A name no offline list knows, but that is written like a place ("Kadıköy'de hava nasıl?").
         val mention = if (province == null && city == null) {
             placeMention(text, topic, stormNames.map { tokens[it] }.toSet())
@@ -40,12 +43,14 @@ class WeatherQueryParser(private val weekday: Int? = null) {
         val followUpMarker = tokens.firstOrNull()?.let { it in listOf("peki", "ya", "o", "bir", "ayrica") } ?: false
         // A name that is only a guess may turn out to be no place at all: it does not end a follow-up.
         val namesPlace = province != null || city != null || mention?.isGuess == false
+        // Hours counted from now name no day: "Ankara'da yağmur var mı?" → "3 saat içinde yağar mı?" is about Ankara.
+        val namesNoDay = date == null || (namedDate == null && (time.fromNow || date == daysToCome(question)))
         // "Yarın yağmur var mı?" → "Ankara'da?": the same question about another place.
-        val isFollowUp = followUpMarker || (date == null && (!namesPlace || !hasTopic))
+        val isFollowUp = followUpMarker || (namesNoDay && (!namesPlace || !hasTopic))
         return WeatherIntent(
             topic, date, time.part, province, isFollowUp, hasTopic, namedPlace = city?.place, placeMention = mention?.name,
             placeMentionIsGuess = mention?.isGuess ?: false, asksWhen = has(arrayOf("ne zaman", "ne vakit", "hangi gun")),
-            later = time.later,
+            later = time.later, isLength = time.isLength,
         )
     }
 
@@ -75,7 +80,7 @@ class WeatherQueryParser(private val weekday: Int? = null) {
     }
 
     internal fun isStructural(token: String): Boolean {
-        if (token in structureWords || token.firstOrNull()?.isDigit() == true || month(token) != null) return true
+        if (token in structureWords || token.firstOrNull()?.isDigit() == true || QuestionWords.isNumber(token) || month(token) != null) return true
         if (weekdayNames.any { token.startsWith(it) }) return true
         return isProvinceToken(token)
     }
@@ -425,8 +430,17 @@ class WeatherQueryParser(private val weekday: Int? = null) {
         else -> false
     }
 
+    /** "Önümüzdeki 48 saat"; up to a day it is told by the hour. */
+    private fun daysToCome(words: QuestionWords): DateReference? {
+        if (words.tokens.indices.any(words::isPast)) return null
+        val count = words.tokens.indices.filter { words.isToCome(it, "saat") }
+            .firstNotNullOfOrNull { i -> QuestionWords.count(words.tokens, i - 1)?.takeIf { it in 25..1000 } } ?: return null
+        return DateReference.Days(null, DayBound(DateReference.InDays(if (hour != null) (hour + count) / 24 else (count + 23) / 24)))
+    }
+
     /** "Bu hafta", "gelecek hafta", "önümüzdeki 3 gün": the days of a question that is not the long-range report's. */
-    private fun parsePeriod(tokens: List<String>, topic: WeatherTopic): DateReference? {
+    private fun parsePeriod(words: QuestionWords, topic: WeatherTopic): DateReference? {
+        val tokens = words.tokens
         fun until(day: DateReference) = DateReference.Days(null, DayBound(day))
         fun isToCome(token: String?) = token == "gelecek" || token == "onumuzdeki"
         for ((i, token) in tokens.withIndex()) {
@@ -639,9 +653,10 @@ class WeatherQueryParser(private val weekday: Int? = null) {
         private val structureWords = setOf(
             "peki", "ya", "ayrica", "bir", "o", "bu", "su", "an", "ve", "ne", "nasil", "olacak", "olur", "mi", "mu", "var", "yok",
             "kac", "icin", "de", "da", "te", "ta", "saat", "yarin", "yarindan", "bugun", "simdi", "aksam", "sabah", "gece", "ogle",
-            "oglen", "ogleden", "sonra", "obur", "gun", "gunu", "gunler", "ertesi", "hafta", "sonu", "sonunda", "haftasonu",
+            "oglen", "ogleden", "aksama", "sabaha", "ogleye", "oglene", "geceye", "sonra", "obur", "gun", "gunu", "gunler", "ertesi", "hafta", "sonu", "sonunda", "haftasonu",
             "haftasonunda", "ayin", "aksami", "sabahi", "gecesi", "haftaya", "gelecek", "onumuzdeki", "kacta", "zaman", "vakit", "hangi",
             "kadar", "dek", "once", "itibaren", "arasi", "arasinda", "baslar", "baslayacak", "biter", "bitecek",
+            "saatte", "saatlik", "dakika", "dakikada", "dk", "icinde", "icerisinde", "boyunca",
         )
         private val dayFollowers = setOf("gun", "gunu", "sonu", "haftasonu")
         private val dayJoiners = setOf("ve", "veya", "ile", "yada")

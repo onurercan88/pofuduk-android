@@ -169,15 +169,8 @@ class TravelWeatherSummaryEngine(
         return TravelSummary(dest, o, rows, missing, uniquePacking, Briefing(s, CharacterMood.HAPPY, theme))
     }
 
-    private fun dayLabel(date: Instant, now: Instant, zone: ZoneId): String {
-        val offset = ChronoUnit.DAYS.between(now.localDate(zone), date.localDate(zone))
-        return when {
-            offset == 0L -> "Bugün"
-            offset == 1L && !DayPart.namesTomorrow(now, zone) -> "Yarın"
-            offset >= 7 -> "Haftaya " + TurkishFormatting.weekdayName(date, zone)
-            else -> TurkishFormatting.weekdayName(date, zone)
-        }
-    }
+    private fun dayLabel(date: Instant, now: Instant, zone: ZoneId): String =
+        DayPart.nameOfDay(ChronoUnit.DAYS.between(now.localDate(zone), date.localDate(zone)).toInt(), now, zone)
 
     companion object {
         const val MAX_TRAVEL_DAYS = 7

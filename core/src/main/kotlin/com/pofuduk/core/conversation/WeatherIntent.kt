@@ -1,10 +1,14 @@
 package com.pofuduk.core.conversation
 
 import com.pofuduk.core.data.TurkishProvinces
+import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.model.Place
+import com.pofuduk.core.util.foundationWeekday
 import com.pofuduk.core.util.hour
+import com.pofuduk.core.util.localDate
 import java.time.Instant
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 sealed interface DateReference {
     data object Today : DateReference
@@ -51,6 +55,19 @@ sealed interface DayPart {
 
         /** Past midnight "yarın" may be either day: an answer calls the next day by its name then ("Pazar"). */
         fun namesTomorrow(now: Instant, zone: ZoneId): Boolean = now.hour(zone) in SMALL_HOURS
+
+        /** "Bugün", "Yarın", "Cumartesi", "Haftaya Pazar": what an answer calls the day so many days from now. */
+        internal fun nameOfDay(offset: Int, now: Instant, zone: ZoneId): String {
+            if (offset == 0) return "Bugün"
+            if (offset == 1 && !namesTomorrow(now, zone)) return "Yarın"
+            val today = now.foundationWeekday(zone)
+            val name = TurkishFormatting.weekdayNames[(today - 1 + offset).mod(7)]
+            if (offset < 7) return name
+            // The week begins on Monday: on a Sunday "haftaya pazartesi" is the next day, not the Monday after.
+            val endOfNextWeek = 13 - (today + 5) % 7
+            if (offset <= endOfNextWeek) return "Haftaya $name"
+            return TurkishFormatting.longDate(now.atZone(zone).plusDays(offset.toLong()).toInstant(), zone)
+        }
 
         /** A [Span], by the name of the part when it is the night. */
         internal fun hours(from: Int, to: Int): DayPart = if (from until to == Night.span) Night else Span(from, to)
@@ -134,7 +151,11 @@ sealed interface LaterTime {
 }
 
 /** A time asked about since the day was last named. */
-data class EarlierTime(val part: DayPart, val later: LaterTime?)
+data class EarlierTime(val part: DayPart, val later: LaterTime?) {
+    /** "3 saat sonra"; null for "3 saat içinde" and for times that are not counted from now. */
+    internal val minutesToTheHour: Int?
+        get() = if (part.span.end - part.span.first == 1) (later as? LaterTime.FromNow)?.minutes else null
+}
 
 /** Parsed from one utterance. Null fields mean "not mentioned" (may be inherited from context). */
 data class WeatherIntent(
@@ -156,6 +177,8 @@ data class WeatherIntent(
     val asksWhen: Boolean = false,
     /** What is meant instead when the time asked about is over. */
     val later: LaterTime? = null,
+    /** "3 saat boyunca dışarıdayız": how long it takes; the hours from now on only when no other time is talked about. */
+    val isLength: Boolean = false,
 )
 
 /** Intent after merging with conversation context; ready to be answered. */
@@ -184,4 +207,18 @@ data class ResolvedQuery(
 ) {
     /** No day and no part of the day was asked about: the coming days may be searched. */
     val looksAhead: Boolean get() = !datePhrased && dayPart == null
+
+    /** Another day than today, or a time of it that is not just "the next hours". */
+    internal val namesOtherTime: Boolean
+        get() = date != DateReference.Today ||
+            (dayPart != null && (later !is LaterTime.FromNow || EarlierTime(dayPart, later).minutesToTheHour != null))
+
+    /** The day of a trip: "48 saat sonra Ankara'ya gidiyorum" is the day after tomorrow's, and so is "Peki akşam?" after it. */
+    fun tripDate(now: Instant, zone: ZoneId): DateReference {
+        val times = earlier + listOfNotNull(dayPart?.let { EarlierTime(it, later) })
+        val minutes = times.mapNotNull { it.minutesToTheHour }.lastOrNull()
+        if (date != DateReference.Today || minutes == null) return date
+        val days = ChronoUnit.DAYS.between(now.localDate(zone), now.plusSeconds(minutes * 60L).localDate(zone)).toInt()
+        return if (days == 0) DateReference.Today else DateReference.InDays(days)
+    }
 }

@@ -6,6 +6,8 @@ internal data class AskedTime(
     val fromNow: Boolean = false,
     /** What is meant once it is over; null when it is tied to today ("bu sabah") or asks about the past. */
     val later: LaterTime? = null,
+    /** "3 saat boyunca dışarıdayız": it says how long, not when. */
+    val isLength: Boolean = false,
 )
 
 /**
@@ -104,7 +106,11 @@ internal class TimeOfDayReader(words: QuestionWords, private val date: DateRefer
         val part = last?.part?.dayPart
         if (part == null) {
             // The hour then is the engine's to tell: it knows the clock.
-            val minutes = if (date == null || date == DateReference.Today) minutesFromNow() else null
+            if (date != null && date != DateReference.Today) return AskedTime(null)
+            minutesToCome()?.let { (minutes, isLength) ->
+                return AskedTime(DayPart.Span(0, 24), fromNow = true, later = LaterTime.FromNow(minutes), isLength = isLength)
+            }
+            val minutes = minutesFromNow()
             return if (minutes == null) AskedTime(null) else AskedTime(DayPart.Hour(0), fromNow = true, later = LaterTime.FromNow(minutes))
         }
         chosen = last.words.last
@@ -129,22 +135,37 @@ internal class TimeOfDayReader(words: QuestionWords, private val date: DateRefer
         return AskedTime(until, later = later(until, isUntil = true))
     }
 
-    /** "3 saat sonra", "yarım saat sonra", "bir buçuk saat sonra", "20 dakika sonra" */
-    private fun minutesFromNow(): Int? {
-        val found = mutableListOf<Int>()
-        for (i in 1 until tokens.size) {
-            if (token(i + 1)?.startsWith("sonra") != true) continue
-            val isHalfMore = tokens[i - 1].startsWith("bucuk")
-            if (tokens[i] == "saat" && tokens[i - 1] == "yarim") found += 30
-            val count = QuestionWords.count(tokens, if (isHalfMore) i - 2 else i - 1) ?: continue
-            if (tokens[i] == "saat" && count in 1..24) found += count * 60 + if (isHalfMore) 30 else 0
-            if ((tokens[i] != "dakika" && tokens[i] != "dk") || count !in 1..180) continue
-            // "1 saat 15 dakika sonra"
-            val hours = if (token(i - 2) == "saat") QuestionWords.count(tokens, i - 3) ?: 0 else 0
-            found += hours * 60 + count
-        }
+    /** "3 saat sonra", "yarım saat sonra", "bir buçuk saat sonra", "20 dakika sonra", "48 saat sonra" */
+    private fun minutesFromNow(): Int? =
         // "Bir saat sonra çıkıp üç saat sonra döneceğim": what is left of the day.
-        return found.singleOrNull()
+        tokens.indices.filter { token(it + 1)?.startsWith("sonra") == true }.mapNotNull(::minutesEndingAt).singleOrNull()
+
+    /** "3 saat içinde", "önümüzdeki 12 saatte", "yarım saat boyunca": up to a day; longer ones are told by their days. */
+    private fun minutesToCome(): Pair<Int, Boolean>? {
+        val i = tokens.indices.singleOrNull { words.isToCome(it, "saat", "dakika", "dk") } ?: return null
+        // "1 saat içinde çıkacağım": what comes after it is asked about. "24 saat içinde ne kadar yağdı?" is over.
+        if (tokens.indices.any(words::isPast)) return null
+        if (words.isWithin(i) && tokens.indices.any { words.isGoing(it) || words.isAppointment(it) }) return null
+        if (tokens[i] in listOf("saatte", "dakikada") && tokens.indices.any(words::isSettingOut)) return null
+        if (words.isLength(i) && words.beginsLater) return null
+        // "3 saat sonra maç var, 2 saat boyunca yağar mı?": not the hours from now on.
+        if (minutesFromNow() != null) return null
+        return minutesEndingAt(i)?.takeIf { it <= 24 * 60 }?.let { it to words.isLength(i) }
+    }
+
+    /** "3 saat", "yarım saat", "bir buçuk saat", "20 dakika", "1 saat 15 dakika": the word at [i] ends it. */
+    private fun minutesEndingAt(i: Int): Int? {
+        if (i == 0) return null
+        val isHalfMore = tokens[i - 1].startsWith("bucuk")
+        val isHours = tokens[i].startsWith("saat")
+        if (isHours && tokens[i - 1] == "yarim") return 30
+        val count = QuestionWords.count(tokens, if (isHalfMore) i - 2 else i - 1) ?: return null
+        if (isHours) return if (count in 1..1000) count * 60 + (if (isHalfMore) 30 else 0) else null
+        if ((!tokens[i].startsWith("dakika") && !tokens[i].startsWith("dk")) || count !in 1..1440) return null
+        var first = i - 1
+        while (first > 0 && QuestionWords.isNumber(tokens[first - 1])) first -= 1
+        val hours = if (token(first - 1) == "saat") QuestionWords.count(tokens, first - 2) ?: 0 else 0
+        return if (hours in 0..1000) hours * 60 + count else null
     }
 
     // Once it is over
@@ -671,7 +692,8 @@ internal class TimeOfDayReader(words: QuestionWords, private val date: DateRefer
     private fun isMeasure(i: Int): Boolean {
         val measured = token(i + 2)
         if (token(i + 1) == "bucuk" && token(i - 1) != "saat" && measured != null) return isUnit(measured)
-        val last = if (token(i + 1)?.all { it.isNumber() } == true) i + 1 else i
+        // Not "5'te 2 saat".
+        val last = if (tokens[i].all { it.isNumber() } && token(i + 1)?.all { it.isNumber() } == true) i + 1 else i
         if (!tokens[last].all { it.isNumber() }) return false
         val unit = token(last + 1) ?: return false
         return isUnit(unit)

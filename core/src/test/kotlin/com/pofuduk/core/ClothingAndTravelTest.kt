@@ -191,6 +191,20 @@ class TravelWeatherTest {
         assertTrue(sentences.any { it.startsWith("Haftaya Pazar ") }, "$sentences")
     }
 
+    /** The week begins on Monday: said on a weekend, "haftaya pazartesi" is the Monday right after it, not the one in nine days. */
+    @Test fun aDayAfterNextWeekIsCalledByItsDate() {
+        val cases = listOf(
+            Triple(14, 23, "23 Kasım Pazartesi"), Triple(15, 23, "23 Kasım Pazartesi"),
+            Triple(15, 22, "Haftaya Pazar"), Triple(16, 23, "Haftaya Pazartesi"),
+        )
+        for ((today, day, label) in cases) {
+            val now = TestClock.date(hour = 12, day = today)
+            val forecast = MockWeatherData.snapshot(Scenario.SUNNY, now, bursa)
+            val text = engine.summarize(forecast, null, listOf(java.time.LocalDate.of(2026, 11, day)), now).briefing.fullText
+            assertTrue(text.startsWith("$label Bursa'da hava"), "$today $text")
+        }
+    }
+
     @Test fun missingFutureForecast() {
         val days = TravelWeatherSummaryEngine.travelDays(TestClock.date(9, day = 25), null, TestClock.istanbul)
         val summary = engine.summarize(snapshot(bursa, Scenario.SUNNY), null, days, now)

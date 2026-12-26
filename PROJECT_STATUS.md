@@ -400,12 +400,22 @@ Updated: 2026-11-20
       three-day question answered), not on a phone. Uploaded by the owner, sent to Google review for the closed track on
       2026-12-26 (34.1 MB per phone, no phone lost; one advice: no native debug symbols). **Code 27 is used up.**
       Passed review, available to the testers since 11:14 the same day. Public release: see code 28.
-- [ ] 1.0.26 (code 28; code 27 plus the day names past midnight, below; same version name because iOS's build with the same
+- [x] 1.0.26 (code 28; code 27 plus the day names past midnight, below; same version name because iOS's build with the same
       fixes is 1.0.26 too and neither is public): signed bundle built 2026-12-26 from `59be0c7` (52.8 MB, jar verified, SHA-256
       `4c11ba3b…`; `:core:test` green). Release APK checked on the emulator as an update over 27 (trip and "24 saat sonra" for
       Los Angeles, where it was one in the morning; no crash), not on a phone. Uploaded by the owner, sent to Google review for
       the closed track on 2026-12-26 12:15 (34.1 MB per phone, no device lost; the same advice about debug symbols). **Code 28
-      is used up.** The public release of 1.0.26 waits for the owner's trial and word.
+      is used up.** Passed review, available to the testers since 12:44 the same day. The public release of 1.0.26 waits for the owner's trial and word.
+- [x] 2026-12-26 (after code 28, not in a build yet): a second independent check found older mistakes, fixed here and on iOS.
+      "36 / 48 saat sonra" was answered with today's weather; "önümüzdeki 12 saatte" and "3 saat içinde" with what is left of
+      today, so rain at 02.00 was missed in the evening. Now the hours are read up to ten days ahead and a span goes on past
+      midnight ("Önümüzdeki 12 saatte …"). Past midnight the night to come is "Cumartesi gecesi", its rain "Pazar saat 02.00",
+      and "Peki gece?" / "sabah" after "20 saat sonra" stay on the right day. On a weekend the Monday in nine days is
+      "23 Kasım Pazartesi", not "Haftaya Pazartesi", and "48 saat sonra Ankara'ya gidiyorum" is a trip on that day. 9,300 random conversations got the same answers from both platforms.
+      A third check went through follow-ups: "3 saat içinde yağar mı?" after a question about Ankara stays in Ankara;
+      "2 saat boyunca" says how long, not when, so the day, hour or week that was named is answered; "2 saat içinde maçım
+      var" asks about what comes after it; "Peki 8'de?", "Peki gece?" and the sunscreen question after "36 saat sonra" are that
+      day's; "önümüzdeki 36 saatte" ends on the day it really ends (another 2,400 conversations, no difference).
 - [x] 2026-12-26 (after 1.0.26 (27), in code 28): from midnight to six the travel, clothing and "ne zaman" answers
   also call the next day by its name ("Pazar Bursa'da hava …") instead of "Yarın" (`DayPart.namesTomorrow`; same as iOS). An
   independent check found and this fixed: the same in "gece 2'de" and after rain in the small hours; "24 saat sonra" past midnight

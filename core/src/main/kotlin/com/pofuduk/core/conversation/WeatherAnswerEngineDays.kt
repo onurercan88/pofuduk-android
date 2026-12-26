@@ -140,4 +140,4 @@ private fun names(days: List<WeatherAnswerEngine.DayContext>): String {
 
 /** "Bugün", "Bu akşam" and "Yarın" in the middle of a sentence; the name of a weekday keeps its capital. */
 internal fun String.lowercasedDay(): String =
-    if (listOf("Bugün", "Bu ", "Yarın", "Haftaya").any { startsWith(it) }) take(1).lowercase(Locale.ROOT) + drop(1) else this
+    if (listOf("Bugün", "Bu ", "Yarın", "Haftaya", "Önümüzdeki").any { startsWith(it) }) take(1).lowercase(Locale.ROOT) + drop(1) else this

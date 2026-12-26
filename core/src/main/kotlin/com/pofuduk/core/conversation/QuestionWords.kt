@@ -28,6 +28,72 @@ internal class QuestionWords private constructor(val tokens: List<String>, val p
         return QuestionWords(joined, joinedPauses)
     }
 
+    /** "3 saat içinde", "24 saat boyunca", "önümüzdeki 12 saatte": the unit of time at [i] is still to come. Not "son 24 saat içinde". */
+    fun isToCome(i: Int, vararg units: String): Boolean {
+        if (i == 0 || units.none { tokens[i].startsWith(it) }) return false
+        if (tokens.subList(maxOf(0, i - 4), i).any { it == "son" || it == "gecen" }) return false
+        // "1 saat 15 dakika": its last word says it all.
+        if (token(i + 1)?.let(::isNumber) == true && listOf(i + 2, i + 3).any { token(it)?.let { w -> w.startsWith("dakika") || w == "dk" } == true }) return false
+        return isWithin(i) || token(i + 1) == "boyunca" || isNamedToCome(i) || isStretchAlone(i)
+    }
+
+    /** "3 saat içinde" */
+    fun isWithin(i: Int): Boolean = token(i + 1).let { it == "icinde" || it == "icerisinde" }
+
+    /** "Peki 12 saat?", "Ya 24 saatte yağar mı?", "3 saat?"; not "Peki 3 saat sonra?". */
+    private fun isStretchAlone(i: Int): Boolean {
+        val first = if (tokens[0] == "peki" || tokens[0] == "ya") 1 else 0
+        if (first >= i || tokens[i] !in stretchWords || !isNumber(tokens[first])) return false
+        if (!tokens.subList(first, i).all { isNumber(it) || it == "saat" }) return false
+        val next = token(i + 1) ?: return true
+        return first == 1 && !isNumber(next) && next != "gec" && listOf("sonra", "once", "evvel", "erken").none { next.startsWith(it) }
+    }
+
+    /** "2 saat boyunca dışarıdayız", "Peki 2 saat yürüsem": how long something takes. When is said elsewhere, or not at all. */
+    fun isLength(i: Int): Boolean {
+        if (isWithin(i) || isNamedToCome(i)) return false
+        return token(i + 1) == "boyunca" || (tokens[i] in listOf("saat", "dakika", "dk") && token(i + 1) != null)
+    }
+
+    /** "Saat beşte", "haftaya", "her gün", "işten çıkınca", "okuldan sonra", "çıkışta": what lasts "2 saat" does not begin now. */
+    val beginsLater: Boolean
+        get() = tokens.indices.any { i ->
+            val word = tokens[i]
+            word in hoursInWords || ((word == "birde" || word == "onda") && token(i - 1) == "saat") ||
+                word == "her" || word == "sonra" || listOf("hafta", "gunler", "cikis").any { word.startsWith(it) } ||
+                (word != "boyunca" && whenDone.matches(word))
+        }
+
+    /**
+     * "Çıkacağım", "çıkmam lazım", "çıkmalıyım", "çıksam", "çıkmak zorundayım", "kızım okula gidecek": somebody sets out or
+     * comes.
+     */
+    fun isGoing(i: Int): Boolean {
+        if (isFirstPerson(i) || isDuty(i) || isSomewhere(i) || mustGo.matches(tokens[i])) return true
+        // "Yağmur gelecek mi?", "gelecek 3 saat"
+        return isPlanOfOthers(i) && !isQuestion(i + 1) && !(tokens[i] == "gelecek" && token(i + 1)?.let(::isNumber) == true)
+    }
+
+    /** "Önümüzdeki 1 saatte çıkacağım"; not "önümüzdeki 2 saatte koşacağım". */
+    fun isSettingOut(i: Int): Boolean = isGoing(i) && travelVerb.matches(if (isDuty(i)) tokens[i - 1] else tokens[i])
+
+    /** "Maçım var", "maç başlıyor", "düğün başlayacak"; not "yağmur başlar", "yağış var". */
+    fun isAppointment(i: Int): Boolean {
+        if ((tokens[i] != "var" && !tokens[i].startsWith("basl")) || isQuestion(i + 1)) return false
+        val what = token(i - 1) ?: return false
+        return appointments.any { what.startsWith(it) } || ownThing.matches(what)
+    }
+
+    /**
+     * "önümüzdeki 12 saat", "gelecek bir buçuk saatte"; not "önümüzdeki hafta 3 saat", "misafir gelecek 2 saat sonra",
+     * "misafir gelecek, 2 saat".
+     */
+    private fun isNamedToCome(i: Int): Boolean {
+        var k = i - 1
+        while (k > 0 && (isNumber(tokens[k]) || (k < i - 1 && tokens[k] == "saat"))) k -= 1
+        return k < i - 1 && (tokens[k] == "onumuzdeki" || tokens[k] == "gelecek") && (k + 1) !in pauses && token(i + 1)?.startsWith("sonra") != true
+    }
+
     // Clauses
 
     /** "Bu akşam maç var, …", "çıkıyorum, …", "çıkıp …", "evdeyiz, …"; not "var mı". */
@@ -95,13 +161,27 @@ internal class QuestionWords private constructor(val tokens: List<String>, val p
     fun asks(clause: IntRange): Boolean = clause.any(::asksAt)
 
     companion object {
-        /** The number whose last word is at [i]: "3", "üç", "on beş". */
+        /** The number whose last word is at [i]: "3", "üç", "on beş", "yüz yirmi". */
         fun count(tokens: List<String>, i: Int): Int? {
             val word = tokens.getOrNull(i) ?: return null
-            val value = numerals[word] ?: return word.toIntOrNull()
-            val tens = if (value < 10) numerals[tokens.getOrNull(i - 1)] ?: 0 else 0
-            return if (tens >= 10) tens + value else value
+            if (word !in numerals) return word.toIntOrNull()
+            var next = i
+            var total = 0
+            fun value(range: IntRange): Int? = tokens.getOrNull(next)?.let(numerals::get)?.takeIf { it in range }
+            value(1..9)?.let { total += it; next -= 1 }
+            value(10..99)?.let { total += it; next -= 1 }
+            if (value(100..100) != null) {
+                next -= 1
+                total += 100 * (value(2..9) ?: 1)
+            }
+            return total
         }
+
+        /** "3", "üç", "yarım", "buçuk" */
+        fun isNumber(word: String): Boolean =
+            word in numerals || word.toIntOrNull() != null || word == "yarim" || word.startsWith("bucuk")
+
+        private val stretchWords = setOf("saat", "saatte", "saatlik", "dakika", "dakikada", "dk")
 
         /** "ayın 14'ünde", "13'ünden", "sabahın 3'üne" */
         val possessiveEndings = setOf(
@@ -111,7 +191,8 @@ internal class QuestionWords private constructor(val tokens: List<String>, val p
 
         private val numerals = mapOf(
             "bir" to 1, "iki" to 2, "uc" to 3, "dort" to 4, "bes" to 5, "alti" to 6, "yedi" to 7, "sekiz" to 8, "dokuz" to 9, "on" to 10,
-            "yirmi" to 20, "otuz" to 30, "kirk" to 40,
+            "yirmi" to 20, "otuz" to 30, "kirk" to 40, "elli" to 50, "altmis" to 60, "yetmis" to 70, "seksen" to 80, "doksan" to 90,
+            "yuz" to 100,
         )
         private val dutyWords = setOf("lazim", "gerek", "gerekiyor")
 
@@ -170,6 +251,12 @@ internal class QuestionWords private constructor(val tokens: List<String>, val p
         private const val AT_A_PLACE = ".+[dt][ae]y[iu][mz]"
         private val whereabouts = Regex(AT_A_PLACE)
         private val travelling = Regex("(git|gid|gel|don|cik|kal|ayril).*([iu]yor?|[aei]c[ae][kg]|[aei]rl[ae]r)(l[ae]r)?")
+        private val mustGo = Regex("(git|gel|don|cik|ayril|var|yetis)(m[ae]l[iu]y[iu][mz]|s[ae][mk])")
+        private val travelVerb = Regex("(git|gid|gel|don|cik|ayril|var|yetis).*")
+        private val ownThing = Regex(".+[iu]m([iu]z)?")
+        private val appointments = listOf("mac", "konser", "dugun", "nikah", "toplanti", "ders", "sinav", "antrenman", "randevu", "ucus", "ucag", "toren", "piknik")
+        private val hoursInWords = setOf("ikide", "ucte", "dortte", "beste", "altida", "yedide", "sekizde", "dokuzda", "bucukta")
+        private val whenDone = Regex(".+[iu]nc[ae]")
         private val verbalNoun = Regex(".+m[ae]m([iu]z)?")
         private val converb = Regex("($VERBS)y?[iu]p")
         private val clauseEnd = Regex(

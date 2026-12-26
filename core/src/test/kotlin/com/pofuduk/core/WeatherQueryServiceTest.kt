@@ -54,6 +54,11 @@ class WeatherQueryServiceTest {
         assertTrue(text.startsWith("Yarın Bursa'da hava İstanbul'dan biraz daha serin olacak"), text)
     }
 
+    @Test fun aTripSomeHoursFromNowIsAboutItsDay() = runTest {
+        val text = ask(WeatherQueryService(RecordingRepository()) { now }, "48 saat sonra Bursa'ya gideceğim. Hava nasıl?").fullText
+        assertTrue(text.startsWith("Pazartesi Bursa'da hava"), text)
+    }
+
     @Test fun originFailureDoesNotBlockTravelAnswer() = runTest {
         val text = ask(WeatherQueryService(RecordingRepository(failFor = "İstanbul")) { now }, "Yarın Bursa'ya gideceğim").fullText
         assertTrue(text.startsWith("Yarın Bursa'da hava"), text)
@@ -95,6 +100,17 @@ class TravelWeatherServiceTest {
         assertEquals(2, s.days.size)
         assertTrue(s.days.all { it.originMaxTemperature != null })
         assertTrue(s.packing.any { it.id == "umbrella" }, s.packing.toString())
+    }
+
+    /** A day picked here may be over at the destination. */
+    @Test fun daysThatAreOverAreLeftOut() = runTest {
+        suspend fun days(departure: Int, back: Int?): List<Int> {
+            val r = com.pofuduk.core.conversation.TravelWeatherService(RecordingRepository()) { now }
+                .summary(bursa, TestClock.date(9, day = departure), back?.let { TestClock.date(9, day = it) }, istanbul)
+            return kotlin.test.assertIs<com.pofuduk.core.conversation.TravelWeatherService.Result.Success>(r).summary.days.map { it.date.atZone(bursa.timeZone).dayOfMonth }
+        }
+        assertEquals(listOf(14, 15), days(13, 15))
+        assertEquals(listOf(14), days(13, null))
     }
 
     @Test fun destinationFailureIsReported() = runTest {

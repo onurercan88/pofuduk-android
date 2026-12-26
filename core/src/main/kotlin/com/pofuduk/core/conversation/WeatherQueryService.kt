@@ -78,7 +78,8 @@ class WeatherQueryService(
             CharacterMood.THINKING, WeatherTheme.CLOUDY,
         )
         val zone = destination.timeZone
-        val days = ForecastDateResolver().days(query.date, now(), zone).map { it.localDate(zone) }
+        val now = now()
+        val days = ForecastDateResolver().days(query.tripDate(now, zone), now, zone).map { it.localDate(zone) }
         return when (val r = travel.summary(destination, days, currentPlace)) {
             is TravelWeatherService.Result.Success -> r.summary.briefing
             is TravelWeatherService.Result.Failure -> personality.unavailableBriefing(r.error.turkishExplanation)

@@ -2,6 +2,7 @@ package com.pofuduk.core.conversation
 
 import com.pofuduk.core.model.Place
 import com.pofuduk.core.util.foundationWeekday
+import com.pofuduk.core.util.hour
 import com.pofuduk.core.util.secondsSince
 import java.time.Instant
 import java.time.ZoneId
@@ -11,8 +12,10 @@ import java.time.ZoneId
  * "Yarın hava nasıl?" → "Peki yağmur var mı?" keeps "yarın"; a new date or city replaces context.
  */
 class WeatherIntentResolver {
-    fun resolve(intent: WeatherIntent, context: ResolvedQuery?): ResolvedQuery {
-        val inherit = intent.isFollowUp && context != null
+    fun resolve(asked: WeatherIntent, context: ResolvedQuery?): ResolvedQuery {
+        val inherit = asked.isFollowUp && context != null
+        // "Yarın pikniğe gideceğiz, hava nasıl?" → "3 saat boyunca dışarıdayız, yağar mı?": tomorrow, not the next 3 hours.
+        val intent = if (inherit && asked.isLength && context!!.namesOtherTime) asked.copy(date = null, dayPart = null, later = null) else asked
         // "Yağmur var mı?" → "Peki akşam?": the evening is asked about the rain, not about the weather in general.
         var topic = if (inherit && !intent.hasTopic) context!!.topic else intent.topic
         if (!intent.hasTopic && intent.topic == WeatherTopic.RAIN_TIMING) {
@@ -72,7 +75,7 @@ class ConversationManager(var contextLifetimeSeconds: Double = 10.0 * 60) {
     fun interpret(text: String, now: Instant, timeZone: ZoneId = ZoneId.systemDefault()): ResolvedQuery {
         val t = contextTime
         if (t != null && now.secondsSince(t) > contextLifetimeSeconds) context = null
-        val query = resolver.resolve(WeatherQueryParser(weekday = now.foundationWeekday(timeZone)).parse(text), context)
+        val query = resolver.resolve(WeatherQueryParser(now.foundationWeekday(timeZone), now.hour(timeZone)).parse(text), context)
         // A greeting or an unmatched question must not wipe out what "Peki akşam?" would refer to.
         if (!query.topic.isSmallTalk) {
             context = query

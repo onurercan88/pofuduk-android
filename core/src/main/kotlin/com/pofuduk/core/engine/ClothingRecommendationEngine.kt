@@ -100,6 +100,8 @@ class ClothingRecommendationEngine(
         /** They have begun, with what is falling now. */
         val isNow: Boolean,
         val nextDay: UmbrellaAdvice.NextDay?,
+        /** What the clothes themselves are for, when it is another word: "Önümüzdeki 3 saat için bir mont". */
+        val clothesLabel: String? = null,
     )
 
     /** [dayName]: what an answer calls the day when it is not today. */
@@ -229,7 +231,7 @@ class ClothingRecommendationEngine(
                 "$label $time hava belirgin şekilde serinleyecek."
             }
         }
-        sentences += mainAdvice(coldFL, layers, label, hasLeadIn = sentences.isNotEmpty())
+        sentences += mainAdvice(coldFL, layers, asked?.clothesLabel ?: label, hasLeadIn = sentences.isNotEmpty())
         if (precipitation?.kind == PrecipitationKind.SNOW) sentences += "Kar beklendiği için su geçirmez bir bot iyi olur."
         sentences += rainCover.sentences(
             zone, day = if (isToday || asked != null) null else label, period = asked?.label, nextDay = asked?.nextDay,

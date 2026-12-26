@@ -24,6 +24,7 @@ import java.time.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The hours and the days a question asks about, however they are said, and how they are answered. */
@@ -351,12 +352,268 @@ class QuestionTimeTest {
         }
     }
 
+    /** Snow falls on Monday from midnight to six, 48 to 53 hours after Saturday began. */
+    @Test fun moreThanADayFromNow() {
+        val answers = listOf(
+            Triple(3, "48 saat sonra kar var mı?", "Pazartesi saat 03.00 civarında kar bekleniyor."),
+            Triple(15, "36 saat sonra kar var mı?", "Pazartesi saat 03.00 civarında kar bekleniyor."),
+            Triple(15, "30 saat sonra yağmur var mı?", "Yarın saat 21.00 civarında yağış beklenmiyor."),
+        )
+        for ((hour, text, answer) in answers) {
+            assertEquals(answer, ask(hour, snapshot(hour).with(WeatherCondition.SNOW, 48..53), text, minute = 10).first(), "$hour $text")
+        }
+        assertEquals("Pazar saat 08.00 civarında yağış beklenmiyor.",
+            ask(2, snapshot(2).with(WeatherCondition.RAIN, 26..26), "24 saat sonra yağmur var mı?", "Peki 30 saat sonra?", minute = 10).first())
+    }
+
+    /** "Önümüzdeki 12 saat" goes on past midnight, and no answer is given for hours after it. */
+    @Test fun theHoursToCome() {
+        val answers = listOf(
+            Triple(22, "Önümüzdeki 12 saatte yağmur var mı?", "Bu gece saat 03.00 civarında yağmur bekleniyor."),
+            Triple(22, "12 saat içinde yağmur yağar mı?", "Bu gece saat 03.00 civarında yağmur bekleniyor."),
+            Triple(22, "3 saat içinde yağmur yağar mı?", "Önümüzdeki 3 saatte yağış beklenmiyor."),
+            Triple(1, "Önümüzdeki 24 saatte yağmur var mı?", "Önümüzdeki 24 saatte yağış beklenmiyor."),
+            Triple(4, "24 saat içinde yağmur yağar mı?", "Pazar saat 03.00 civarında yağmur bekleniyor."),
+            Triple(15, "Yarım saat içinde yağmur başlar mı?", "Bugün saat 16.00'ya kadar yağış beklenmiyor."),
+        )
+        for ((hour, text, answer) in answers) {
+            assertEquals(answer, ask(hour, snapshot(hour).with(WeatherCondition.RAIN, 27..27), text, minute = 10).first(), "$hour $text")
+        }
+        for (text in listOf("Peki yarım saat sonra?", "Peki bir buçuk saat sonra?", "Peki 20 dakika sonra?", "Peki 3 saat içinde?", "Peki önümüzdeki 3 saatte?")) {
+            assertTrue(ask(10, snapshot(10), "Yağmur var mı?", text)[0].endsWith("yağış beklenmiyor."), text)
+        }
+        val clothes = ask(10, snapshot(10), "Önümüzdeki 12 saat ne giysem?", minute = 10)[0]
+        assertTrue(clothes.startsWith("Önümüzdeki 12 saat için "), clothes)
+        val parser = WeatherQueryParser()
+        assertEquals(DateReference.Days(null, DayBound(DateReference.InDays(2))), parser.parse("Önümüzdeki 48 saat yağmur var mı?").date)
+        assertEquals(DayPart.Span(0, 24), parser.parse("Önümüzdeki 24 saatte yağmur var mı?").dayPart)
+        // What is over, and what one does within the hour, is not asked about.
+        for (text in listOf("Son 24 saat içinde yağmur yağdı mı?", "1 saat içinde çıkacağım, yağmur var mı?")) {
+            assertEquals(null, parser.parse(text).dayPart, text)
+        }
+    }
+
+    /** Whose hours they are, and how many, in the many ways people say it. */
+    @Test fun theHoursFromNowHoweverTheyAreSaid() {
+        fun parsed(text: String) = WeatherQueryParser().parse(text)
+        val leaving = listOf(
+            "2 saat içinde çıkmam lazım, şemsiye alayım mı?",
+            "2 saat içinde çıkmalıyım, şemsiye alayım mı?",
+            "1 saat içinde çıkmak zorundayım, şemsiye lazım mı?",
+            "Kızım 1 saat içinde okula gidecek, şemsiye alsın mı?",
+            "Önümüzdeki 1 saat içinde çıkacağım, yağmur var mı?",
+            "9999 saat 15 dakika içinde yağmur yağar mı?",
+        )
+        for (text in leaving) assertEquals(null, parsed(text).dayPart, text)
+        val ahead = listOf(
+            "3 saat içinde yağmur gelecek mi?",
+            "Gelecek 3 saat içinde yağmur var mı?",
+            "3 saat boyunca yürüyeceğim, yağmur yağar mı?",
+            "Önümüzdeki 24 saatte yağmur saat kaçta başlar?",
+            "Peki 12 saat?",
+        )
+        for (text in ahead) assertEquals(DayPart.Span(0, 24), parsed(text).dayPart, text)
+        val minutes = listOf(
+            "Misafir gelecek 2 saat sonra, yağmur yağar mı?" to 120,
+            "3 saat sonra maç var, 2 saat boyunca yağmur yağar mı?" to 180,
+            "Bir saat on beş dakika sonra yağmur yağar mı?" to 75,
+            "Önümüzdeki 1 saat 15 dakika içinde yağmur yağar mı?" to 75,
+            "Yetmiş iki saat sonra hava nasıl?" to 4320,
+            "Yüz yirmi saat sonra hava nasıl?" to 7200,
+            "İki yüz saat sonra hava nasıl?" to 12000,
+            "Elli beş dakika içinde yağmur yağar mı?" to 55,
+            "300 saat sonra hava nasıl?" to 18000,
+        )
+        for ((text, count) in minutes) assertEquals(LaterTime.FromNow(count), parsed(text).later, text)
+        // The days are asked about, not the three hours.
+        assertEquals(DateReference.Days(DayBound(DateReference.WeekdayNextWeek(2)), DayBound(DateReference.WeekdayNextWeek(1))),
+            parsed("Önümüzdeki hafta 3 saatlik bir yürüyüş var, hava nasıl olur?").date)
+        assertEquals(DateReference.Days(null, DayBound(DateReference.InDays(3))), parsed("Yetmiş iki saat içinde yağmur yağar mı?").date)
+        assertEquals(null, parsed("30 saat boyunca yağmur yağdı, ne zaman diner?").date)
+        // No forecast has the humidity of the hours to come.
+        assertTrue("şu an nem" in ask(10, snapshot(10), "Önümüzdeki 12 saatte nem kaç?")[0])
+    }
+
+    /** The day of the question before is kept, but "3 saat sonra" always counts from now. */
+    @Test fun aFollowUpAfterTheHoursFromNow() {
+        val answers = listOf(
+            Triple(22, listOf("36 saat sonra yağmur var mı?", "Peki öğlen?"), "Pazartesi öğle saatlerinde yağış beklenmiyor."),
+            Triple(15, listOf("36 saat sonra yağmur var mı?", "Peki sabah?"), "Pazartesi sabah yağış beklenmiyor."),
+            Triple(10, listOf("48 saat sonra yağmur var mı?", "Peki 3 saat sonra?"), "Bugün saat 13.00 civarında yağış beklenmiyor."),
+            Triple(10, listOf("48 saat sonra yağmur var mı?", "Peki 3 saat içinde?"), "Önümüzdeki 3 saatte yağış beklenmiyor."),
+            Triple(3, listOf("Önümüzdeki 24 saatte yağmur var mı?", "Peki gece?"), "Cumartesi gecesi yağmur bekleniyor."),
+            Triple(3, listOf("23 saat sonra yağmur var mı?", "Peki gece?"), "Cumartesi gecesi yağmur bekleniyor."),
+            Triple(15, listOf("Önümüzdeki 24 saatte yağmur var mı?", "Peki sabah?"), "Yarın sabah yağış beklenmiyor."),
+            Triple(15, listOf("Önümüzdeki 24 saatte yağmur var mı?", "Peki akşam?"), "Bu akşam yağış beklenmiyor."),
+            Triple(22, listOf("Önümüzdeki 24 saatte yağmur var mı?", "Peki akşam?"), "Yarın akşam yağış beklenmiyor."),
+            Triple(10, listOf("Önümüzdeki 3 saatte yağmur var mı?", "Peki 24 saat?"), "Bu gece saat 03.00 civarında yağmur bekleniyor."),
+            Triple(10, listOf("Önümüzdeki 3 saatte yağmur var mı?", "Ya on iki saatte?"), "Önümüzdeki 12 saatte yağış beklenmiyor."),
+        )
+        for ((hour, texts, answer) in answers) {
+            val s = snapshot(hour).with(WeatherCondition.RAIN, 27..27)
+            assertEquals(answer, ask(hour, s, *texts.toTypedArray(), minute = 10).first(), "$hour $texts")
+        }
+    }
+
+    /** "48 saat sonra Ankara'ya gidiyorum" is a trip on that day. */
+    @Test fun theDayOfATripSomeHoursFromNow() {
+        val now = TestClock.date(hour = 15, minute = 10)
+        val trips = listOf(
+            "48 saat sonra Ankara'ya gidiyorum, hava nasıl olur?" to DateReference.InDays(2),
+            "3 saat sonra Ankara'ya gidiyorum, hava nasıl olur?" to DateReference.Today,
+            "Yarın Ankara'ya gidiyorum, hava nasıl olur?" to DateReference.Tomorrow,
+        )
+        for ((text, day) in trips) {
+            val talk = ConversationManager()
+            val query = talk.interpret(text, now)
+            assertEquals(WeatherTopic.TRAVEL, query.topic, text)
+            assertEquals(day, query.tripDate(now, TestClock.istanbul), text)
+            // "Peki akşam?" is still about that day.
+            assertEquals(day, talk.interpret("Peki akşam?", now).tripDate(now, TestClock.istanbul), text)
+        }
+    }
+
+    /** Hours counted from now name no day: the place and the question of the conversation stay. */
+    @Test fun theHoursToComeAreAskedAboutTheSamePlace() {
+        val now = TestClock.date(hour = 14, minute = 10)
+        for (text in listOf(
+            "Önümüzdeki 3 saatte yağar mı?",
+            "3 saat içinde yağmur yağar mı?",
+            "12 saat boyunca yağar mı?",
+            "24 saat içinde kar yağar mı?",
+            "Önümüzdeki 48 saatte yağar mı?",
+            "48 saat sonra yağar mı?",
+            "24 saat?",
+            "5 saat boyunca yolda olacağım, yağmur yağar mı?",
+        )) {
+            val talk = ConversationManager()
+            talk.interpret("Ankara'da yağmur var mı?", now)
+            val query = talk.interpret(text, now)
+            assertEquals("Ankara", query.province?.name, text)
+            assertEquals(if (" kar " in text) WeatherTopic.SNOW else WeatherTopic.RAIN, query.topic, text)
+        }
+        val talk = ConversationManager()
+        talk.interpret("Yağmur ne zaman duracak?", now)
+        assertEquals(WeatherTopic.RAIN_TIMING, talk.interpret("2 saat içinde mi?", now).topic)
+        // A day that is named begins anew.
+        talk.interpret("Ankara'da yağmur var mı?", now)
+        assertNull(talk.interpret("Yarın yağmur var mı?", now).province)
+    }
+
+    /** How long something takes does not say when it is. */
+    @Test fun howLongItTakesIsNotWhen() {
+        for (text in listOf(
+            "Saat beşte iki saat boyunca maçımız var, yağmur yağar mı?",
+            "Saat yedide 90 dakika boyunca maç var, yağmur yağar mı?",
+            "Altıda çıkıp 2 saat boyunca yürüyeceğiz, yağmur yağar mı?",
+            "Haftaya 2 saat boyunca maçımız var, yağmur yağar mı?",
+            "Önümüzdeki hafta 2 saat boyunca yürüyeceğiz, yağmur yağar mı?",
+            "Bu hafta her gün 2 saat boyunca yürüyeceğim, yağmur yağar mı?",
+            "Önümüzdeki günlerde 1 saat boyunca koşmayı düşünüyorum, yağmur var mı?",
+            "Her gün 1 saat boyunca yürüyorum, bugün yağmur var mı?",
+            "Önümüzdeki 1 saatte çıkacağım, şemsiye alayım mı?",
+            "2 saat içinde yola çıksam yolda yağmur olur mu?",
+            "2 saat içinde maçım var, yağmur yağar mı?",
+            "1 saat içinde maç başlıyor, yağmur yağar mı?",
+            "İşten çıkınca 2 saat boyunca halı sahadayız, yağmur yağar mı?",
+            "Okuldan sonra 2 saat boyunca parkta olacağız, yağmur yağar mı?",
+            "2 saat boyunca dersim var, çıkışta yağmur yağar mı?",
+            "Misafir gelecek, 2 saat balkonda oturacağız, üşür müyüz?",
+        )) assertNull(parsed(text).later, text)
+        for ((text, hour) in listOf("Saat 5'te 2 saat boyunca maçımız var, yağmur yağar mı?" to 17, "18'de 1 saat boyunca koşacağım, yağmur var mı?" to 18)) {
+            assertEquals(DayPart.Hour(hour), parsed(text).dayPart, text)
+        }
+        for (text in listOf(
+            "Önümüzdeki 2 saatte koşacağım, yağmur yağar mı?",
+            "Önümüzdeki 3 saat dışarıdayım, yağmur yağar mı?",
+            "2 saat içinde yağmur başlar, değil mi?",
+            "3 saat boyunca yürüyeceğim, yağmur yağar mı?",
+            "Misafir geldiğinde gelecek 3 saatte yağmur var mı?",
+        )) assertEquals(DayPart.Span(0, 24), parsed(text).dayPart, text)
+        fun after(hour: Int, vararg texts: String): Pair<DateReference, DayPart?> {
+            val talk = ConversationManager()
+            return texts.map { talk.interpret(it, TestClock.date(hour = hour, minute = 10), TestClock.istanbul) }.last().let { it.date to it.dayPart }
+        }
+        assertEquals(DateReference.Tomorrow to null, after(22, "Yarın pikniğe gideceğiz, hava nasıl?", "3 saat boyunca dışarıda olacağız, yağmur yağar mı?"))
+        assertEquals(DateReference.Today to DayPart.Hour(19), after(14, "Akşam 7'de maç var, yağmur yağar mı?", "Peki 2 saat boyunca yağar mı?"))
+        assertEquals(DateReference.Tomorrow to null, after(14, "Yarın yürüyüşe çıkacağım, yağmur var mı?", "Peki 2 saat yürüsem ıslanır mıyım?"))
+        assertEquals(DateReference.Tomorrow to DayPart.Hour(8), after(14, "Yarın sabah 8'de çıkacağım, yağmur var mı?", "Peki 1 saat erken çıksam ıslanır mıyım?"))
+        assertEquals(DateReference.Today to DayPart.Hour(0), after(14, "48 saat sonra yola çıkacağım, yağmur var mı?", "Peki 3 saat boyunca yağar mı?"))
+    }
+
+    /** The hours, the night and the sun after "36 saat sonra" are those of the day it named. */
+    @Test fun afterAnHourOfAnotherDay() {
+        val answers = listOf(
+            Triple(23, listOf("36 saat sonra yağmur var mı?", "Peki 2'de?"), "Pazartesi saat 14.00 civarında yağış beklenmiyor."),
+            Triple(15, listOf("40 saat sonra yağmur var mı?", "Peki 8'de?"), "Pazartesi saat 08.00 civarında yağış beklenmiyor."),
+            Triple(15, listOf("28 saat sonra yağmur var mı?", "Peki 9'da?"), "Yarın saat 21.00 civarında yağış beklenmiyor."),
+            Triple(15, listOf("48 saat sonra yağmur var mı?", "Peki sabah?", "Peki 8'de?"), "Pazartesi saat 08.00 civarında yağış beklenmiyor."),
+            Triple(15, listOf("40 saat sonra yağmur var mı?", "Peki öğlene kadar?"), "Pazartesi öğlene kadar yağış beklenmiyor."),
+            Triple(10, listOf("36 saat sonra yağmur var mı?", "Peki gece?"), "Yarın gece yağış beklenmiyor."),
+            Triple(10, listOf("40 saat sonra yağmur var mı?", "Peki gece?"), "Yarın gece yağış beklenmiyor."),
+            Triple(10, listOf("3 saat sonra yağmur var mı?", "Peki gece?"), "Bu gece yağmur bekleniyor."),
+            Triple(22, listOf("Sabah yağmur var mı?", "Peki gece?"), "Bu gece yağmur bekleniyor."),
+        )
+        for ((hour, texts, answer) in answers) {
+            val s = snapshot(hour).with(WeatherCondition.RAIN, 27..27)
+            assertEquals(answer, ask(hour, s, *texts.toTypedArray(), minute = 10).first(), "$hour $texts")
+        }
+        // "Ne zaman yağacak?" goes on with the next rain, whatever hours were asked about.
+        val rainy = snapshot(18).with(WeatherCondition.RAIN, 34..36)
+        for (text in listOf("Önümüzdeki 3 saatte yağmur var mı?", "48 saat sonra yağmur var mı?")) {
+            assertEquals(ask(18, rainy, "Yağmur ne zaman yağacak?", minute = 10), ask(18, rainy, text, "Peki ne zaman yağacak?", minute = 10), text)
+        }
+        assertTrue(ask(15, snapshot(15), "48 saat sonra hava nasıl?", "Güneş kremi lazım mı?", minute = 10)[0].startsWith("Pazartesi "))
+    }
+
+    /** 36 hours from ten in the morning end on the next day, from three in the afternoon on the one after it. */
+    @Test fun theDayTheHoursToComeEndOn() {
+        for ((hour, count, days) in listOf(Triple(10, 36, 1), Triple(15, 36, 2), Triple(1, 30, 1), Triple(0, 48, 2), Triple(23, 25, 2))) {
+            assertEquals(
+                DateReference.Days(null, DayBound(DateReference.InDays(days))),
+                WeatherQueryParser(weekday = 7, hour = hour).parse("Önümüzdeki $count saatte kar yağar mı?").date, "$hour $count",
+            )
+        }
+    }
+
+    /** Past midnight an hour that was asked about first does not take the next question to another day or night. */
+    @Test fun pastMidnightAFollowUpAfterAnHourFromNow() {
+        val answers = listOf(
+            Triple(5, listOf("20 saat sonra yağmur var mı?", "Sabah yağmur var mı?"), "Bu sabah yağış beklenmiyor."),
+            Triple(3, listOf("24 saat sonra yağmur var mı?", "Peki akşam?"), "Bu akşam yağış beklenmiyor."),
+            Triple(0, listOf("Yarım saat sonra yağmur var mı?", "Peki gece?"), "Bu gece yağış beklenmiyor."),
+            Triple(0, listOf("2 saat sonra yağmur var mı?", "Gece 3'te yağmur var mı?"), "Bu gece saat 03.00 civarında yağış beklenmiyor."),
+            Triple(1, listOf("Saat 2'de yağmur var mı?", "Peki gece?"), "Bu gece yağış beklenmiyor."),
+            Triple(4, listOf("16 saat sonra yağmur var mı?", "Peki gece?"), "Cumartesi gecesi yağmur bekleniyor."),
+            Triple(5, listOf("30 saat sonra yağmur var mı?", "Peki akşam?"), "Pazar akşam yağış beklenmiyor."),
+            Triple(15, listOf("48 saat sonra yağmur var mı?", "Peki akşam?"), "Pazartesi akşam yağış beklenmiyor."),
+        )
+        for ((hour, texts, answer) in answers) {
+            val s = snapshot(hour).with(WeatherCondition.RAIN, 27..27)
+            assertEquals(answer, ask(hour, s, *texts.toTypedArray(), minute = 10).first(), "$hour $texts")
+        }
+    }
+
+    /** Past midnight the night to come is not "bu gece", and the rain in it is the next day's. */
+    @Test fun pastMidnightTheNightToComeIsNamed() {
+        val s = snapshot(1).with(WeatherCondition.RAIN, 26..27)
+        fun answer(text: String, hour: Int = 1): String = ask(hour, s, text, minute = 10).joinToString(" ")
+        assertTrue("Pazar saat 02.00 ile 04.00 arasında şemsiye" in answer("22 ile 06 arası şemsiye lazım mı?"))
+        assertTrue(" Saat 02.00 ile 04.00 arasında şemsiye" in answer("22 ile 06 arası şemsiye lazım mı?", 15))
+        val weather = answer("22 ile 06 arası hava nasıl?")
+        assertTrue(weather.startsWith("Cumartesi gecesi saat 22.00 ile 06.00 arasında "), weather)
+        assertTrue("Pazar saat 02.00 civarında yağmur bekleniyor" in weather, weather)
+        assertTrue(answer("22 ile 06 arası hava nasıl?", 15).startsWith("Bu gece saat 22.00 ile 06.00 arasında "))
+        val late = ask(1, s, "Akşam hava nasıl?", "Peki gece yarısından sonra hava nasıl?", minute = 10)[0]
+        assertTrue(late.startsWith("Cumartesi gece yarısından sonra "), late)
+    }
+
     /** Rain of the next day says so, also after rain in the small hours that was called "gece" only. */
     @Test fun rainOfTheNextDayIsNotTakenForTodays() {
-        for ((hour, day) in listOf(1 to "Pazar", 8 to "yarın")) {
+        for ((hour, days) in listOf(1 to "Pazar saat 02.00 ile 04.00 arasında ve saat", 8 to "Gece saat 02.00 ile 04.00 arasında ve yarın saat")) {
             val s = snapshot(hour).with(WeatherCondition.RAIN, 19..20, 26..27, 37..40)
             val text = ask(hour, s, "Bu akşam 6'dan yarın akşam 6'ya kadar yağmur var mı?", minute = 10).joinToString(" ")
-            assertTrue("Gece saat 02.00 ile 04.00 arasında ve $day saat 13.00 ile 17.00 arasında yine yağmur bekleniyor." in text, text)
+            assertTrue("$days 13.00 ile 17.00 arasında yine yağmur bekleniyor." in text, text)
         }
     }
 
