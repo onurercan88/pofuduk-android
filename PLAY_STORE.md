@@ -34,7 +34,7 @@ Pofuduk, hava durumunu sana Türkçe anlatan sevimli bir bulut arkadaş.
 
 Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyarıları kendi tahmininden asla üretmez; resmi uyarılar için MGM'nin sayfasına yönlendirir.
 
-Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap.
+Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap; kabartma: NOAA ETOPO 2022.
 
 ## Release notes (tr-TR, max 500 characters)
 **1.0.26 (28), kapalı test**

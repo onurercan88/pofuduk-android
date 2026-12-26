@@ -3,6 +3,7 @@
 *.cmd text eol=crlf
 *.jar binary
 *.png binary
+*.webp binary
 *.tflite binary
 *.bin binary
 *.m4a binary

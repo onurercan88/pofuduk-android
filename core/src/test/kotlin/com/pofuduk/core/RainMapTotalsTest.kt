@@ -2,6 +2,7 @@ package com.pofuduk.core
 
 import com.pofuduk.core.model.HourlyForecast
 import com.pofuduk.core.model.WeatherCondition
+import com.pofuduk.core.rainmap.RainMapFrame
 import com.pofuduk.core.rainmap.RainMapTotals
 import java.time.Instant
 import kotlin.test.Test
@@ -150,5 +151,15 @@ class RainMapTotalsTest {
         assertEquals(start.plusSeconds(3 * 3600L), RainMapTotals.window(starts, 99, wholeMap = false)?.second)
         assertEquals(start.plusSeconds(1 * 3600L), RainMapTotals.window(starts, -5, wholeMap = false)?.second)
         assertEquals(null, RainMapTotals.window(emptyList(), 0, wholeMap = false))
+    }
+
+    @Test
+    fun `a period counts from the running hour`() {
+        val now = start.plusSeconds(3600 + 1500)
+        fun hours(count: Int) = start.plusSeconds(count * 3600L)
+        assertEquals(hours(1) to hours(4), RainMapTotals.window(RainMapFrame(hours(-2), 6), now))
+        assertEquals(hours(4) to hours(10), RainMapTotals.window(RainMapFrame(hours(4), 6), now))
+        assertEquals(hours(3) to hours(4), RainMapTotals.window(RainMapFrame(hours(-2), 6), hours(4).minusSeconds(1)))
+        assertEquals(null, RainMapTotals.window(RainMapFrame(hours(-2), 6), hours(4)), "it is over")
     }
 }

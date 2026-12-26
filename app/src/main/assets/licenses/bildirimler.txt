@@ -20,6 +20,13 @@ MapLibre Native ve MapLibre Gestures: haritayı çizen kütüphaneler.
 MapLibre contributors, MapTiler.com, Mapbox, github.com/maplibre
 BSD 2-Clause Lisansı
 
+Kıyı çizgisi: OpenStreetMap verisinden türetildi (osmdata.openstreetmap.de, sadeleştirilmiş kara poligonları).
+© OpenStreetMap katkıda bulunanlar, openstreetmap.org/copyright
+Open Database License (ODbL) 1.0, opendatacommons.org/licenses/odbl/1-0
+
+Kabartma: ETOPO 2022, NOAA National Centers for Environmental Information, doi.org/10.25921/fd45-gt74
+Kamu malı.
+
 Yazı tipi
 
 Nunito: The Nunito Project Authors, github.com/googlefonts/nunito

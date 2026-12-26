@@ -241,7 +241,7 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                             HourlyCard(state)
                             // Like iOS: only where the published images reach (Turkey and its surroundings), not for Düsseldorf.
                             if (state.snapshot?.place?.coordinate?.let(com.pofuduk.core.rainmap.RainMap.coverage::contains) != false) {
-                                EntryCard("🗺️", "Yağış Haritası", "Yağmur ve kar saat saat nereye gidiyor?", viewModel::openRainMap)
+                                EntryCard("🗺️", "Yağış Haritası", "Yağmur ve kar çevrende nereye gidiyor?", viewModel::openRainMap)
                             }
                             TomorrowCard(state)
                             // Tomorrow's advice right under tomorrow's weather; today's is one tap away ("Bugün").

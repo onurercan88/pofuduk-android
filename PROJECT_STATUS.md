@@ -247,6 +247,19 @@ Updated: 2026-11-20
 - [x] 912 core tests green (4 opt-in skipped). Emulator (debug `--ez rainMap true`): rain, snow, 24 h, dark, font 1.5 checked (before the review fixes).
       Stable emulator: `-no-window -gpu host` (`swiftshader_indirect` crashed within minutes). Not tried on a phone
 
+## Done (rain map like a printed map, 2026-12-26; not in a build yet)
+- [x] Owner: make it look like a precipitation map they had seen, with a wider circle. Opens with 6-hour periods ("6 saatlik",
+      four of them and "24 saatin toplamı"); "Saat saat" keeps the player and the slider. Rain blue, sleet green, snow purple
+      in six steps with numbers, thin outlines, relief, shore, a dashed 150 km circle, scale, "K", and sentences on where and
+      when it is widest and heaviest (`core/rainmap/RainMapSurroundings`, same words as iOS). Always the light map
+- [x] Data: `v2/hours.json`, `v2/periods.json` of the iOS repo's `rain-map` branch (areas, not pictures); relief and shore are
+      assets (`app/src/main/assets/rainmap`, 2.9 MB, made by the iOS repo's `rain-map-base.yml`)
+- [x] Independent review, confirmed and fixed: period buttons cut off at font size 1.15–1.3, hardly any map with the phone on its
+      side, an ended period that said "Yağış beklenmiyor" while the screen stayed open (now read again on return to the app), a
+      circle partly outside the data (Lefkoşa) spoke for all of it, the files were read on the main thread
+- [x] Same sentences as iOS for the 81 provinces at nine times of a real forecast. Emulator (`-gpu host`; SwiftShader draws
+      neither names nor dashes): real and sample data, both views, total, dark, font 1.3 / 1.5 / 2.0, on its side. Not tried on a phone
+
 ## Done (wider "Pofuduk'a sor" + asking about a date, 2026-12-11; uncommitted, not released)
 - [x] The question half of iOS 8281b60 (2026-12-06) had been missed: new topics (feels like, humidity, sunrise/sunset,
       fog), greeting/thanks, "anlayamadım" instead of a guessed overview, a follow-up keeps the topic, suggestion chips

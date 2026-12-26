@@ -3,6 +3,7 @@ package com.pofuduk.core.rainmap
 import com.pofuduk.core.model.HourlyForecast
 import com.pofuduk.core.model.WeatherCondition
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -10,8 +11,8 @@ import kotlin.math.roundToInt
  * "Toplam yağış" under the rain map: the rain (millimetres) and snow (centimetres) that the hourly forecast of one
  * place adds up to over a window of hours.
  *
- * It is the place's own forecast (Apple Weather / Open-Meteo), not a reading of the map's picture: the map's images
- * carry colours only, no amounts, so the two can differ a little.
+ * It is the place's own forecast (Apple Weather / Open-Meteo), not a reading of the map, which comes from another model:
+ * the two can differ a little.
  */
 object RainMapTotals {
     /** Open-Meteo's own ratio: 7 cm of fresh snow hold 10 mm of water. Real snow varies a lot, so the text says "yaklaşık". */
@@ -46,13 +47,22 @@ object RainMapTotals {
     }
 
     /**
-     * The hours the totals add up, from the running hour (the first image) to the end of the shown one: "up to the hour on
-     * the slider" ([wholeMap] false) or all the hours of the map. Null without images.
+     * The hours the totals add up, from the running hour (the first frame) to the end of the shown one: "up to the hour on
+     * the slider" ([wholeMap] false) or all the hours of the map. Null without frames.
      */
     fun window(frameStarts: List<Instant>, shownIndex: Int, wholeMap: Boolean): Pair<Instant, Instant>? {
         val first = frameStarts.firstOrNull() ?: return null
         val last = if (wholeMap) frameStarts.size - 1 else shownIndex.coerceIn(0, frameStarts.size - 1)
         return first to frameStarts[last].plusSeconds(3600)
+    }
+
+    /**
+     * What is left of a period: a place's forecast has no hours before the running one. Null when it is over (the
+     * screen stayed open): "no rain expected" would be wrong.
+     */
+    fun window(period: RainMapFrame, now: Instant): Pair<Instant, Instant>? {
+        val running = now.truncatedTo(ChronoUnit.HOURS)
+        return if (running < period.end) maxOf(period.start, running) to period.end else null
     }
 
     /** One line per kind of precipitation, rain first: "Yaklaşık 4 mm yağmur", "Yaklaşık 3 cm kar"; one line when dry. */
