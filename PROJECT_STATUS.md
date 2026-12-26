@@ -358,7 +358,7 @@ Updated: 2026-11-20
       (100 %; only warning: native debug symbols); release APK checked on the emulator only
 - [x] 1.0.14 (code 15; number-ending sentences read right) published on the closed track 2026-12-10 (only warning:
       native debug symbols); release APK speaks on the emulator, not heard
-- [ ] 1.0.15 (code 16; look closer to iOS) sent for review on the closed track 2026-12-10 (100 %, tr-TR notes from
+- [x] 1.0.15 (code 16; look closer to iOS) sent for review on the closed track 2026-12-10 (100 %, tr-TR notes from
       `PLAY_STORE.md`; only warning: native debug symbols); release APK checked on the emulator only
 - [x] 1.0.16 (code 17; rain map, umbrella advice, "Yarın" order): signed bundle built 2026-12-11 (20.6 MB; upload key,
       16 KB pages ok). Rebuilt the same day with the date question and "Pofuduk'a sor" changes above; release APK of
@@ -497,15 +497,13 @@ Updated: 2026-11-20
       `Briefing.onceKnown`). Someone who updates knows him already. Tried on the emulator: new user, second opening, update,
       sound off, replay before and after the place is known
 - [ ] Travel abroad: Android Geocoder gives no time zone → Turkey-only search for now
-- [ ] Alarms are cleared by the system on reboot/force-stop; future ones come back with the next refresh, a due one in that gap is lost
-- [ ] Emulator location fix took ~20 s when the last fix was old; measure on a real phone (fused provider)
+- [x] Alarms are planned again after a restart (`BOOT_COMPLETED`, `NotificationScheduler.restore`)
 - [ ] Voice recognition itself not verified (emulator has no Turkish language pack / host mic) — check on a real phone
 - [x] Parser (same as iOS, 2026-12-24): "yolculuğa", "yolcuyum" and "yola çıkıyorum" are travel questions too, and never a place
       name. In 1.0.23
 - [ ] Not tested by hand yet: offline/failed screen, denied-permission → settings → resume path, Android 8–11 (requestSingleUpdate path)
-- [ ] Cold start on the emulator took several seconds right after boot (Play updates running); measure on a real device in A2
 - [ ] If the TTS engine restarts mid-briefing (e.g. engine update), speech stops and subtitles stay on the last sentence — consider rebinding/retry
-- [ ] Phases A2–A7 (ROADMAP.md)
+- [x] Phases A2–A7 (ROADMAP.md)
 - [x] A6: WeatherKit proxy (`proxy/weatherkit-worker`, 9 Node tests) + Apple Weather provider/cross-check in core
       (25 tests), attribution UI; verified on the emulator against the Worker code with a fake Apple upstream
       (primary + fallback/cross-check paths)
