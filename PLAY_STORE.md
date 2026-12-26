@@ -40,7 +40,7 @@ Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: De
 **1.0.27 (31), kapalı test**
 Kulaklığını çıkarınca ya da telefonun çalınca Pofuduk artık susuyor; "Devam et" dersen kaldığı cümleden sürdürüyor. O konuşurken arkadaki müzik kısılıyor.
 
-Yolculuk ekranında yurt dışındaki şehirleri de arayabilirsin.
+Seyahat ekranında yurt dışındaki şehirleri de arayabilirsin.
 
 İnternet yokken açtıysan, bağlantın gelince hava kendiliğinden yükleniyor.
 
