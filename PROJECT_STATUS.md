@@ -424,6 +424,10 @@ Updated: 2026-11-20
       install, Trabzon: 6 hours, total, hour by hour; no crash), not on a phone. Uploaded by the owner, sent to
       Google review for the closed track on 2026-12-26 16:39 (36.8 MB per phone, no device lost; the same advice about debug
       symbols). **Code 29 is used up.** The public release of 1.0.26 waits for the owner's trial and word.
+- [ ] 1.0.26 (code 30; code 29 plus the realistic voice in the quiz and the games): signed bundle built 2026-12-26 (55.7 MB,
+      SHA-256 `02716a90…`; `:core:test` 1406, 0 failed, 4 skipped). Release APK checked on the emulator (Sky World, star game,
+      Hava Macerası; the quiz in the debug build; no crash), not on a phone. Right after the emulator's boot, with the machine
+      still busy, the voice came late twice and the phone's voice took over; four openings after that were all in time. Not uploaded yet.
 - [x] 2026-12-26 (after code 28, in code 29): a second independent check found older mistakes, fixed here and on iOS.
       "36 / 48 saat sonra" was answered with today's weather; "önümüzdeki 12 saatte" and "3 saat içinde" with what is left of
       today, so rain at 02.00 was missed in the evening. Now the hours are read up to ten days ahead and a span goes on past
