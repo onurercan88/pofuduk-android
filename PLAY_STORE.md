@@ -37,7 +37,7 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap; kabartma: NOAA ETOPO 2022.
 
 ## Release notes (tr-TR, max 500 characters)
-**1.0.27 (31), kapalı test**
+**1.0.27 (32), kapalı test (31 ile aynı not; "Ne Giysem?" cümlesi düzeldi)**
 Kulaklığını çıkarınca ya da telefonun çalınca Pofuduk artık susuyor; "Devam et" dersen kaldığı cümleden sürdürüyor. O konuşurken arkadaki müzik kısılıyor.
 
 Seyahat ekranında yurt dışındaki şehirleri de arayabilirsin.

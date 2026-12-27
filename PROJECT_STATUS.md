@@ -434,6 +434,9 @@ Updated: 2026-11-20
       `:core:test` 1422, 0 failed, 4 skipped). Release APK checked on the emulator (fresh install without a connection, connection
       back, a call, trip to Delhi; no crash), not on a phone. Uploaded by the owner, sent to Google
       review for the closed track on 2026-12-26 22:49 (36.9 MB per phone, no device lost; the same advice about debug symbols). Open to the closed testers since 23:26. **Code 31 is used up.**
+- [ ] 1.0.27 (code 32): 31 plus the "Ne Giysem?" fix. Signed bundle built 2026-12-27 (55.7 MB, SHA-256 `9c32dc51…`; the core is that
+      of `5789825`, `:core:test` 1423, 0 failed, 4 skipped). Release APK installed over 31 on the emulator ("3 ile 6 derece arasında",
+      no crash), not on a phone. Not uploaded yet.
 - [x] 2026-12-26 (after code 28, in code 29): a second independent check found older mistakes, fixed here and on iOS.
       "36 / 48 saat sonra" was answered with today's weather; "önümüzdeki 12 saatte" and "3 saat içinde" with what is left of
       today, so rain at 02.00 was missed in the evening. Now the hours are read up to ten days ahead and a span goes on past
@@ -513,7 +516,7 @@ Updated: 2026-11-20
       - Settings: no switch for MGM warnings (nothing is ever sent), true privacy sentence, videos named in "Verilerimi sil".
       - Emulator: all of the above and denied permission → settings → back. Needs a phone: headphones and Bluetooth, a real call.
 - [x] After code 31 (2026-12-27, also on iOS): "Ne Giysem?" said "13 ile 13 derece arasında" late in the day and "-3" below zero;
-      now "13 derece civarında" and "eksi 3" (`TurkishFormatting.temperatureRange`, shared with Maç Günü). In the next bundle.
+      now "13 derece civarında" and "eksi 3" (`TurkishFormatting.temperatureRange`, shared with Maç Günü). In code 32.
 - [x] Alarms are planned again after a restart (`BOOT_COMPLETED`, `NotificationScheduler.restore`)
 - [ ] Voice recognition itself not verified (emulator has no Turkish language pack / host mic) — check on a real phone
 - [x] Parser (same as iOS, 2026-12-24): "yolculuğa", "yolcuyum" and "yola çıkıyorum" are travel questions too, and never a place
