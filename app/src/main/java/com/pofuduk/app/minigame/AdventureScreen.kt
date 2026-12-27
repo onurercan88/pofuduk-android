@@ -337,7 +337,7 @@ internal fun AdventureSpokenText(
             append(text)
         } else {
             append(text.substring(0, start))
-            withStyle(SpanStyle(background = palette.highlight.copy(alpha = 0.55f))) { append(text.substring(start, end)) }
+            withStyle(SpanStyle(background = palette.spokenMark)) { append(text.substring(start, end)) }
             append(text.substring(end))
         }
     }
@@ -471,7 +471,7 @@ private fun Hud(controller: WeatherAdventureController, state: WeatherAdventureU
                 }
             }
             Chip("Puan: ${state.score}") {
-                Canvas(Modifier.size(15.dp)) { starIcon(Color(0.8f, 0.52f, 0f)) }
+                Canvas(Modifier.size(15.dp)) { starIcon(Color(0.70f, 0.44f, 0f)) }
                 Number("${state.score}", 28)
             }
             Chip(if (state.hasShield) "Kalkan: var" else "Kalkan: yok") {

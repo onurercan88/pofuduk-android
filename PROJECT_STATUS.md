@@ -309,7 +309,7 @@ Updated: 2026-11-20
 - [x] Giggles after a tap in the same voice (owner chose sample 1, 2026-12-24): five recordings (59 KB, made by
       `tools/voice/laughs.py` of the iOS repository). Emulator: quick taps, speech starting over a giggle, leaving the app. Not in 1.0.21
 - [x] A phone that is too slow is remembered (2026-12-24, both platforms): after 5 such launches in a row the voice is no longer
-      tried until the user switches it off and on. Before, every launch could begin with up to 2.5 s of waiting. Not in 1.0.21
+      tried until the user switches it off and on. Before, every launch could begin with up to 2.5 s of waiting (since 2026-12-27 up to 8 s while the model is being loaded). Not in 1.0.21
 - [ ] Try it on a real arm64 phone (speed, sound, Bluetooth). Before a public release: LiteRT's notice lists a GPLv2 entry
       ("Google Runtime Environment", LiteRT issue #13466); the shipped libraries need only Android's own ones and have no glibc symbols.
       2026-12-25: Google has only answered "we will investigate"
@@ -434,9 +434,10 @@ Updated: 2026-11-20
       `:core:test` 1422, 0 failed, 4 skipped). Release APK checked on the emulator (fresh install without a connection, connection
       back, a call, trip to Delhi; no crash), not on a phone. Uploaded by the owner, sent to Google
       review for the closed track on 2026-12-26 22:49 (36.9 MB per phone, no device lost; the same advice about debug symbols). Open to the closed testers since 23:26. **Code 31 is used up.**
-- [ ] 1.0.27 (code 32): 31 plus the "Ne Giysem?" fix. Signed bundle built 2026-12-27 (55.7 MB, SHA-256 `9c32dc51…`; the core is that
-      of `5789825`, `:core:test` 1423, 0 failed, 4 skipped). Release APK installed over 31 on the emulator ("3 ile 6 derece arasında",
-      no crash), not on a phone. Not uploaded yet.
+- [ ] 1.0.27 (code 32): 31 plus the "Ne Giysem?" fix, readable texts and the longer wait for his own voice (all 2026-12-27, below).
+      Signed bundle built 2026-12-27 13:35 (55.7 MB, SHA-256 `efa135f1…`; `:core:test` 1425, 0 failed, 4 skipped). Release APK
+      installed over an earlier 32 on the emulator (opened four times, light, night; no crash, no fallback to the phone's voice),
+      not on a phone. Not uploaded yet.
 - [x] 2026-12-26 (after code 28, in code 29): a second independent check found older mistakes, fixed here and on iOS.
       "36 / 48 saat sonra" was answered with today's weather; "önümüzdeki 12 saatte" and "3 saat içinde" with what is left of
       today, so rain at 02.00 was missed in the evening. Now the hours are read up to ten days ahead and a span goes on past
@@ -517,6 +518,13 @@ Updated: 2026-11-20
       - Emulator: all of the above and denied permission → settings → back. Needs a phone: headphones and Bluetooth, a real call.
 - [x] After code 31 (2026-12-27, also on iOS): "Ne Giysem?" said "13 ile 13 derece arasında" late in the day and "-3" below zero;
       now "13 derece civarında" and "eksi 3" (`TurkishFormatting.temperatureRange`, shared with Maç Günü). In code 32.
+- [x] 2026-12-27, also on iOS, in code 32: all screens measured for unreadable texts in the light, dark and night look. Fixed: the word
+      being spoken (dark look), date and "Hissedilen" on the sky, the light storm sky, status bar icons, the laugh and thinking
+      bubbles, the warning triangle, star game countdown, map scale, lightning, progress bars. Left, all small: see the iOS notes.
+- [x] 2026-12-27, owner: the phone's voice said "Günaydın", the new one spoke only after a refresh. The model was still being
+      loaded, and after 2.5 s the phone's voice began. Now he waits up to 8 s for the model (`VoiceRun.LOAD_PATIENCE`; games 2.5 s), and
+      a phone that always needs longer is remembered. `VoiceCheckActivity` on the emulator, model loaded in 4 s: his own voice
+      after 4.7 s (in a game the phone's voice after 2.5 s). In code 32, not tried on a phone.
 - [x] Alarms are planned again after a restart (`BOOT_COMPLETED`, `NotificationScheduler.restore`)
 - [ ] Voice recognition itself not verified (emulator has no Turkish language pack / host mic) — check on a real phone
 - [x] Parser (same as iOS, 2026-12-24): "yolculuğa", "yolcuyum" and "yola çıkıyorum" are travel questions too, and never a place

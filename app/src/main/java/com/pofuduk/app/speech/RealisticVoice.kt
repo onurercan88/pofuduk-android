@@ -51,7 +51,10 @@ class RealisticVoice(
 ) {
     /** Called on a thread of this class. */
     interface Sink {
-        /** A game or the quiz draws a lot meanwhile: coming late there says nothing about the phone, only that screen draws its conclusion. */
+        /**
+         * A game or the quiz draws a lot meanwhile: coming late there says nothing about the phone, only that screen draws its
+         * conclusion. It also goes on meanwhile, so nothing waits there for a model that is still being loaded.
+         */
         val judgesPhone: Boolean get() = true
 
         /** The voice was too slow for [Sink], or the player stood still: at most once in a [speak]. */
@@ -380,7 +383,7 @@ class RealisticVoice(
         private fun perform(began: Long): Boolean {
             var waitingSince = began
             while (!isOver) {
-                when (val step = synchronized(lock) { order.next(secondsSince(waitingSince)) }) {
+                when (val step = synchronized(lock) { order.next(secondsSince(waitingSince), isLoading = sink.judgesPhone && graphs == null) }) {
                     VoiceRun.Step.Wait ->
                         if (written == 0L) synchronized(lock) { if (!isOver) lock.wait(BLOCK_MILLIS) } else if (!silence(BLOCK)) return false
                     is VoiceRun.Step.Play -> {
@@ -416,6 +419,9 @@ class RealisticVoice(
 
         private fun isLate() {
             Log.i(TAG, "Realistic voice late")
+            // Began while the model was loading: this launch goes on trying; after VoiceGuard's slow launches in a row nothing waits
+            // any more.
+            if (!isFair && wasTooSlow && position == 0L && sink.judgesPhone) changing { remember { tooSlow() } }
             if (wasLate || !isFair) return
             wasLate = true
             sink.onLate()

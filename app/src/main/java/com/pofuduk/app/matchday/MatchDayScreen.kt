@@ -280,7 +280,7 @@ private fun Sources(report: MatchDayReport) {
 
 @Composable
 private fun Credit(text: String) = Text(
-    text, color = LocalPalette.current.inkSecondary, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
+    text, color = LocalPalette.current.ink, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
     modifier = Modifier.padding(top = 4.dp),
 )
 

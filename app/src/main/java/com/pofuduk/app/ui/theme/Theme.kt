@@ -22,6 +22,10 @@ data class PofudukPalette(
     val surfaceStroke: Color,
     val accent: Color,
     val highlight: Color,
+    /** Behind the word being spoken, and the advice chips in the dark look: paler there, because the letters on it are light. */
+    val spokenMark: Color,
+    /** Deleting, leaving a round, a wrong answer. */
+    val danger: Color,
     val isDark: Boolean,
 )
 
@@ -36,6 +40,8 @@ val LightPalette = PofudukPalette(
     surfaceStroke = Color.White.copy(alpha = 0.9f),
     accent = rgb(0.36, 0.32, 0.82),
     highlight = rgb(1.0, 0.86, 0.45),
+    spokenMark = rgb(1.0, 0.86, 0.45, 0.55),
+    danger = rgb(0.70, 0.07, 0.09),
     isDark = false,
 )
 
@@ -48,6 +54,8 @@ val DarkPalette = PofudukPalette(
     surfaceStroke = Color.White.copy(alpha = 0.12f),
     accent = rgb(0.67, 0.64, 1.0),
     highlight = rgb(0.98, 0.80, 0.35),
+    spokenMark = rgb(0.98, 0.80, 0.35, 0.35),
+    danger = rgb(1.0, 0.55, 0.52),
     isDark = true,
 )
 
@@ -71,7 +79,7 @@ fun warningColor(level: WarningLevel): Color = when (level) {
 fun backgroundGradient(theme: WeatherTheme, dark: Boolean): List<Color> = when (theme) {
     WeatherTheme.SUNNY -> if (dark) listOf(rgb(0.16, 0.18, 0.38), rgb(0.36, 0.26, 0.42)) else listOf(rgb(1.0, 0.89, 0.70), rgb(0.80, 0.88, 1.0))
     WeatherTheme.RAINY -> if (dark) listOf(rgb(0.10, 0.14, 0.26), rgb(0.18, 0.24, 0.38)) else listOf(rgb(0.74, 0.82, 0.95), rgb(0.86, 0.88, 0.97))
-    WeatherTheme.STORMY -> if (dark) listOf(rgb(0.08, 0.08, 0.16), rgb(0.22, 0.18, 0.32)) else listOf(rgb(0.55, 0.58, 0.72), rgb(0.76, 0.74, 0.86))
+    WeatherTheme.STORMY -> if (dark) listOf(rgb(0.08, 0.08, 0.16), rgb(0.22, 0.18, 0.32)) else listOf(rgb(0.58, 0.61, 0.75), rgb(0.76, 0.74, 0.86))
     WeatherTheme.SNOWY -> if (dark) listOf(rgb(0.14, 0.18, 0.30), rgb(0.26, 0.30, 0.44)) else listOf(rgb(0.88, 0.94, 1.0), rgb(0.97, 0.97, 1.0))
     WeatherTheme.CLOUDY -> if (dark) listOf(rgb(0.14, 0.15, 0.24), rgb(0.24, 0.25, 0.36)) else listOf(rgb(0.84, 0.86, 0.94), rgb(0.94, 0.92, 0.97))
     WeatherTheme.WINDY -> if (dark) listOf(rgb(0.10, 0.18, 0.26), rgb(0.20, 0.30, 0.38)) else listOf(rgb(0.76, 0.92, 0.94), rgb(0.88, 0.90, 1.0))

@@ -69,6 +69,7 @@ import com.pofuduk.app.character.rememberReduceMotion
 import com.pofuduk.app.minigame.AdventureButton
 import com.pofuduk.app.minigame.AdventureFeedback
 import com.pofuduk.app.minigame.AdventureSpokenText
+import com.pofuduk.app.ui.theme.LightPalette
 import com.pofuduk.app.ui.theme.LocalPalette
 import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.skyworld.SkyGame
@@ -278,7 +279,7 @@ private fun WaterPiece(stage: WaterStage) {
         drawCircle(Color.White.copy(alpha = 0.92f), r, c)
         when (stage) {
             WaterStage.EVAPORATION -> {
-                val orange = Color(0.95f, 0.55f, 0.10f)
+                val orange = Color(0.76f, 0.38f, 0f)
                 drawCircle(orange, r - 1.5f * u, c, style = Stroke(3 * u))
                 drawCircle(orange, 7 * u, c)
                 for (ray in 0 until 8) {
@@ -380,7 +381,7 @@ private fun DrawScope.condensation(stage: WaterStage, done: Int) {
     for ((dx, dy) in listOf(-4f to 2f, 5f to -3f, 1f to 6f, -1f to -5f)) {
         drawCircle(Color(0.45f, 0.33f, 0.22f), 3 * u, Offset(center.x + dx * u, center.y + dy * u))
     }
-    drawLabel("toz", center.x, center.y + w * 0.12f, 13.sp.toPx(), Color.White)
+    drawLabel("toz", center.x, center.y + w * 0.12f, 13.sp.toPx(), LightPalette.ink)
 }
 
 private fun DrawScope.cloudForming(stage: WaterStage, done: Int) {

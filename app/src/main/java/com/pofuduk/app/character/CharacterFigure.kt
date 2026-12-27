@@ -432,7 +432,7 @@ private fun DrawScope.drawMoodDecorations(mood: CharacterMood, time: Double) {
         CharacterMood.THINKING -> {
             drawRoundRect(Color.White.copy(alpha = 0.9f), Offset(141f, 19.5f), Size(54f, 21f), CornerRadius(10.5f, 10.5f))
             for (i in 0 until 3) {
-                val a = 0.35 + 0.65 * max(0.0, sin(time * 5 - i * 0.8))
+                val a = 0.75 + 0.25 * max(0.0, sin(time * 5 - i * 0.8))
                 drawCircle(accent.copy(alpha = a.toFloat()), 3.5f, Offset(156f + i * 12f, 30f))
             }
         }
@@ -446,6 +446,8 @@ private fun DrawScope.drawMoodDecorations(mood: CharacterMood, time: Double) {
         }
         CharacterMood.SURPRISED -> drawExclamation(Offset(170f, 36f), accent)
         CharacterMood.WARNING -> {
+            // On the drawn sun and the light skies orange alone can hardly be seen.
+            drawCircle(Color(0.10f, 0.11f, 0.20f), 19f, Offset(172f, 36f))
             val tri = Path().apply { moveTo(172f, 22f); lineTo(185f, 46f); lineTo(159f, 46f); close() }
             drawPath(tri, Color(0xFFFF9500))
             drawLine(Color.White, Offset(172f, 30f), Offset(172f, 38f), 3f, StrokeCap.Round)

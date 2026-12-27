@@ -314,7 +314,7 @@ private fun DrawScope.lightning(hazard: StormHazardView, field: StormFieldProjec
             val pulse = if (reducesMotion) 1f else (0.85 + 0.15 * sin(time * 14)).toFloat()
             val spotTop = Offset(gx - half, gy - half * 0.42f)
             val spotSize = Size(half * 2, half * 0.84f)
-            val strength = (0.25 + 0.4 * hazard.warningProgress).toFloat()
+            val strength = (0.6 + 0.2 * hazard.warningProgress).toFloat()
             drawOval(Color(1f, 0.86f, 0.30f).copy(alpha = strength), spotTop, spotSize)
             drawOval(
                 Color.White, Offset(spotTop.x - 4 * u * pulse, spotTop.y - 2 * u * pulse),

@@ -89,7 +89,7 @@ class VoiceCheckActivity : Activity() {
         }
     }
 
-    private class Heard : RealisticVoice.Sink {
+    private class Heard(override val judgesPhone: Boolean = true) : RealisticVoice.Sink {
         val calls = StringBuilder()
         val at = ArrayList<Long>()
         val end = CountDownLatch(1)
@@ -110,10 +110,16 @@ class VoiceCheckActivity : Activity() {
         }
         val sentences = listOf("Merhaba, ben Pofuduk.", "Ankara'da şu an 6 derece.", "Yarın görüşürüz!")
 
-        fun case(name: String, expected: String, usable: Boolean, before: (Int) -> Unit = {}, act: (RealisticVoice, Heard) -> Unit = { _, _ -> }) {
+        fun case(
+            name: String, expected: String, usable: Boolean, before: (Int) -> Unit = {}, loading: Long = 0, inGame: Boolean = false,
+            act: (RealisticVoice, Heard) -> Unit = { _, _ -> },
+        ) {
             File(own.noBackupFilesDir, "voice-guard").delete()
-            val voice = RealisticVoice(own) { c: Context, packed -> Meddling(LiteRtVoiceGraphs(c.assets, packed, 4), before) }
-            val heard = Heard().also { it.lastIndex = sentences.lastIndex }
+            val voice = RealisticVoice(own) { c: Context, packed ->
+                Thread.sleep(loading)
+                Meddling(LiteRtVoiceGraphs(c.assets, packed, 4), before)
+            }
+            val heard = Heard(judgesPhone = !inGame).also { it.lastIndex = sentences.lastIndex }
             val started = SystemClock.elapsedRealtime()
             voice.speak(sentences.map(SpokenWords::spoken), 0, 1.0, heard)
             act(voice, heard)
@@ -127,6 +133,10 @@ class VoiceCheckActivity : Activity() {
         }
 
         case("all well", "start0 done0/3 start1 done1/5 start2 done2/2", usable = true)
+        // Opening the app: he waits for his own voice instead of greeting in the phone's.
+        case("slow loading", "start0 done0/3 start1 done1/5 start2 done2/2", usable = true, loading = 4_000)
+        case("slow loading in a game", "fallback0", usable = true, loading = 4_000, inGame = true)
+        case("loading without end", "fallback0", usable = true, loading = 9_000)
         case("slow start", "fallback0", usable = true, before = { Thread.sleep(3_500) })
         case("slow second sentence", "start0 done0/3 fallback1", usable = true, before = { if (it == 2) Thread.sleep(6_000) })
         case("error in the first sentence", "fallback0", usable = false, before = { error("broken") })

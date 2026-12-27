@@ -1,5 +1,7 @@
 package com.pofuduk.core.speech.voice
 
+import com.pofuduk.core.engine.CharacterPersonalityEngine
+import com.pofuduk.core.provider.WeatherError
 import com.pofuduk.core.speech.SpokenWords
 import com.pofuduk.core.speech.voice.VoiceRun.Step
 import kotlinx.serialization.Serializable
@@ -240,6 +242,31 @@ class RealisticVoiceTest {
         second.played(1)
         assertEquals(Step.Wait, second.next(1.4))
         assertEquals(Step.System(2, late = true), second.next(1.5))
+    }
+
+    @Test fun runWaitsForTheModel() {
+        val run = VoiceRun(2)
+        assertEquals(Step.Wait, run.next(2.6, isLoading = true))
+        assertEquals(Step.Wait, run.next(5.0, isLoading = true))
+        assertEquals(Step.Wait, run.next(7.4), "loaded at 5: now the sentence has its own time")
+        assertEquals(Step.System(0, late = true), run.next(7.5))
+        run.rendered(0)
+        run.played(0)
+        assertEquals(Step.System(1, late = true), run.next(1.5, isLoading = true), "only before the first one")
+        val never = VoiceRun(1)
+        assertEquals(Step.Wait, never.next(7.9, isLoading = true))
+        assertEquals(Step.System(0, late = true), never.next(8.0, isLoading = true))
+    }
+
+    /** What he says at once when the app opens without a forecast or a place. */
+    @Test fun theVoiceKnowsTheWordsForNoForecast() {
+        val personality = CharacterPersonalityEngine()
+        val texts = WeatherError.entries.flatMap { personality.unavailableBriefing(it.turkishExplanation).sentences } +
+            personality.locationNeededBriefing(introducing = true).sentences
+        for (text in texts) {
+            val pieces = VoiceChunker.pieces(SpokenWords.spoken(text).text, VoicePlayback.modelSpeed(1.0))
+            assertTrue(pieces.isNotEmpty() && pieces.all { VoiceAlphabet.ids(it.text) != null }, text)
+        }
     }
 
     @Test fun health() {

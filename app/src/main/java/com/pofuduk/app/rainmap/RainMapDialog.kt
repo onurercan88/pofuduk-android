@@ -31,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +44,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -60,14 +58,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pofuduk.app.AppClock
 import com.pofuduk.app.character.rememberReduceMotion
+import com.pofuduk.app.ui.DialogBarIcons
 import com.pofuduk.app.ui.PillButton
 import com.pofuduk.app.ui.PofudukIcons
 import com.pofuduk.app.ui.RoundIconButton
@@ -122,7 +119,7 @@ fun RainMapDialog(
         onDismissRequest = close,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        BarIcons(dark = palette.isDark)
+        DialogBarIcons(dark = palette.isDark)
         Column(
             Modifier
                 .fillMaxSize()
@@ -214,19 +211,6 @@ fun RainMapDialog(
                     Notes(loaded, totals, stale = totals != null && forecastStale)
                 }
             }
-        }
-    }
-}
-
-/** The status and navigation bars sit on the page colour, so their symbols follow it (dark on white, light on dark). */
-@Composable
-private fun BarIcons(dark: Boolean) {
-    val view = LocalView.current
-    SideEffect {
-        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = !dark
-            isAppearanceLightNavigationBars = !dark
         }
     }
 }

@@ -196,7 +196,7 @@ private fun DrawScope.drawLayer(layer: ChartLayer, days: List<LongRangeChartDay>
                 val value = layer.value(day) ?: continue
                 val top = y(value.toDouble())
                 val base = y(0.0)
-                val color = if (day.dayNumber > 7) layer.color.copy(alpha = layer.color.alpha * 0.45f) else layer.color
+                val color = if (day.dayNumber > 7) layer.color.copy(alpha = layer.color.alpha * 0.70f) else layer.color
                 drawRect(color, Offset(x(day.dayNumber) - width / 2, top), androidx.compose.ui.geometry.Size(width, max(1f, base - top)))
             }
         }

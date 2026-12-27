@@ -441,7 +441,7 @@ private fun Controls(session: StarCatcherSession) {
 private fun Overlay(session: StarCatcherSession, onExit: () -> Unit) {
     when (session.stage) {
         SkyRoundStage.INTRO -> Box(Modifier.fillMaxSize(), Alignment.Center) { IntroCard(session, onExit) }
-        SkyRoundStage.COUNTDOWN -> session.countdownLabel?.let { SkyCountdown(it) }
+        SkyRoundStage.COUNTDOWN -> session.countdownLabel?.let { SkyCountdown(it, onLightSky = true) }
         SkyRoundStage.PAUSED -> Box(Modifier.fillMaxSize(), Alignment.Center) { SkyPauseCard({ session.resume() }, onExit) }
         SkyRoundStage.FINISHED -> if (session.result != null) Box(Modifier.fillMaxSize(), Alignment.Center) { ResultCard(session, onExit) }
         SkyRoundStage.PLAYING -> Unit

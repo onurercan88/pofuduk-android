@@ -3,6 +3,7 @@ package com.pofuduk.app.home
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.shape.CircleShape
 import com.pofuduk.app.share.ClipDialog
+import com.pofuduk.app.ui.ActivityBarIcons
 import com.pofuduk.app.ui.InfoBadge
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -184,6 +185,7 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
     val adventure by viewModel.adventure.state.collectAsStateWithLifecycle()
     PofudukTheme(forceDark = theme == WeatherTheme.NIGHT) {
         val palette = LocalPalette.current
+        ActivityBarIcons(dark = palette.isDark)
         // The mini game takes the character's place (and the room of the cards below) on this screen.
         if (adventure.isPanelOpen) {
             Box(
@@ -236,7 +238,7 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                     when (val load = state.loadState) {
                         is LoadState.NeedsLocation -> LocationPromptCard(load.prompt, askLocation, openSettings, viewModel::openLocationPicker)
                         is LoadState.Failed -> FailedCard(load.reason, viewModel::refresh, viewModel::openLocationPicker)
-                        LoadState.Loading -> Text("Hava durumuna bakıyorum…", color = palette.inkSecondary)
+                        LoadState.Loading -> Text("Hava durumuna bakıyorum…", color = palette.ink)
                         LoadState.Loaded -> {
                             HourlyCard(state)
                             // Like iOS: only where the published images reach (Turkey and its surroundings), not for Düsseldorf.
@@ -376,10 +378,10 @@ private fun Header(state: HomeUiState, onToggleSound: () -> Unit, onChangePlace:
                 )
                 // Tapping the name changes the place.
                 if (canChange) {
-                    Icon(PofudukIcons.ChevronDown, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(14.dp))
+                    Icon(PofudukIcons.ChevronDown, contentDescription = null, tint = palette.ink, modifier = Modifier.size(14.dp))
                 }
             }
-            Text(TurkishFormatting.longDate(AppClock.now(), zone), color = palette.inkSecondary, fontSize = 14.sp)
+            Text(TurkishFormatting.longDate(AppClock.now(), zone), color = palette.ink, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                 if (state.demoScenario != null) InfoBadge("Örnek veri")
                 if (state.isStale) InfoBadge("Güncel olmayabilir")
@@ -575,7 +577,7 @@ private fun TemperatureHero(state: HomeUiState) {
                 TurkishFormatting.conditionName(c.condition, c.isDay).capitalizedFirstTurkish(),
                 color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
             )
-            Text("Hissedilen ${TurkishFormatting.shortTemperature(c.feelsLike)}", color = palette.inkSecondary, fontSize = 14.sp)
+            Text("Hissedilen ${TurkishFormatting.shortTemperature(c.feelsLike)}", color = palette.ink, fontSize = 14.sp)
         }
     }
     val read = Modifier.semantics(mergeDescendants = true) {}
@@ -603,7 +605,7 @@ private fun AdviceCard(advice: List<String>) {
                 Text(
                     it, color = palette.ink, fontSize = 14.sp,
                     modifier = Modifier
-                        .background(palette.highlight.copy(alpha = 0.45f), RoundedCornerShape(50))
+                        .background(if (palette.isDark) palette.spokenMark else palette.highlight.copy(alpha = 0.45f), RoundedCornerShape(50))
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
@@ -702,11 +704,14 @@ private fun Footer(state: HomeUiState, matchCardSource: WeatherSnapshot?, onDemo
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 16.dp)) {
         if (snapshot != null) ForecastSource(snapshot, snapshot.place.timeZone)
         if (matchCardSource != null) {
-            Text(MatchDayTexts.CARD_SOURCE, color = palette.inkSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            Text(MatchDayTexts.CARD_SOURCE, color = palette.ink, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             ForecastSource(matchCardSource, ZoneId.systemDefault())
         }
         TextButton(onClick = { onDemo(if (state.demoScenario == null) Scenario.SUNNY else null) }, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(if (state.demoScenario == null) "Örnek verilerle göster" else "Canlı tahmine dön", color = palette.accent)
+            Text(
+                if (state.demoScenario == null) "Örnek verilerle göster" else "Canlı tahmine dön",
+                color = palette.ink, textDecoration = TextDecoration.Underline,
+            )
         }
     }
 }
@@ -717,10 +722,10 @@ fun ForecastSource(snapshot: WeatherSnapshot, clockZone: ZoneId) {
     val palette = LocalPalette.current
     val time = TurkishFormatting.clockTime(snapshot.retrievedAt, clockZone)
     if (snapshot.source == WeatherDataSource.DEMO) {
-        Text("Kaynak: örnek veri — gerçek bir tahmin değil.", color = palette.inkSecondary, fontSize = 12.sp)
+        Text("Kaynak: örnek veri — gerçek bir tahmin değil.", color = palette.ink, fontSize = 12.sp)
         return
     }
-    Text("Tahmin: ${snapshot.source.attribution} · $time itibarıyla", color = palette.inkSecondary, fontSize = 12.sp)
+    Text("Tahmin: ${snapshot.source.attribution} · $time itibarıyla", color = palette.ink, fontSize = 12.sp)
     if (snapshot.source == WeatherDataSource.APPLE_WEATHER) {
         AppleWeatherAttribution(isPrimarySource = true, modifier = Modifier.padding(top = 4.dp))
     } else if (snapshot.source == WeatherDataSource.OPEN_METEO) {
@@ -737,7 +742,7 @@ fun OpenMeteoLink(text: String) {
     val uri = LocalUriHandler.current
     Text(
         text,
-        color = LocalPalette.current.accent, fontSize = 12.sp, textDecoration = TextDecoration.Underline,
+        color = LocalPalette.current.ink, fontSize = 12.sp, textDecoration = TextDecoration.Underline,
         modifier = Modifier
             .heightIn(min = 48.dp)
             .clickable(role = Role.Button) { uri.openUri("https://open-meteo.com/") }

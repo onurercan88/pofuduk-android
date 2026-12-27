@@ -18,6 +18,8 @@ class VoiceRun(sentences: Int, private val first: Int = 0) {
 
     private val states = Array(sentences) { State.WAITING }
     private var current = first
+    /** How much of the waiting went by with loading. */
+    private var loading = 0.0
 
     fun rendered(i: Int) = set(i, State.RENDERED)
     fun failed(i: Int) = set(i, State.FAILED)
@@ -25,13 +27,17 @@ class VoiceRun(sentences: Int, private val first: Int = 0) {
     fun played(i: Int) { current = maxOf(current, i + 1) }
     fun mayRender(i: Int): Boolean = i in states.indices && i in current..current + PREFETCH
 
-    /** @param waited seconds since `speak()`, or since the pause after the sentence before; not while in the background. */
-    fun next(waited: Double): Step = when {
-        current >= states.size -> Step.Done
-        states[current] == State.RENDERED -> Step.Play(current)
-        states[current] == State.FAILED -> Step.System(current, late = false)
-        waited >= (if (current == first) START_PATIENCE else GAP_PATIENCE) -> Step.System(current, late = true)
-        else -> Step.Wait
+    /**
+     * @param waited seconds since `speak()`, or since the pause after the sentence before; not while in the background.
+     * @param isLoading the model is not there yet, and there is time to wait for it.
+     */
+    fun next(waited: Double, isLoading: Boolean = false): Step {
+        if (current >= states.size) return Step.Done
+        if (states[current] == State.RENDERED) return Step.Play(current)
+        if (states[current] == State.FAILED) return Step.System(current, late = false)
+        if (isLoading) loading = minOf(waited, LOAD_PATIENCE)
+        val patience = if (current > first) GAP_PATIENCE else if (isLoading) LOAD_PATIENCE else loading + START_PATIENCE
+        return if (waited >= patience) Step.System(current, late = true) else Step.Wait
     }
 
     companion object {
@@ -39,6 +45,12 @@ class VoiceRun(sentences: Int, private val first: Int = 0) {
         const val START_PATIENCE = 2.5
         const val GAP_PATIENCE = 1.5
         const val STALL_PATIENCE = 1.0
+
+        /**
+         * Seconds to wait for a model that is still being loaded; [START_PATIENCE] begins after that. Opening the app often leads
+         * to a word at once (a stored forecast, no connection), and he should not greet in the other voice because of it.
+         */
+        const val LOAD_PATIENCE = 8.0
 
         /** Sentences rendered ahead of the one being heard. */
         const val PREFETCH = 2

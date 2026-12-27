@@ -80,6 +80,7 @@ import com.pofuduk.app.minigame.AdventureButton
 import com.pofuduk.app.minigame.AdventureFeedback
 import com.pofuduk.app.minigame.AdventureSpokenText
 import com.pofuduk.app.minigame.PortraitWhileShown
+import com.pofuduk.app.ui.DialogBarIcons
 import com.pofuduk.app.ui.theme.LocalPalette
 import com.pofuduk.app.ui.theme.PofudukTheme
 import com.pofuduk.core.model.CharacterMood
@@ -133,6 +134,8 @@ fun SkyWorldHost(hub: SkyWorldHub?, isLoading: Boolean, feedback: AdventureFeedb
             dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
         ),
     ) {
+        // Every sky here is light, also at night, but not the storm's.
+        DialogBarIcons(dark = hub?.session is StormEscapeSession)
         if (hub != null) SkyWorldScreen(hub, feedback) else SkyWorldLoading()
     }
 }
@@ -243,7 +246,7 @@ private fun TopBar(hub: SkyWorldHub) {
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val done = hub.world.dailyTasks().count { it.isDone }
-            Pill("${progress.totalStars} yıldız", "${progress.totalStars}", { glyphStar(Color(0.8f, 0.52f, 0f)) }) { hub.sheet = SkyWorldSheet.BADGES }
+            Pill("${progress.totalStars} yıldız", "${progress.totalStars}", { glyphStar(Color(0.70f, 0.44f, 0f)) }) { hub.sheet = SkyWorldSheet.BADGES }
             Pill("Seviye ${progress.level}. Sonraki seviye ${hub.nextLevelAt} yıldızda.", "Seviye ${progress.level}", { glyphLevel(palette.accent) }) { hub.sheet = SkyWorldSheet.BADGES }
             Pill("${progress.badges.size} rozet, toplam ${SkyBadge.entries.size}", "${progress.badges.size}/${SkyBadge.entries.size}", { glyphBadge(palette.accent) }) { hub.sheet = SkyWorldSheet.BADGES }
             Pill("Bugünün mini görevleri", "$done/${SkyDailyTask.entries.size}", { glyphChecklist(palette.ink) }) { hub.sheet = SkyWorldSheet.DAILY }

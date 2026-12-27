@@ -66,7 +66,7 @@ fun SubtitleCard(state: HomeUiState, onStop: () -> Unit, onTogglePause: () -> Un
         val text = buildAnnotatedString {
             if (range != null && range.location + range.length <= sentence.length) {
                 append(sentence.substring(0, range.location))
-                withStyle(SpanStyle(background = palette.highlight.copy(alpha = 0.6f), color = palette.ink)) {
+                withStyle(SpanStyle(background = palette.spokenMark, color = palette.ink)) {
                     append(sentence.substring(range.location, range.location + range.length))
                 }
                 append(sentence.substring(range.location + range.length))

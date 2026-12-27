@@ -3,6 +3,10 @@ package com.pofuduk.app.ui
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import android.graphics.BlurMaskFilter
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -23,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -48,6 +53,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -58,6 +64,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import com.pofuduk.app.ui.theme.LocalPalette
 
 /** Springs down a little while pressed (iOS SquishButtonStyle). */
@@ -71,7 +79,7 @@ fun Modifier.squish(interaction: InteractionSource, pressedScale: Float = 0.92f)
 }
 
 /** The accent, a little lighter at the top (iOS `accent.gradient`). */
-fun accentBrush(accent: Color): Brush = Brush.verticalGradient(listOf(lerp(accent, Color.White, 0.18f), accent))
+fun accentBrush(accent: Color): Brush = Brush.verticalGradient(listOf(lerp(accent, Color.White, 0.10f), accent))
 
 /**
  * Round icon button. Prominent: filled with the accent and lifted by a soft shadow. Compact is for inside a card,
@@ -190,7 +198,39 @@ fun CloseButton(onClick: () -> Unit, modifier: Modifier = Modifier, text: String
             .padding(horizontal = 18.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = palette.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = palette.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/**
+ * The status and navigation bars sit on the page colour, so their symbols follow it (dark on white, light on dark).
+ * For a dialog that reaches under them (`decorFitsSystemWindows = false`); the others leave the dimmed home screen there.
+ */
+@Composable
+fun DialogBarIcons(dark: Boolean) {
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
+}
+
+/**
+ * The same for the activity's window: at night the app is dark on a phone in light mode too. The whole edge-to-edge
+ * setting is made again because up to Android 9 it also colours the navigation bar.
+ */
+@Composable
+fun ActivityBarIcons(dark: Boolean) {
+    val activity = LocalActivity.current as? ComponentActivity ?: return
+    SideEffect {
+        activity.enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.Transparent.toArgb(), Color.Transparent.toArgb()) { dark },
+            // The library's own two colours.
+            navigationBarStyle = SystemBarStyle.auto(Color(0xE6FFFFFF).toArgb(), Color(0x801B1B1B).toArgb()) { dark },
+        )
     }
 }
 

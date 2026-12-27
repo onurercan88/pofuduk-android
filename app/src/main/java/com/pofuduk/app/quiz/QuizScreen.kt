@@ -32,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -123,7 +122,7 @@ fun QuizDialog(controller: QuizController, onClose: () -> Unit) {
                     // True while the question is still being read too, when the countdown has not started.
                     text = { Text("Bu turun puanı kaybolur. Bu pencere süreyi durdurmaz.") },
                     confirmButton = {
-                        TextButton(onClick = { confirmsLeaving = false; onClose() }) { Text("Turdan Çık", color = Color(0xFFD32F2F)) }
+                        TextButton(onClick = { confirmsLeaving = false; onClose() }) { Text("Turdan Çık", color = QuizColors.danger) }
                     },
                     dismissButton = { TextButton(onClick = { confirmsLeaving = false }) { Text("Devam Et") } },
                 )
@@ -255,7 +254,7 @@ private fun QuizHistoryScreen(controller: QuizController, state: QuizUiState, on
             title = { Text("Yarışma geçmişi silinsin mi?") },
             confirmButton = {
                 TextButton(onClick = { confirmsReset = false; controller.resetHistory(); onReset() }) {
-                    Text("Geçmişi Sil", color = Color(0xFFD32F2F))
+                    Text("Geçmişi Sil", color = QuizColors.danger)
                 }
             },
             dismissButton = { TextButton(onClick = { confirmsReset = false }) { Text("Vazgeç") } },

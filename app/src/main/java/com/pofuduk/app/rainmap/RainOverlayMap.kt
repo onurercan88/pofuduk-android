@@ -192,7 +192,11 @@ private val inkColor = androidx.compose.ui.graphics.Color(ink)
 /** The length of a round distance on the map. Always read from the light map, so always dark on white. */
 @Composable
 private fun ScaleBar(scale: MapScale, modifier: Modifier) {
-    Column(modifier.clearAndSetSemantics {}) {
+    Column(
+        modifier.clearAndSetSemantics {}
+            .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+    ) {
         Text("${scale.km} km", color = inkColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         Box(Modifier.width(scale.widthDp.dp).height(5.dp).background(androidx.compose.ui.graphics.Color.White).padding(1.dp).background(inkColor))
     }

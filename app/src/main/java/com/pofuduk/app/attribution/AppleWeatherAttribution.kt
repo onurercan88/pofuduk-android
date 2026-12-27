@@ -78,11 +78,11 @@ fun AppleWeatherAttribution(isPrimarySource: Boolean, modifier: Modifier = Modif
         if (current != null) {
             Image(current, contentDescription = "Apple Weather", contentScale = ContentScale.Fit, modifier = Modifier.height(14.dp))
         } else {
-            Text("Apple Weather", color = palette.inkSecondary, fontSize = 12.sp)
+            Text("Apple Weather", color = palette.ink, fontSize = 12.sp)
         }
         Text(
             if (isPrimarySource) "Diğer veri kaynakları" else "Anlık durum doğrulaması · Diğer veri kaynakları",
-            color = palette.accent, fontSize = 12.sp, textDecoration = TextDecoration.Underline,
+            color = palette.ink, fontSize = 12.sp, textDecoration = TextDecoration.Underline,
             modifier = Modifier
                 .heightIn(min = 48.dp)
                 .clickable(role = Role.Button) { uri.openUri(AppleWeatherAttributionLoader.LEGAL_PAGE) }

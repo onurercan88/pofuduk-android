@@ -97,7 +97,7 @@ import kotlin.math.sin
 object QuizColors {
     val success: Color @Composable get() = pick(Color(0.05f, 0.42f, 0.19f), Color(0.48f, 0.88f, 0.58f))
     val warning: Color @Composable get() = pick(Color(0.60f, 0.32f, 0.0f), Color(1.0f, 0.72f, 0.30f))
-    val danger: Color @Composable get() = pick(Color(0.70f, 0.07f, 0.09f), Color(1.0f, 0.55f, 0.52f))
+    val danger: Color @Composable get() = LocalPalette.current.danger
 
     @Composable
     private fun pick(light: Color, dark: Color) = if (LocalPalette.current.isDark) dark else light
@@ -161,7 +161,7 @@ fun QuizSecondaryButton(
 /** [text] with the word Pofuduk is saying marked (the home screen's marking). */
 @Composable
 fun quizMarked(text: String, word: TextRange?): AnnotatedString {
-    val highlight = LocalPalette.current.highlight.copy(alpha = 0.55f)
+    val highlight = LocalPalette.current.spokenMark
     return buildAnnotatedString {
         append(text)
         if (word != null && word.location >= 0 && word.location + word.length <= text.length) {

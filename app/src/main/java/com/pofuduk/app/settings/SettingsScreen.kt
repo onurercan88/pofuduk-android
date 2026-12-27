@@ -400,7 +400,7 @@ fun SettingsDialog(
                 )
                 LinkRow("Gizlilik politikası") { uri.openUri("https://onurercan88.github.io/pofuduk-android/gizlilik.html") }
                 OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Verilerimi sil", color = Color(0xFFD32F2F))
+                    Text("Verilerimi sil", color = palette.danger)
                 }
             }
 
@@ -427,7 +427,7 @@ fun SettingsDialog(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = false; viewModel.deleteAllData() }) { Text("Verilerimi sil", color = Color(0xFFD32F2F)) }
+                TextButton(onClick = { confirmDelete = false; viewModel.deleteAllData() }) { Text("Verilerimi sil", color = palette.danger) }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Vazgeç") } },
         )

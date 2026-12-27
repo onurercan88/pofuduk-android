@@ -249,9 +249,9 @@ internal fun SkyArcadeHud(
                     }
                 }
                 SkyHudChip("$stars yıldız, $suns $sunWord") {
-                    SkyGlyph { glyphStar(Color(0.8f, 0.52f, 0f)) }
+                    SkyGlyph { glyphStar(Color(0.70f, 0.44f, 0f)) }
                     SkyHudNumber("$stars", 18)
-                    SkyGlyph { glyphSun(Color(1f, 0.50f, 0.10f)) }
+                    SkyGlyph { glyphSun(Color(0.80f, 0.34f, 0f)) }
                     SkyHudNumber("$suns", 18)
                 }
             }
@@ -301,14 +301,15 @@ internal fun AnnounceCaptions(audio: GameAudio) {
     }
 }
 
-/** The big number or word of the countdown. */
+/** The big number or word of the countdown: white, or dark over a light sky. */
 @Composable
-internal fun SkyCountdown(label: String) {
+internal fun SkyCountdown(label: String, onLightSky: Boolean = false) {
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         Text(
             label,
-            fontSize = if (label.length > 2) 54.sp else 96.sp, fontWeight = FontWeight.Black, color = Color.White,
-            style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.35f), blurRadius = 12f)),
+            fontSize = if (label.length > 2) 54.sp else 96.sp, fontWeight = FontWeight.Black,
+            color = if (onLightSky) LocalPalette.current.ink else Color.White,
+            style = TextStyle(shadow = Shadow(if (onLightSky) Color.White else Color.Black.copy(alpha = 0.35f), blurRadius = 12f)),
             maxLines = 1,
             modifier = Modifier.semantics { contentDescription = if (label == "BAŞLA!") "Başla" else label },
         )

@@ -297,7 +297,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         shownPlace = { _state.value.takeIf { it.loadState == LoadState.Loaded && it.demoScenario == null }?.snapshot?.place },
         // Same place: only the badge goes away, a briefing being spoken goes on.
         onSamePlace = { _ -> _state.update { s -> s.copy(snapshot = s.snapshot?.let { it.copy(place = it.place.copy(source = LocationSource.GPS)) }) } },
-        onOtherPlace = { _ -> load(autoSpeak = false, isRetry = true) },
+        // The weather he was about to tell has not begun: he tells the one of the right place instead.
+        onOtherPlace = { _ -> load(autoSpeak = (_state.value.isPreparingSpeech || pendingAutoSpeak) && !holdsNarration, isRetry = true) },
     )
 
     /** "Pofuduk'tan Video Gönder"; null on phones without his voice. */
