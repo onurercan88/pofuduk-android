@@ -429,7 +429,7 @@ private fun FlatWorld(hub: SkyWorldHub, reducesMotion: Boolean) {
                     }
                     .size(tapSize * 2)
                     .clip(CircleShape)
-                    .clickable(onClickLabel = "Pofuduk'a dokun") { hub.tapPofuduk() }
+                    .clickable(null, indication = null, onClickLabel = "Pofuduk'a dokun") { hub.tapPofuduk() }
                     .clearAndSetSemantics {},
             )
         }

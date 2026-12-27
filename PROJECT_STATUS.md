@@ -527,6 +527,8 @@ Updated: 2026-11-20
       loaded, and after 2.5 s the phone's voice began. Now he waits up to 8 s for the model (`VoiceRun.LOAD_PATIENCE`; games 2.5 s), and
       a phone that always needs longer is remembered. `VoiceCheckActivity` on the emulator, model loaded in 4 s: his own voice
       after 4.7 s (in a game the phone's voice after 2.5 s). In code 32, not tried on a phone.
+- [x] After code 32 (2026-12-27): touching Pofuduk showed a grey square behind him (Material ripple), a grey circle in the Sky World
+      square. Gone in both; checked on the emulator with a finger held down. For the next version, not in code 32.
 - [x] Alarms are planned again after a restart (`BOOT_COMPLETED`, `NotificationScheduler.restore`)
 - [ ] Voice recognition itself not verified (emulator has no Turkish language pack / host mic) — check on a real phone
 - [x] Parser (same as iOS, 2026-12-24): "yolculuğa", "yolcuyum" and "yola çıkıyorum" are travel questions too, and never a place

@@ -224,7 +224,8 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                     CharacterView(
                         state.appearance,
                         size = characterSize(),
-                        modifier = Modifier.clickable(onClickLabel = "Pofuduk'a dokun", role = Role.Button) { viewModel.onCharacterTap() },
+                        // No ripple: it would draw a grey square behind him, and he answers a touch himself.
+                        modifier = Modifier.clickable(null, indication = null, onClickLabel = "Pofuduk'a dokun", role = Role.Button) { viewModel.onCharacterTap() },
                     )
                     val invited = adventure.stage == WeatherAdventureStage.INVITATION
                     // It stays through his laugh after "Hadi keşfedelim!", so the weather card does not flash back.
