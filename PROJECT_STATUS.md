@@ -434,10 +434,11 @@ Updated: 2026-11-20
       `:core:test` 1422, 0 failed, 4 skipped). Release APK checked on the emulator (fresh install without a connection, connection
       back, a call, trip to Delhi; no crash), not on a phone. Uploaded by the owner, sent to Google
       review for the closed track on 2026-12-26 22:49 (36.9 MB per phone, no device lost; the same advice about debug symbols). Open to the closed testers since 23:26. **Code 31 is used up.**
-- [ ] 1.0.27 (code 32): 31 plus the "Ne Giysem?" fix, readable texts and the longer wait for his own voice (all 2026-12-27, below).
+- [x] 1.0.27 (code 32): 31 plus the "Ne Giysem?" fix, readable texts and the longer wait for his own voice (all 2026-12-27, below).
       Signed bundle built 2026-12-27 13:35 (55.7 MB, SHA-256 `efa135f1…`; `:core:test` 1425, 0 failed, 4 skipped). Release APK
       installed over an earlier 32 on the emulator (opened four times, light, night; no crash, no fallback to the phone's voice),
-      not on a phone. Not uploaded yet.
+      not on a phone. CI green on `651d2fa` (run 52096062331). Uploaded by the owner, sent to Google review for the closed track on
+      2026-12-27 16:36 (36.9 MB per phone, no device lost; the same advice about debug symbols). **Code 32 is used up.**
 - [x] 2026-12-26 (after code 28, in code 29): a second independent check found older mistakes, fixed here and on iOS.
       "36 / 48 saat sonra" was answered with today's weather; "önümüzdeki 12 saatte" and "3 saat içinde" with what is left of
       today, so rain at 02.00 was missed in the evening. Now the hours are read up to ten days ahead and a span goes on past
