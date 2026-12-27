@@ -439,7 +439,7 @@ Updated: 2026-11-20
       installed over an earlier 32 on the emulator (opened four times, light, night; no crash, no fallback to the phone's voice),
       not on a phone. CI green on `651d2fa` (run 52096062331). Uploaded by the owner, sent to Google review for the closed track on
       2026-12-27 16:33 (36.9 MB per phone, no device lost; the same advice about debug symbols); approved and open to the closed test the same day (seen 17:07). **Code 32 is used up.**
-      Public release on the owner's word: promoted to Production (Türkiye, 100 %), sent to Google review 2026-12-27 17:55.
+      Public release on the owner's word: promoted to Production (Türkiye, 100 %), sent to Google review 2026-12-27 17:55, public since 18:11.
 - [x] 2026-12-26 (after code 28, in code 29): a second independent check found older mistakes, fixed here and on iOS.
       "36 / 48 saat sonra" was answered with today's weather; "önümüzdeki 12 saatte" and "3 saat içinde" with what is left of
       today, so rain at 02.00 was missed in the evening. Now the hours are read up to ten days ahead and a span goes on past

@@ -37,7 +37,7 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap; kabartma: NOAA ETOPO 2022.
 
 ## Release notes (tr-TR, max 500 characters)
-**1.0.27 (32), herkese açık sürüm, 2026-12-27 17.55'te Google incelemesine gönderildi (öncekisi 1.0.26)**
+**1.0.27 (32), herkese açık sürüm, 2026-12-27 18.11'den beri yayında (öncekisi 1.0.26)**
 Uygulamayı açtığında Pofuduk seni kendi sesiyle karşılıyor; sesi hazırlanırken kısa bir an bekliyor.
 Kulaklığını çıkarınca ya da telefonun çalınca susuyor. "Devam et" dersen kaldığı cümleden sürdürüyor.
 Seyahat ekranında yurt dışındaki şehirleri de arayabilirsin.
@@ -54,7 +54,7 @@ Seyahat ekranında yurt dışındaki şehirleri de arayabilirsin.
 
 Yazı boyutun çok büyükse bilgi yarışmasında süre hep ekranda kalıyor, uzun vadeli grafiklerin yazıları birbirine girmiyor.
 
-**1.0.26 (30), herkese açık sürüm, 2026-12-26 20.43'ten beri yayında (öncekisi 1.0.25)**
+**1.0.26 (30), herkese açık sürüm (öncekisi 1.0.25)**
 Yağış Haritası yenilendi: Bulunduğun yerin 150 km çevresini 6 saatlik dilimlerle ya da saat saat izle, yağışın ne zaman ve en çok nereye düşeceğini oku.
 Pofuduk artık yarışmada ve Gökyüzü Meydanı'nda da kendi sesiyle konuşuyor.
 Sorduğun saati ve günü daha iyi anlıyor: "Akşam saat 8'de", "Cumaya kadar yağmur var mı?"
