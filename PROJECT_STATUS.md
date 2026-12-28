@@ -450,9 +450,11 @@ Updated: 2026-11-20
       `:core:test` 1422, 0 failed, 4 skipped). Release APK checked on the emulator (fresh install without a connection, connection
       back, a call, trip to Delhi; no crash), not on a phone. Uploaded by the owner, sent to Google
       review for the closed track on 2026-12-26 22:49 (36.9 MB per phone, no device lost; the same advice about debug symbols). Open to the closed testers since 23:26. **Code 31 is used up.**
-- [ ] 1.0.28 (code 33): see "Compared with the iPhone". Signed bundle built 2026-12-28 10:29 from `9d5d5db` (55.8 MB, SHA-256 `2ba66ab4…`, jar
+- [x] 1.0.28 (code 33): see "Compared with the iPhone". Signed bundle built 2026-12-28 10:29 from `9d5d5db` (55.8 MB, SHA-256 `2ba66ab4…`, jar
       verified; `:core:test` 1457, 0 failed, 4 skipped; CI green, run 52248156804). Release APK checked on the emulator (fresh install, own voice at
-      home and in the Sky World after 100 s of silence, no crash), not on a phone. Uploaded 2026-12-28 and saved for the closed track (100 %; only warning: native debug symbols); sent for review 11:50 by the owner (submission 38), available to the testers since 11:59. Play had refused every send before that (HTTP 400, "Precondition check failed", no reason shown), also after the draft was made anew.
+      home and in the Sky World after 100 s of silence, no crash); the owner tried it on a phone. Uploaded 2026-12-28, open to the closed testers since 11:59. **Code 33 is used up.**
+      Public release on the owner's word: sent 12:52 (Türkiye, 100 %), public since 13:03. On this day Play refused every send from Claude's
+      browser pane (HTTP 400, "Precondition check failed", no reason shown); the owner's own click on "Send changes for review" went through.
 - [x] 1.0.27 (code 32): 31 plus the "Ne Giysem?" fix, readable texts and the longer wait for his own voice (all 2026-12-27, below).
       Signed bundle built 2026-12-27 13:35 (55.7 MB, SHA-256 `efa135f1…`; `:core:test` 1425, 0 failed, 4 skipped). Release APK
       installed over an earlier 32 on the emulator (opened four times, light, night; no crash, no fallback to the phone's voice),

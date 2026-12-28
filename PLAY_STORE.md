@@ -37,7 +37,7 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap; kabartma: NOAA ETOPO 2022.
 
 ## Release notes (tr-TR, max 500 characters)
-**1.0.28 (33), kapalı test**
+**1.0.28 (33), herkese açık sürüm, 2026-12-28 13.03'ten beri yayında (öncekisi 1.0.27)**
 Güneş, yağmur ve kar artık Pofuduk'un çevresinde çok daha büyük.
 
 Gökyüzü Meydanı canlandı: adalar sallanıyor, yağmur ve kar yağıyor. Pofuduk seviniyor, dans ediyor, üzülüp toparlanıyor.
@@ -48,7 +48,7 @@ Soru kutusu hep açık: Konum seçmeden de "Ankara'da hava nasıl?" diye sorabil
 
 Sayfayı yenileyince kartlar kaybolmuyor. Seçtiğin yerin saati tarihin yanında yazıyor.
 
-**1.0.27 (32), herkese açık sürüm, 2026-12-27 18.11'den beri yayında (öncekisi 1.0.26)**
+**1.0.27 (32), herkese açık sürüm (öncekisi 1.0.26)**
 Uygulamayı açtığında Pofuduk seni kendi sesiyle karşılıyor; sesi hazırlanırken kısa bir an bekliyor.
 Kulaklığını çıkarınca ya da telefonun çalınca susuyor. "Devam et" dersen kaldığı cümleden sürdürüyor.
 Seyahat ekranında yurt dışındaki şehirleri de arayabilirsin.
