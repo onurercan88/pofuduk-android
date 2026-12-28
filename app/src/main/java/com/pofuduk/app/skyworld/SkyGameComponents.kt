@@ -81,6 +81,7 @@ import com.pofuduk.app.ui.theme.PofudukTheme
 import com.pofuduk.core.model.CharacterAppearance
 import com.pofuduk.core.model.CharacterMood
 import com.pofuduk.core.model.WeatherTheme
+import com.pofuduk.core.skyworld.PofudukPose
 import com.pofuduk.core.skyworld.SkyAccessory
 import com.pofuduk.core.skyworld.SkyGame
 import com.pofuduk.core.skyworld.SkyGameResult
@@ -380,7 +381,12 @@ internal fun SkyRewardLines(reward: SkyRewardOutcome, best: Int, result: SkyGame
                 SkyBody(if (result.score >= goal) SkyWorldTexts.GOAL_REACHED_LINE else SkyWorldTexts.goalRule(goal))
             }
         }
-        reward.newBadges.forEach { SkyBody("Yeni rozet: ${it.displayName}", bold = true) }
+        reward.newBadges.forEach { badge ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SkyGlyph(22) { glyphBadge(badge, palette.accent) }
+                SkyBody("Yeni rozet: ${badge.displayName}", Modifier.weight(1f, fill = false), bold = true)
+            }
+        }
         reward.newAccessories.forEach { SkyBody("Yeni aksesuar: ${it.displayName}", bold = true) }
         if (reward.newAccessories.isNotEmpty()) SkyCaptionText(SkyWorldTexts.WEAR_HINT)
         if (reward.leveledUp) SkyBody("Seviye ${reward.levelAfter}!", bold = true)
@@ -465,6 +471,7 @@ internal fun DrawScope.drawPofudukAt(
     stretchX: Float = 1f,
     stretchY: Float = 1f,
     alpha: Float = 1f,
+    pose: PofudukPose? = null,
 ) {
     val appearance = CharacterAppearance(mood, theme)
     val shown = SkyOutfit.drawn(worn, appearance)
@@ -474,7 +481,7 @@ internal fun DrawScope.drawPofudukAt(
         rotate(rotation, Offset(half, half))
         scale(stretchX, stretchY, Offset(half, half))
         scale(size / 200f, size / 200f, Offset.Zero)
-    }) { drawPofuduk(appearance, time, cloud, showsShadow = false, worn = shown) }
+    }) { drawPofuduk(appearance, time, cloud, showsShadow = false, worn = shown, pose = pose) }
     if (alpha >= 0.99f) {
         draw()
     } else {

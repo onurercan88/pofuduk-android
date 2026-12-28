@@ -6,6 +6,7 @@ import android.media.MediaPlayer
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -26,7 +27,11 @@ import java.util.concurrent.atomic.AtomicInteger
  * main thread, which may be waiting for the callback to end.
  */
 interface SpeechListener {
-    fun onReady(available: Boolean)
+    /**
+     * Whether he can be heard. May come more than once: his own voice does not wait for the phone's.
+     * @param hasPhoneVoice the phone has a Turkish voice; null while its engine is still starting.
+     */
+    fun onReady(available: Boolean, hasPhoneVoice: Boolean?)
     fun onSentenceStart(index: Int)
     /** Character range [start, end) of the word now being spoken, inside sentence [index]. */
     fun onWord(index: Int, start: Int, end: Int)
@@ -71,13 +76,15 @@ class SpeechService(
     private val sound = SpokenSound(context, AudioAttributes.CONTENT_TYPE_SPEECH).apply { onLost = { soundLost() } }
     /** The session [sound] was opened for. */
     private var soundSession = 0
-    /** Marks the message of [expect]. */
+    /** Marks the message of [expect] and of [waitForEngine]. */
     private val watchdog = Any()
     @Volatile private var preferredVoice: String? = preferredVoice
     /** Spoken forms of the current session's sentences (subtitle ↔ spoken word ranges). */
     @Volatile private var spoken: List<SpokenText> = emptyList()
     /** What the realistic voice is saying for this screen. */
     private var sink: RealisticVoice.Sink? = null
+    /** [sink] is silent until [resume]. */
+    private var isPaused = false
     /** A giggle in the realistic voice. */
     private var recording: MediaPlayer? = null
     @Volatile private var ready = false
@@ -90,13 +97,20 @@ class SpeechService(
     private var engine = 0
     /** The engine went away, and the one built since then is not ready. */
     private var isLost = false
+    /** When the engine was asked to start (elapsed milliseconds). */
+    private var engineAskedAt = 0L
+    /** Speaks with the phone's voice, as soon as its engine has started. */
+    private var waiting: (() -> Unit)? = null
     private var tts: TextToSpeech = newEngine()
+
+    init { if (isGame) realistic?.gameOpened(this) }
 
     private fun newEngine(): TextToSpeech {
         val number = ++engine
         ready = false
         isStarted = false
         isTurkishAvailable = false
+        engineAskedAt = SystemClock.elapsedRealtime()
         return TextToSpeech(context) { status ->
             if (number == engine) {
                 ready = status == TextToSpeech.SUCCESS
@@ -106,6 +120,7 @@ class SpeechService(
                     configure()
                 }
                 reportReady()
+                main.post { waiting?.let { speak -> stopWaiting(); speak() } }
             }
         }
     }
@@ -120,9 +135,13 @@ class SpeechService(
     /** Back in the app: the engine may have been missing for a moment, in the middle of its update. */
     fun reviveIfLost() { if (isLost) renewEngine() }
 
-    /** Again whenever the answer may have changed: the realistic voice also speaks on a phone without a Turkish one. */
+    /**
+     * Once at the beginning, and again whenever the answer may have changed: the realistic voice also speaks on a phone without a
+     * Turkish one, and does not wait for the engine. Without it nobody knows until the engine has started.
+     */
     fun reportReady() {
-        if (isStarted) listener.onReady(isTurkishAvailable || usableRealistic() != null) // before that nobody knows
+        val isRealistic = usableRealistic() != null
+        if (isStarted || isRealistic) listener.onReady(isTurkishAvailable || isRealistic, if (isStarted) isTurkishAvailable else null)
     }
 
     private fun usableRealistic(): RealisticVoice? = realistic?.takeIf {
@@ -211,8 +230,9 @@ class SpeechService(
 
     /** After [stop] the sound stays open for a moment, and its loss then says nothing any more. */
     private fun soundLost() {
+        if (soundSession == ASIDE) silence()
         if (session.get() != soundSession) return
-        silence()
+        if (isGame || !pause()) silence() // the games have no "Devam et"
         listener.onInterrupted()
     }
 
@@ -298,7 +318,10 @@ class SpeechService(
             }
             // On the main thread like every other call, so that nothing starts talking just after stop().
             override fun onFallback(from: Int) {
-                main.post { if (session.get() == id && !speakWithPhone(sentences, rate, from, id)) listener.onVoiceLost() }
+                main.post {
+                    // Paused just then: "Devam et" finds nobody to go on, and says the sentence again.
+                    if (session.get() == id && !isPaused && !speakWithPhone(sentences, rate, from, id)) listener.onVoiceLost()
+                }
             }
         }
         this.sink = sink
@@ -307,10 +330,31 @@ class SpeechService(
         return true
     }
 
+    /**
+     * Silent until [resume], which goes on at the same place. Without another word to [listener]. False: the phone's voice cannot do
+     * that, or nothing was heard yet.
+     */
+    fun pause(): Boolean {
+        val speaking = sink ?: return false
+        if (realistic?.pause(speaking) != true) return false
+        isPaused = true
+        sound.closeSoon()
+        return true
+    }
+
+    /** False: nobody can go on after [pause]; the sentence has to be said again. */
+    fun resume(): Boolean {
+        val paused = sink?.takeIf { isPaused } ?: return false
+        isPaused = false
+        if (isScreenReaderOn()) return false
+        openSound(session.get())
+        return (realistic?.resume(paused) == true).also { if (!it) sound.closeSoon() }
+    }
+
     /** Whatever is being said ends, without another word to [listener]. The number of the session that begins. */
     private fun silence(): Int {
         val id = synchronized(session) { session.incrementAndGet() }
-        main.removeCallbacksAndMessages(watchdog)
+        stopWaiting()
         if (ready) tts.stop()
         stopRealistic()
         stopRecording()
@@ -320,10 +364,33 @@ class SpeechService(
     private fun stopRealistic() {
         sink?.let { realistic?.stop(it) }
         sink = null
+        isPaused = false
+    }
+
+    /**
+     * The engine is still starting: [speak] follows as soon as it is there. False when it had its time: it may never come, and then
+     * the text has to do.
+     */
+    private fun waitForEngine(speak: () -> Unit): Boolean {
+        val left = engineAskedAt + ENGINE_PATIENCE_MILLIS - SystemClock.elapsedRealtime()
+        if (left <= 0) return false
+        stopWaiting()
+        waiting = speak
+        HandlerCompat.postDelayed(main, { silence(); sound.closeSoon(); listener.onVoiceLost() }, watchdog, left)
+        return true
+    }
+
+    private fun stopWaiting() {
+        waiting = null
+        main.removeCallbacksAndMessages(watchdog)
     }
 
     private fun speakWithPhone(sentences: List<String>, rate: Double, from: Int, id: Int): Boolean {
         stopRecording() // may have begun while the realistic voice was giving up
+        val isWaiting = !isStarted && waitForEngine {
+            if (!speakWithPhone(sentences, rate, from, id)) listener.onVoiceLost()
+        }
+        if (isWaiting) return true
         if (!ready || !isTurkishAvailable) {
             sound.closeSoon()
             return false
@@ -349,13 +416,20 @@ class SpeechService(
 
     /** A short sound that is not part of a briefing (e.g. a giggle). Never interrupts a briefing. */
     fun speakAside(text: String, rate: Double) {
-        if (realistic?.isSpeaking == true || (ready && tts.isSpeaking)) return
+        if (realistic?.isSpeaking == true || waiting != null || (ready && tts.isSpeaking)) return
         stopRecording()
-        if (usableRealistic() != null && playRecording(text)) return
+        if (usableRealistic() != null && playRecording(text)) return openAside()
         if (!ready || !isTurkishAvailable) return
+        openAside()
         tts.setSpeechRate(rate.toFloat())
         tts.setPitch(pitch)
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "aside")
+    }
+
+    /** Other apps' music is turned down for the giggle, too. */
+    private fun openAside() {
+        openSound(ASIDE)
+        sound.closeSoon(ASIDE_MILLIS)
     }
 
     /** Recorded, so it is heard at once, whether the model is loaded or not. False: there is no recording of [text]. */
@@ -385,10 +459,22 @@ class SpeechService(
     }
 
     fun shutdown() {
+        realistic?.gameClosed(this)
         silence()
         sound.close()
         engine++ // nobody waits for its answer any more
         ready = false
         tts.shutdown()
+    }
+
+    private companion object {
+        /** [soundSession] of a giggle, which is no session. */
+        const val ASIDE = -1
+
+        /** Longer than any giggle. */
+        const val ASIDE_MILLIS = 3_000L
+
+        /** How long the phone's engine may take to start. */
+        const val ENGINE_PATIENCE_MILLIS = 8_000L
     }
 }

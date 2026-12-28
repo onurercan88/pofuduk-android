@@ -23,12 +23,12 @@ class ScreenVoice(context: Context) : WeatherAdventureVoice, SpeechListener {
     @Volatile override var isAvailable: Boolean? = null
         private set
 
-    /** Starts the synthesizer; [QuizSpeechEvent.Ready] follows on the main thread. */
+    /** Starts the synthesizer; [QuizSpeechEvent.Ready] follows on the main thread. "Gerçekçi ses" [isAvailable] at once. */
     fun start(preferences: UserPreferences): ScreenVoice {
         service = SpeechService(
             context, this, preferences.voiceName, preferences.voiceTone.pitchMultiplier,
             context.graph.realisticVoice, preferences.realisticVoice, isGame = true,
-        )
+        ).also { it.reportReady() }
         return this
     }
 
@@ -57,7 +57,7 @@ class ScreenVoice(context: Context) : WeatherAdventureVoice, SpeechListener {
         main.post { if (of == generation) onEvent(event) }
     }
 
-    override fun onReady(available: Boolean) {
+    override fun onReady(available: Boolean, hasPhoneVoice: Boolean?) {
         isAvailable = available
         // Not tied to an utterance: it must arrive even if something was stopped meanwhile.
         main.post { onEvent(QuizSpeechEvent.Ready) }

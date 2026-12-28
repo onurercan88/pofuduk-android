@@ -192,7 +192,7 @@ private fun BadgesSheet(hub: SkyWorldHub) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SkyGlyph(30) { glyphBadge(if (earned) palette.accent else palette.inkSecondary.copy(alpha = 0.5f)) }
+            SkyGlyph(30) { glyphBadge(badge, if (earned) palette.accent else palette.inkSecondary.copy(alpha = 0.5f), inItsColours = earned) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(badge.displayName, color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Note(badge.howToEarn)

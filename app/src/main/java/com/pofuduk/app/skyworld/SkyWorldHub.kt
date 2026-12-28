@@ -1,11 +1,16 @@
 package com.pofuduk.app.skyworld
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.pofuduk.core.skyworld.PofudukAnimation
+import com.pofuduk.core.skyworld.PofudukClipPlayer
+import com.pofuduk.core.skyworld.PofudukPose
 import com.pofuduk.core.skyworld.SkyAccessory
 import com.pofuduk.core.skyworld.SkyBadge
 import com.pofuduk.core.skyworld.SkyDifficulty
+import com.pofuduk.core.skyworld.SkyFlight
 import com.pofuduk.core.skyworld.SkyGame
 import com.pofuduk.core.skyworld.SkyIsland
 import com.pofuduk.core.skyworld.SkyPlayerLevel
@@ -45,6 +50,15 @@ class SkyWorldHub(val world: SkyWorldCoordinator, private val onClose: () -> Uni
     private var started = false
     private var taps = 0
 
+    /** The square's clock in seconds; it stands still while a game covers the square. Read while drawing only. */
+    var squareTime by mutableDoubleStateOf(0.0)
+        private set
+    private val clips = PofudukClipPlayer()
+
+    /** Set by the screen from the system's "remove animations" (together with the player's own switch). */
+    var systemReducesMotion = false
+    val reducesMotion: Boolean get() = systemReducesMotion || progress.reducesCameraMotion
+
     val audio: GameAudio get() = world.audio
     val progress: SkyWorldProgress get() = world.progress
     val isPlaying: Boolean get() = session != null
@@ -65,13 +79,14 @@ class SkyWorldHub(val world: SkyWorldCoordinator, private val onClose: () -> Uni
 
     // Opening and closing
 
-    /** The world opens: Pofuduk greets the player. */
+    /** The world opens: Pofuduk is excited and greets the player. */
     fun begin() {
         if (started) return
         started = true
         audio.prepareEffects()
         val first = !progress.hasSeenWelcome
         world.update { it.copy(hasSeenWelcome = true) }
+        clips.play(PofudukAnimation.EXCITED, 2.4, squareTime)
         audio.say(if (first) SkyWorldTexts.welcome else SkyWorldTexts.welcomeBack)
     }
 
@@ -87,11 +102,38 @@ class SkyWorldHub(val world: SkyWorldCoordinator, private val onClose: () -> Uni
         session?.pause()
     }
 
+    // Pofuduk in the square
+
+    /** One frame of [seconds] on the square. */
+    fun tick(seconds: Double) {
+        squareTime += seconds
+        clips.update(squareTime)
+    }
+
+    /** What he does right now; calmer when the player asked for less movement. Read while drawing. */
+    fun pose(): PofudukPose = clips.pose(squareTime, if (reducesMotion) 0.35 else 1.0)
+
+    /** The voice started or finished: his mouth moves meanwhile. */
+    fun voiceChanged(speaking: Boolean) =
+        clips.rest(if (speaking) PofudukAnimation.TALKING else PofudukAnimation.IDLE, squareTime)
+
+    /** He flies to a chosen island (null: home to the square) and is glad to be there. */
+    private fun fly(to: SkyIsland?) {
+        if (to == selected) return
+        val seconds = SkyFlight.duration(reducesMotion)
+        when {
+            seconds > 0 -> clips.play(PofudukAnimation.FLYING, seconds, PofudukAnimation.HAPPY, 1.2, squareTime)
+            // With reduced motion he is simply there.
+            to != null -> clips.play(PofudukAnimation.HAPPY, 1.6, squareTime)
+        }
+    }
+
     // Islands
 
     /** From the list or a tap on an island: its card opens. */
     fun select(island: SkyIsland) {
         if (isPlaying) return
+        fly(island)
         selected = island
         world.update { it.copy(visited = it.visited + island) }
         audio.say(SkyWorldTexts.islandIntro(island))
@@ -108,12 +150,14 @@ class SkyWorldHub(val world: SkyWorldCoordinator, private val onClose: () -> Uni
         }
 
     fun backToSquare() {
+        fly(null)
         selected = null
         audio.say(SkyWorldTexts.backToSquare)
     }
 
     fun tapPofuduk() {
         if (isPlaying || sheet != null) return
+        clips.play(TAP_CLIPS[taps % TAP_CLIPS.size], 1.8, squareTime)
         taps += 1
         audio.say(listOf(SkyWorldTexts.praise[taps % SkyWorldTexts.praise.size]))
     }
@@ -142,11 +186,19 @@ class SkyWorldHub(val world: SkyWorldCoordinator, private val onClose: () -> Uni
 
     /** The game's "Meydana dön": the island card is still there. */
     fun leaveGame() {
+        val won = session?.wasCompleted
         val played = session?.wasStarted ?: false
         session = null
         audio.stopSpeaking()
         audio.clearCaption()
-        if (played && selected != null) audio.say(SkyWorldTexts.afterGame)
+        if (selected == null) return
+        // How the round went still shows on him when the square comes back.
+        when (won) {
+            true -> clips.play(PofudukAnimation.VICTORY, 2.6, PofudukAnimation.DANCING, 1.8, squareTime)
+            false -> clips.play(PofudukAnimation.SAD, 1.8, PofudukAnimation.HAPPY, 1.8, squareTime)
+            null -> Unit
+        }
+        if (played) audio.say(SkyWorldTexts.afterGame)
     }
 
     /** A round of [game] from the player's chosen mode; null for a game that is not there yet. */
@@ -178,6 +230,9 @@ class SkyWorldHub(val world: SkyWorldCoordinator, private val onClose: () -> Uni
     val earnedBadges: Set<SkyBadge> get() = progress.badges
 
     private companion object {
+        /** Each tap on him shows something else. */
+        val TAP_CLIPS = listOf(PofudukAnimation.HAPPY, PofudukAnimation.JUMPING, PofudukAnimation.DANCING, PofudukAnimation.SURPRISED)
+
         /** Games that can be played now. */
         val PLAYABLE = setOf(SkyGame.STAR_CATCHER, SkyGame.STORM_ESCAPE, SkyGame.WATER_CYCLE, SkyGame.SNOWFLAKE_WORKSHOP, SkyGame.RAINBOW_RESCUE)
     }

@@ -116,8 +116,10 @@ fun SettingsDialog(
     val matchDay by viewModel.matchDay.state.collectAsStateWithLifecycle()
     var isChoosingClub by remember { mutableStateOf(false) }
     var showsNotices by remember { mutableStateOf(false) }
-    val voices = remember(home.speechAvailable) { viewModel.availableVoices() }
-    val canImproveVoice = remember(home.speechAvailable, user.voiceName) { viewModel.canImproveVoice() }
+    val voices = remember(home.hasPhoneVoice) { viewModel.availableVoices() }
+    val canImproveVoice = remember(home.hasPhoneVoice, user.voiceName) { viewModel.canImproveVoice() }
+    val speaksRealistically = viewModel.realisticVoice != null && user.realisticVoice &&
+        !home.realisticVoiceFailed && !viewModel.isScreenReaderOn()
     // The TTS engine's own voice-data screen (download higher-quality voices); TTS settings as a fallback.
     val openVoiceData = {
         val intents = listOf(
@@ -193,28 +195,29 @@ fun SettingsDialog(
 
             Section("Ses") {
                 SwitchRow("Ses", home.soundOn) { viewModel.toggleSound() }
-                if (voices.isEmpty()) {
-                    Note("Türkçe ses yüklü değil. Android ayarlarında Metin okuma (TTS) bölümünden Türkçe sesi indirebilirsin.${if (home.speechAvailable == true) "" else " O zamana kadar altyazılar gösterilir."}")
-                } else {
-                    Text("Türkçe ses", color = palette.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Chip("Otomatik (en iyi)", user.voiceName == null) { viewModel.updatePreferences { it.copy(voiceName = null) } }
-                        voices.forEach { v -> Chip(v.label, user.voiceName == v.name) { viewModel.updatePreferences { it.copy(voiceName = v.name) } } }
-                    }
-                    val speaksRealistically = viewModel.realisticVoice != null && user.realisticVoice &&
-                        !home.realisticVoiceFailed && !viewModel.isScreenReaderOn()
-                    if (canImproveVoice && !speaksRealistically) {
-                        Note(
-                            "Daha doğal bir ses için: metin okuma motorunun ses verilerinden Türkçe için daha yüksek kaliteli " +
-                                "bir sesi indir. Pofuduk onu kendiliğinden kullanır.",
-                        )
-                        TextButton(onClick = openVoiceData, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text("Ses verilerini aç", color = palette.accent)
+                // The phone's voices and their tone change nothing in the realistic one.
+                if (!speaksRealistically) {
+                    if (voices.isEmpty()) {
+                        Note("Türkçe ses yüklü değil. Android ayarlarında Metin okuma (TTS) bölümünden Türkçe sesi indirebilirsin.${if (home.speechAvailable == true) "" else " O zamana kadar altyazılar gösterilir."}")
+                    } else {
+                        Text("Türkçe ses", color = palette.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Chip("Otomatik (en iyi)", user.voiceName == null) { viewModel.updatePreferences { it.copy(voiceName = null) } }
+                            voices.forEach { v -> Chip(v.label, user.voiceName == v.name) { viewModel.updatePreferences { it.copy(voiceName = v.name) } } }
                         }
-                    }
-                    Text("Ses tonu", color = palette.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        VoiceTone.entries.forEach { t -> Chip(t.turkishName, user.voiceTone == t) { viewModel.updatePreferences { it.copy(voiceTone = t) } } }
+                        if (canImproveVoice) {
+                            Note(
+                                "Daha doğal bir ses için: metin okuma motorunun ses verilerinden Türkçe için daha yüksek kaliteli " +
+                                    "bir sesi indir. Pofuduk onu kendiliğinden kullanır.",
+                            )
+                            TextButton(onClick = openVoiceData, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Ses verilerini aç", color = palette.accent)
+                            }
+                        }
+                        Text("Ses tonu", color = palette.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            VoiceTone.entries.forEach { t -> Chip(t.turkishName, user.voiceTone == t) { viewModel.updatePreferences { it.copy(voiceTone = t) } } }
+                        }
                     }
                 }
                 if (viewModel.realisticVoice != null) {
@@ -228,8 +231,6 @@ fun SettingsDialog(
                         Note("Gerçekçi ses şu an açılamadı$phone. Kapatıp açarak yeniden deneyebilirsin.")
                     } else if (user.realisticVoice && viewModel.isScreenReaderOn()) {
                         Note("TalkBack açıkken Pofuduk telefonunun sesiyle konuşur.")
-                    } else if (user.realisticVoice) {
-                        Note("Türkçe ses ve ses tonu seçimleri telefonunun sesi içindir.")
                     }
                 }
                 Text("Konuşma hızı: ${rateName(user.clampedSpeechRate)}", color = palette.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))

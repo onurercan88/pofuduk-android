@@ -9,12 +9,14 @@ import com.pofuduk.core.speech.MouthPose
 import com.pofuduk.core.speech.PlaybackStatus
 import com.pofuduk.core.speech.SentenceSegmenter
 import com.pofuduk.core.speech.SpeechLoss
+import com.pofuduk.core.speech.SpeechPace
 import com.pofuduk.core.speech.SpokenWordCue
 import com.pofuduk.core.speech.SubtitleTrack
 import com.pofuduk.core.speech.TextRange
 import com.pofuduk.core.util.plusSeconds
 import java.io.File
 import java.time.Instant
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -25,42 +27,163 @@ import kotlin.test.assertTrue
 class LipSyncTest {
     private val start = Instant.ofEpochSecond(1000)
 
-    private fun pose(word: String, atLetter: Double, rate: Double = 1.0): MouthPose {
-        val cue = SpokenWordCue.of(word, start, rate)
-        return LipSync.pose(cue, start.plusSeconds(atLetter * cue.secondsPerLetter))
+    private fun cue(word: String, rate: Double = 1.0) = SpokenWordCue.of(word, start, rate)
+
+    private fun sounds(word: String) = LipSync.segments(LipSync.letters(word))
+
+    private fun keys(word: String): List<LipSync.Keyframe> {
+        val time = cue(word).secondsPerLetter
+        return LipSync.keyframes(sounds(word), duration = LipSync.letters(word).length * time, tail = 2 * time)
     }
 
+    private fun poseAt(word: String, seconds: Double): MouthPose = LipSync.pose(cue(word), start.plusSeconds(seconds))
+
+    /** The pose in the middle of the word's [index]-th sound (counting sounds, not letters). */
+    private fun poseAtSound(word: String, index: Int): MouthPose = poseAt(word, keys(word)[index + 1].time)
+
+    private fun poseAtLetter(word: String, position: Double): MouthPose = poseAt(word, position * cue(word).secondsPerLetter)
+
     @Test fun vowelsOpenAndLipConsonantsClose() {
-        assertEquals(0.0, pose("mama", 0.1).open)
-        assertEquals(1.0, pose("mama", 1.1).open)
-        assertEquals(0.0, pose("mama", 2.1).open)
+        // "mama": m a m a
+        for ((sound, open) in listOf(0.0, 1.0, 0.0, 1.0).withIndex()) assertEquals(open, poseAtSound("mama", sound).open, 1e-9)
     }
 
     @Test fun roundVowels() {
-        assertEquals(1.0, pose("o", 0.1).round)
-        assertEquals(0.0, pose("i", 0.1).round)
+        assertEquals(1.0, poseAtSound("o", 0).round, 1e-9)
+        assertEquals(0.0, poseAtSound("i", 0).round, 1e-9)
         // Turkish lowercasing: "I" is "ı", "İ" is "i" — both spread.
-        assertEquals(1.0, pose("UZUN", 0.1).round)
-        assertEquals(LipSync.pose('i'), pose("İZMİR", 0.1))
+        assertEquals(1.0, poseAtSound("UZUN", 0).round, 1e-9)
+        val izmir = poseAtSound("İZMİR", 0)
+        assertEquals(LipSync.pose('i').open, izmir.open, 1e-9)
+        assertEquals(LipSync.pose('i').round, izmir.round, 1e-9)
     }
 
     @Test fun mouthClosesAfterTheWord() {
-        assertEquals(MouthPose.REST, pose("a", 5.0))
-        assertTrue(pose("a", 1.5).open > MouthPose.REST.open)
+        assertEquals(MouthPose.REST, poseAtLetter("a", 5.0))
+        assertTrue(poseAtLetter("a", 1.5).open > MouthPose.REST.open)
     }
 
-    @Test fun blendsTowardsNextLetter() {
-        val mid = pose("am", 0.75).open
-        assertTrue(mid < 1 && mid > 0)
+    @Test fun mouthMovesSmoothlyBetweenSounds() {
+        // "am": a (wide) then m (closed); halfway between their middles it is neither.
+        val k = keys("am")
+        val open = poseAt("am", (k[1].time + k[2].time) / 2).open
+        assertTrue(open < 1 && open > 0)
     }
 
     @Test fun fasterSpeechMovesFaster() {
-        assertTrue(SpokenWordCue.of("merhaba", start, 1.25).secondsPerLetter < SpokenWordCue.of("merhaba", start, 1.0).secondsPerLetter)
+        assertTrue(cue("merhaba", rate = 1.25).secondsPerLetter < cue("merhaba").secondsPerLetter)
     }
 
     @Test fun digitsAndPunctuationAreIgnored() {
-        assertEquals(MouthPose.REST, pose("12,", 0.0))
-        assertEquals(1.0, pose("a!", 0.1).open)
+        assertEquals(MouthPose.REST, poseAtLetter("12,", 0.0))
+        assertEquals(1.0, poseAtSound("a!", 0).open, 1e-9)
+    }
+
+    @Test fun vowelsLastLongerThanConsonants() {
+        val tam = sounds("tam")
+        assertEquals(3, tam.size)
+        assertTrue(tam[1].weight > tam[0].weight)
+        assertEquals(tam[0].weight, tam[2].weight)
+    }
+
+    @Test fun doubledConsonantIsOneHeldSound() {
+        val elli = sounds("elli")
+        assertEquals(3, elli.size) // e, ll, i
+        assertTrue(elli[1].weight > sounds("eli")[1].weight)
+    }
+
+    @Test fun silentSoftGLengthensItsVowel() {
+        val dag = sounds("dağ")
+        val da = sounds("da")
+        assertEquals(2, dag.size) // d, a: no sound of its own for ğ
+        assertTrue(dag[1].weight > da[1].weight)
+        assertEquals(da[1].pose, dag[1].pose)
+        // A lone "ğ" has no sound at all and must not crash.
+        assertEquals(MouthPose.REST, poseAt("ğ", 0.01))
+    }
+
+    @Test fun consonantTakesTheRoundingOfTheNextVowel() {
+        assertEquals(0.6, poseAtSound("su", 0).round, 1e-9)
+        assertEquals(0.0, poseAtSound("sa", 0).round, 1e-9)
+        // Lips pressed together still round for "mu", but stay closed.
+        assertEquals(0.6, poseAtSound("mu", 0).round, 1e-9)
+        assertEquals(0.0, poseAtSound("mu", 0).open, 1e-9)
+    }
+
+    @Test fun consonantOpensForAWideVowelButNotForANarrowOne() {
+        assertEquals(0.4, poseAtSound("ta", 0).open, 1e-9)
+        assertEquals(0.2, poseAtSound("ti", 0).open, 1e-9)
+    }
+
+    @Test fun poseStaysInRangeForTurkishLetters() {
+        for (word in listOf("çığlık", "ağaç", "yağmurlu", "şemsiye", "öğle", "büyük", "hafta", "ÜŞÜTTÜ", "âlem")) {
+            val duration = LipSync.letters(word).length * 0.07 + 0.2
+            for (step in 0..80) {
+                val p = poseAt(word, duration * step / 80)
+                assertTrue(p.open in 0.0..1.0, "$word open ${p.open}")
+                assertTrue(p.round in 0.0..1.0, "$word round ${p.round}")
+            }
+        }
+    }
+
+    @Test fun mouthNeverJumps() {
+        // Samples 5 ms apart: no sudden change in the opening, also across the whole word and its tail.
+        for (word in listOf("mama", "yağmurlu")) {
+            var previous = poseAt(word, 0.0).open
+            for (step in 1..((LipSync.letters(word).length * 0.07 + 0.3) / 0.005).toInt()) {
+                val open = poseAt(word, step * 0.005).open
+                assertTrue(abs(open - previous) < 0.2, "$word at ${step * 0.005}")
+                previous = open
+            }
+        }
+    }
+
+    @Test fun cueWithMeasuredPaceKeepsIt() {
+        assertEquals(0.1, SpokenWordCue("merhaba", start, 0.1).secondsPerLetter)
+    }
+}
+
+class SpeechPaceTest {
+    private val start = Instant.ofEpochSecond(1000)
+
+    /** "merhaba" (7 letters), [times] times, each followed by the next word after [interval] seconds. */
+    private fun SpeechPace.heard(interval: Double, times: Int = 1, word: String = "merhaba"): SpeechPace =
+        (1..times).fold(this) { pace, _ -> pace.observe(word, startedAt = start, nextStartedAt = start.plusSeconds(interval)) }
+
+    @Test fun startsFromTheDefaultPaceScaledByRate() {
+        assertEquals(SpokenWordCue.DEFAULT_SECONDS_PER_LETTER, SpeechPace().secondsPerLetter, 1e-9)
+        assertEquals(SpokenWordCue.DEFAULT_SECONDS_PER_LETTER / 1.25, SpeechPace.of(1.25).secondsPerLetter, 1e-9)
+    }
+
+    @Test fun learnsASlowerVoice() {
+        // 7 letters + the space, 0.1 s each
+        assertEquals(0.1, SpeechPace().heard(8 * 0.1, times = 40).secondsPerLetter, 0.005)
+    }
+
+    @Test fun learnsAFasterVoice() {
+        assertEquals(0.05, SpeechPace().heard(8 * 0.05, times = 40).secondsPerLetter, 0.005)
+    }
+
+    @Test fun aPauseDoesNotThrowTheEstimateOff() {
+        val pace = SpeechPace().heard(2.0) // e.g. a long pause after a comma
+        assertTrue(pace.secondsPerLetter < 0.08)
+        assertTrue(pace.secondsPerLetter >= SpokenWordCue.DEFAULT_SECONDS_PER_LETTER)
+    }
+
+    @Test fun ignoresWordsWithoutLettersAndBackwardTime() {
+        assertEquals(SpeechPace(), SpeechPace().heard(1.0, word = "12").heard(-1.0).heard(0.0))
+    }
+
+    @Test fun rateChangeScalesWhatWasLearned() {
+        val pace = SpeechPace().heard(8 * 0.1, times = 40)
+        assertEquals(pace, pace.withRate(1.0), "same rate: nothing changes")
+        assertEquals(pace.secondsPerLetter / 2, pace.withRate(2.0).secondsPerLetter, 1e-9)
+        assertEquals(2.0, pace.withRate(2.0).rateMultiplier)
+    }
+
+    @Test fun staysInPlausibleBounds() {
+        assertTrue(SpeechPace().heard(0.001, times = 80).secondsPerLetter >= SpeechPace.BOUNDS.start)
+        assertTrue(SpeechPace().heard(30.0, times = 80).secondsPerLetter <= SpeechPace.BOUNDS.endInclusive)
     }
 }
 

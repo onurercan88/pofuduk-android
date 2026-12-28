@@ -24,7 +24,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pofuduk.app.AppClock
 import com.pofuduk.app.ui.theme.LocalPalette
 import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.engine.DayOutlook
@@ -32,6 +31,7 @@ import com.pofuduk.core.engine.DayOutlookEngine
 import com.pofuduk.core.engine.DayQuarter
 import com.pofuduk.core.engine.WindLevel
 import com.pofuduk.core.model.WeatherCondition
+import java.time.Instant
 
 /** From this text scale on, everything goes one under another instead of side by side. */
 private const val HUGE_TEXT = 1.6f
@@ -41,9 +41,9 @@ private const val HUGE_TEXT = 1.6f
  * the iOS `TomorrowCard`). Read by TalkBack as one sentence.
  */
 @Composable
-fun TomorrowCard(state: HomeUiState) {
+fun TomorrowCard(state: HomeUiState, now: Instant) {
     val snapshot = state.snapshot ?: return
-    val day = DayOutlookEngine().tomorrow(snapshot, AppClock.now()) ?: return
+    val day = DayOutlookEngine().tomorrow(snapshot, now) ?: return
     val palette = LocalPalette.current
     val fontScale = LocalDensity.current.fontScale
     val label = day.accessibilityLabel("Yarın")

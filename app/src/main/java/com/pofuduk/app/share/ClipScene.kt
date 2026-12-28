@@ -133,11 +133,11 @@ class ClipScene(context: Context, private val timeline: ClipTimeline) {
         fun layer(at: Offset, time: Double) = translate(at.x, at.y) {
             val outer = drawContext.size
             drawContext.size = Size(WIDTH, HEIGHT)
-            drawWeatherEffects(clip.theme, time)
+            drawWeatherEffects(clip.theme, time, unit = 1f) // this design space is measured in iOS points
             drawContext.size = outer
         }
         // The sun stands under the card, not behind it.
-        layer(if (clip.theme == WeatherTheme.SUNNY) Offset(6f, 108f) else Offset.Zero, clock)
+        layer(if (clip.theme == WeatherTheme.SUNNY) Offset(6f, 63f) else Offset.Zero, clock)
         if (clip.theme == WeatherTheme.SNOWY || clip.theme == WeatherTheme.RAINY) {
             layer(Offset(150f, 0f), clock + 11.7)
             layer(Offset(150f - WIDTH, 0f), clock + 11.7)

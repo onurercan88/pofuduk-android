@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pofuduk.app.settings.subtitleFontSize
 import com.pofuduk.app.ui.theme.LocalPalette
+import com.pofuduk.core.model.SubtitleSize
 import com.pofuduk.core.speech.PlaybackStatus
 import com.pofuduk.core.speech.SubtitleTrack
 
@@ -102,7 +104,13 @@ fun SubtitleCard(state: HomeUiState, onStop: () -> Unit, onTogglePause: () -> Un
                 transcript()
             }
         }
-        if (showAll && track.sentences.size > 1) Text(track.transcript, color = palette.inkSecondary, fontSize = 16.sp, lineHeight = 22.sp)
+        if (showAll && track.sentences.size > 1) {
+            // Like the subtitles in the chosen size; in the normal one it is read as running text.
+            val size = state.preferences.subtitleSize.let { if (it == SubtitleSize.STANDARD) 16.sp else subtitleFontSize(it) }
+            SelectionContainer {
+                Text(track.transcript, color = palette.inkSecondary, fontSize = size, lineHeight = size * 1.4f)
+            }
+        }
         if (state.speechAvailable == false) MissingVoice()
     }
 }

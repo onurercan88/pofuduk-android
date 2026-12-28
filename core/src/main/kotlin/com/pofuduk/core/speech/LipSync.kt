@@ -29,9 +29,13 @@ data class MouthPose(val open: Double, val round: Double) {
 
 /**
  * Approximate lip sync from letters (Turkish is written close to how it is spoken).
- * The synthesizer only reports word starts, so letters inside a word are timed evenly.
+ * The synthesizer only reports word starts, so the word's time is shared out by sound type:
+ * vowels last longer than consonants, a doubled consonant is held, the silent "ğ" lengthens its vowel.
+ * The mouth reaches each sound's shape at the middle of that sound and moves smoothly between them;
+ * a consonant already takes the rounding and opening of the vowel after it.
  */
 object LipSync {
+    /** The shape of a letter on its own (before the neighbours' influence). */
     fun pose(letter: Char): MouthPose = when (letter) {
         'a', 'â' -> MouthPose(1.0, 0.0)
         'e' -> MouthPose(0.75, 0.0)
@@ -42,35 +46,100 @@ object LipSync {
         'ü' -> MouthPose(0.45, 1.0)
         'm', 'b', 'p' -> MouthPose(0.0, 0.0)
         'f', 'v' -> MouthPose(0.12, 0.0)
+        't', 'd', 'n', 'l', 's', 'z', 'r' -> MouthPose(0.2, 0.0) // teeth nearly together
+        'y' -> MouthPose(0.35, 0.0)
         'ş', 'ç', 'c', 'j' -> MouthPose(0.25, 0.5)
         else -> MouthPose(0.3, 0.0)
     }
 
-    /**
-     * Pose at [at]. Blends towards the next letter so the mouth moves smoothly;
-     * after the word it closes to rest within a short tail.
-     */
+    /** Pose at [at]: the mouth passes through each sound's shape and closes to rest after the word. */
     fun pose(cue: SpokenWordCue, at: Instant): MouthPose {
-        val letters = cue.word.lowercase(TurkishLocale).filter { it.isLetter() }
+        val letters = letters(cue.word)
         if (letters.isEmpty() || cue.secondsPerLetter <= 0) return MouthPose.REST
         val elapsed = at.secondsSince(cue.startedAt)
         if (elapsed < 0) return MouthPose.REST
-        val position = elapsed / cue.secondsPerLetter
-        val index = position.toInt()
-        if (index >= letters.length) {
-            // Close over ~2 letters' time after the word ends.
-            val tail = minOf(1.0, (position - letters.length) / 2)
-            return blend(pose(letters.last()), MouthPose.REST, tail)
+        val sounds = segments(letters)
+        if (sounds.isEmpty()) return MouthPose.REST // e.g. a lone "ğ"
+        val keys = keyframes(sounds, duration = letters.length * cue.secondsPerLetter, tail = 2 * cue.secondsPerLetter)
+        if (elapsed >= keys.last().time) return MouthPose.REST
+        val index = keys.indexOfLast { it.time <= elapsed }
+        val from = keys[index]
+        val to = keys[index + 1]
+        return blend(from.pose, to.pose, smooth((elapsed - from.time) / (to.time - from.time)))
+    }
+
+    // Sounds
+
+    /** One sound of the word: its shape and its share of the word's time. */
+    internal data class Segment(val pose: MouthPose, val weight: Double, val isVowel: Boolean)
+
+    /** [time] in seconds from the word start. */
+    internal data class Keyframe(val time: Double, val pose: MouthPose)
+
+    private const val VOWELS = "aeıioöuüâîû"
+    private const val LIPS_CLOSED = "mbp"
+    private const val VOWEL_WEIGHT = 1.5
+    private const val CONSONANT_WEIGHT = 0.8
+
+    /** A doubled consonant ("elli") is held this much longer; so is the vowel before a "ğ" ("dağ"). */
+    private const val HOLD_WEIGHT = 0.5
+
+    /** Letters of a word (Turkish lower case; digits and punctuation dropped). */
+    internal fun letters(word: String): String = word.lowercase(TurkishLocale).filter { it.isLetter() }
+
+    internal fun segments(letters: String): List<Segment> {
+        val result = mutableListOf<Segment>()
+        val closesLips = mutableListOf<Boolean>()
+        var previous: Char? = null
+        for (letter in letters) {
+            val isVowel = letter in VOWELS
+            if (letter == 'ğ' || !isVowel && letter == previous) {
+                if (result.isNotEmpty()) result[result.lastIndex] = result.last().let { it.copy(weight = it.weight + HOLD_WEIGHT) }
+            } else {
+                result += Segment(pose(letter), if (isVowel) VOWEL_WEIGHT else CONSONANT_WEIGHT, isVowel)
+                closesLips += letter in LIPS_CLOSED
+            }
+            previous = letter
         }
-        val current = pose(letters[index])
-        val next = if (index + 1 < letters.length) pose(letters[index + 1]) else MouthPose.REST
-        // Hold each letter for the first half, then move towards the next one.
-        val fraction = maxOf(0.0, (position - index) - 0.5) * 2
-        return blend(current, next, fraction)
+        // A consonant right before a vowel already takes that vowel's rounding and a part of its opening.
+        for (i in 0 until result.lastIndex) {
+            val own = result[i]
+            if (own.isVowel || !result[i + 1].isVowel) continue
+            val vowel = result[i + 1].pose
+            val opens = !closesLips[i] && own.pose.open > 0.1
+            result[i] = own.copy(
+                pose = MouthPose(
+                    open = if (opens) maxOf(own.pose.open, vowel.open * 0.4) else own.pose.open,
+                    round = maxOf(own.pose.round, vowel.round * 0.6),
+                ),
+            )
+        }
+        return result
+    }
+
+    /** A half-open lead-in, the middle of each sound, the word's end (the mouth already closing) and rest after the tail. */
+    internal fun keyframes(segments: List<Segment>, duration: Double, tail: Double): List<Keyframe> {
+        val total = segments.sumOf { it.weight }
+        val keys = mutableListOf(Keyframe(0.0, blend(MouthPose.REST, segments.first().pose, 0.5)))
+        var start = 0.0
+        for (segment in segments) {
+            val length = duration * segment.weight / total
+            keys += Keyframe(start + length / 2, segment.pose)
+            start += length
+        }
+        keys += Keyframe(duration, blend(segments.last().pose, MouthPose.REST, 0.4))
+        keys += Keyframe(duration + tail, MouthPose.REST)
+        return keys
     }
 
     internal fun blend(a: MouthPose, b: MouthPose, t: Double): MouthPose {
         val k = t.coerceIn(0.0, 1.0)
         return MouthPose(a.open + (b.open - a.open) * k, a.round + (b.round - a.round) * k)
+    }
+
+    /** Ease in and out, so the lips do not move at a constant speed. */
+    private fun smooth(t: Double): Double {
+        val k = t.coerceIn(0.0, 1.0)
+        return k * k * (3 - 2 * k)
     }
 }

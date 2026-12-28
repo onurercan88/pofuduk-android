@@ -485,13 +485,10 @@ private fun Panel(session: RainbowSession, limit: androidx.compose.ui.unit.Dp) {
 private fun RowToRemember(session: RainbowSession) {
     session.revision
     val row = session.engine.target
-    Grid(row.size) { index ->
-        if (index in row.indices) {
-            Crystal(
-                row[index],
-                Modifier.fillMaxWidth().semantics { },
-            )
-        }
+    // One sentence for TalkBack: from crystal to crystal the look would be over before the row is heard.
+    val words = "Sıra, soldan sağa: " + row.joinToString(", ") { "${it.displayName} ${it.shapeName}" }
+    Box(Modifier.clearAndSetSemantics { contentDescription = words }) {
+        Grid(row.size) { index -> if (index in row.indices) Crystal(row[index], Modifier.fillMaxWidth()) }
     }
 }
 

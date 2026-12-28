@@ -18,12 +18,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -35,11 +38,15 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.pofuduk.app.character.cloudBodyPath
 import com.pofuduk.app.ui.theme.LocalPalette
+import com.pofuduk.core.skyworld.PofudukCloudShape
 import com.pofuduk.core.skyworld.SkyBridge
 import com.pofuduk.core.skyworld.SkyCameraPlan
 import com.pofuduk.core.skyworld.SkyIsland
 import com.pofuduk.core.skyworld.SkyIslandPlacement
+import com.pofuduk.core.skyworld.SkyIslandWeather
+import com.pofuduk.core.skyworld.SkySquareMotion
 import com.pofuduk.core.skyworld.SkyVec3
+import com.pofuduk.core.skyworld.SkyWorldLayout
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -58,10 +65,23 @@ private val Cheek = Color(1f, 0.62f, 0.70f)
 private val CloudWhite = Color(0.99f, 0.98f, 1f)
 private val SignInk = Color(0.16f, 0.17f, 0.32f)
 private val Water = Color(0.55f, 0.80f, 0.98f)
+private val RainDrop = Color(0.42f, 0.68f, 0.98f)
+private val StormDrop = Color(0.55f, 0.52f, 0.86f)
 private val Bands = listOf(
     Color(0.96f, 0.36f, 0.40f), Color(1f, 0.62f, 0.30f), Color(1f, 0.86f, 0.35f), Color(0.45f, 0.80f, 0.50f),
     Color(0.35f, 0.65f, 0.95f), Color(0.50f, 0.45f, 0.88f), Color(0.78f, 0.50f, 0.90f),
 )
+
+/**
+ * What moves over the square: its clock (to be read while drawing only), how much of the decoration is drawn (0 ... 1),
+ * and whether islands, clouds and weather hold still. [bobs] false: the islands do in any case.
+ */
+internal class SquareMotion(val time: () -> Double, val density: Double, val still: Boolean, bobs: Boolean) {
+    private val bobs = bobs && !still
+
+    /** How far above its place an island is now (metres). */
+    fun bob(placement: SkyIslandPlacement): Float = if (bobs) SkySquareMotion.bob(placement, time()) else 0f
+}
 
 /** Just above what stands on each island: where its sign hangs. */
 private fun signHeight(island: SkyIsland): Float = when (island) {
@@ -118,9 +138,21 @@ internal fun DrawScope.drawBridges(bridges: List<SkyBridge>) {
     }
 }
 
-/** One island with its sign, a button that chooses it. [center] is where its middle is on screen, [u] pixels per metre. */
+/**
+ * One island with its weather and its sign, a button that chooses it. [center] is where its middle is on screen, [u]
+ * pixels per metre. Everything of it bobs together, the touch area too.
+ */
 @Composable
-internal fun IslandSpot(placement: SkyIslandPlacement, center: Offset, u: Float, selected: Boolean, showSign: Boolean, onClick: () -> Unit) {
+internal fun IslandSpot(placement: SkyIslandPlacement, center: Offset, u: Float, selected: Boolean, showSign: Boolean, motion: SquareMotion, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().graphicsLayer {
+            translationY = -motion.bob(placement) * u
+        },
+    ) { IslandBody(placement, center, u, selected, showSign, motion, onClick) }
+}
+
+@Composable
+private fun IslandBody(placement: SkyIslandPlacement, center: Offset, u: Float, selected: Boolean, showSign: Boolean, motion: SquareMotion, onClick: () -> Unit) {
     val density = LocalDensity.current
     val palette = LocalPalette.current
     val island = placement.island
@@ -140,6 +172,9 @@ internal fun IslandSpot(placement: SkyIslandPlacement, center: Offset, u: Float,
         Canvas(Modifier.fillMaxSize()) {
             drawIsland(island, placement.radius, Spot(halfWidth, top, u), selected, palette.accent)
         }
+        // In a layer of its own, so the island under it is not drawn again with every frame.
+        val star = remember { starPath(0f, 0f, 100f, inner = 0.47f) }
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawIslandWeather(island, placement.radius, Spot(halfWidth, top, u), motion, star) }
         // The sign chooses the island too. Close up a name would be huge, so it is only shown from the square.
         if (showSign) {
             Text(
@@ -209,7 +244,7 @@ private fun DrawScope.drawIsland(island: SkyIsland, r: Float, s: Spot, selected:
         SkyIsland.SUN -> sunScenery(s, r, ::on)
         SkyIsland.RAINFOREST -> forestScenery(s, r, ::on)
         SkyIsland.SNOW -> snowScenery(s, r, ::on)
-        SkyIsland.STORM -> stormScenery(s, r)
+        SkyIsland.STORM -> Unit // its cloud and bolts belong to its weather
         SkyIsland.RAINBOW -> rainbowScenery(s, r, ::on)
     }
 }
@@ -271,12 +306,42 @@ private fun DrawScope.snowScenery(s: Spot, r: Float, on: (Float, Float) -> Offse
     triangle(Color(0.62f, 0.88f, 1f), on(-0.05f, 0.68f), 0.32f * s.u, 0.55f * s.u)
 }
 
-private fun DrawScope.stormScenery(s: Spot, r: Float) {
+/** The island's own small weather (`SkyIslandWeather`): stars, rain, snow, or the storm's rain, cloud and blinking bolts. */
+private fun DrawScope.drawIslandWeather(island: SkyIsland, r: Float, s: Spot, motion: SquareMotion, star: Path) {
+    val kind = SkyIslandWeather.kind(island)
+    val time = if (motion.still) STILL_WEATHER else motion.time()
+    val thinnest = 1.dp.toPx()
+    for (index in 0 until SkySquareMotion.shown(SkyIslandWeather.count(kind), motion.density)) {
+        val particle = SkyIslandWeather.particle(kind, index, time, r)
+        if (particle.size <= 0.01f) continue
+        // Over the drawn surface, which lies lower than the 3D dome; nearer to the viewer is lower on the screen.
+        val at = s.p(particle.offset.x, particle.offset.y - (SkyWorldLayout.ISLAND_DOME - 0.1f) * r - 0.47f * particle.offset.z)
+        when (kind) {
+            SkyIslandWeather.Kind.RAIN, SkyIslandWeather.Kind.STORM_RAIN -> {
+                val half = (if (kind == SkyIslandWeather.Kind.RAIN) 0.065f else 0.075f) * particle.size * s.u
+                val color = if (kind == SkyIslandWeather.Kind.RAIN) RainDrop else StormDrop
+                drawLine(color, Offset(at.x, at.y - half), Offset(at.x, at.y + half), max(thinnest, 0.022f * s.u) * particle.size, StrokeCap.Round)
+            }
+            SkyIslandWeather.Kind.SNOW -> drawCircle(Color.White, max(thinnest, 0.042f * s.u) * particle.size, at)
+            SkyIslandWeather.Kind.SPARKLES, SkyIslandWeather.Kind.TWINKLES -> {
+                val reach = (if (kind == SkyIslandWeather.Kind.SPARKLES) 0.09f else 0.102f) * particle.size * s.u
+                withTransform({
+                    translate(at.x, at.y)
+                    scale(reach / 100, reach / 100, Offset.Zero)
+                }) { drawPath(star, if (kind == SkyIslandWeather.Kind.SPARKLES) Gold else Bands[index % Bands.size]) }
+            }
+        }
+    }
+    if (island == SkyIsland.STORM) stormScenery(s, r, boltsShow = motion.still || SkyIslandWeather.boltsShow(time))
+}
+
+private fun DrawScope.stormScenery(s: Spot, r: Float, boltsShow: Boolean) {
     val dark = Color(0.36f, 0.30f, 0.55f)
     val base = s.p(0f, 0.2f * r + 0.9f)
     for ((x, y, radius) in listOf(Triple(-0.6f, 0f, 0.36f), Triple(-0.2f, 0.18f, 0.5f), Triple(0.3f, 0.1f, 0.44f), Triple(0.7f, -0.05f, 0.32f), Triple(0.05f, -0.08f, 0.42f))) {
         drawCircle(dark, radius * s.u, Offset(base.x + x * s.u, base.y - y * s.u))
     }
+    if (!boltsShow) return
     for (step in 0 until 3) {
         val y = 0.2f * r + 0.5f - step * 0.17f
         val at = s.p(-0.35f + (if (step % 2 == 0) 0.04f else -0.04f), y)
@@ -295,6 +360,63 @@ private fun DrawScope.rainbowScenery(s: Spot, r: Float, on: (Float, Float) -> Of
     }
     for ((index, spot) in listOf(-0.6f to 0.3f, 0.75f to -0.1f, 0.0f to 0.7f).withIndex()) {
         triangle(listOf(Bands[4], Bands[0], Bands[3])[index], on(spot.first, spot.second), 0.28f * s.u, 0.4f * s.u)
+    }
+}
+
+/** The moment the weather holds at with less movement (as on iOS). */
+private const val STILL_WEATHER = 1.7
+
+/** The clouds behind the islands, where the 3D camera sees them; a frame only moves them sideways. */
+internal class SkyClouds(private val width: Float, private val height: Float) {
+    /** [y]: how far down the screen; [u]: pixels per metre there; [edge]: where a puff turns round. */
+    private class Seen(val index: Int, val isPuff: Boolean, val cloud: SkySquareMotion.Cloud, val y: Float, val u: Float, val edge: Float)
+
+    private val shapes = (0 until 3).map { cloudOutline(it) }
+    private val white = Brush.verticalGradient(listOf(Color.White, Color(0.89f, 0.90f, 1f)), startY = -40f, endY = 35f)
+    private val pink = Brush.verticalGradient(listOf(Color(1f, 0.97f, 0.99f), Color(0.97f, 0.86f, 0.94f)), startY = -40f, endY = 35f)
+
+    // The far ones first.
+    private val seen = (
+        SkySquareMotion.clouds.mapIndexedNotNull { index, cloud -> see(index, false, cloud) } +
+            SkySquareMotion.puffs.mapIndexedNotNull { index, cloud -> see(index, true, cloud) }
+        ).sortedBy { it.cloud.position.z }
+
+    private fun see(index: Int, isPuff: Boolean, cloud: SkySquareMotion.Cloud): Seen? {
+        // The camera looks straight ahead, so a cloud that moves sideways keeps its height and its size.
+        val p = SkyCameraPlan.overview.project(cloud.position.copy(x = 0f), width / max(1f, height)) ?: return null
+        val u = p.size * height / 2
+        val edge = if (isPuff) SkySquareMotion.puffEdge(index, halfWidth = width / 2 / u) else 0f
+        return Seen(index, isPuff, cloud, (1 - p.y) / 2 * height, u, edge)
+    }
+
+    fun draw(scope: DrawScope, motion: SquareMotion) = with(scope) {
+        val time = if (motion.still) 0.0 else motion.time()
+        val large = max(2, SkySquareMotion.shown(SkySquareMotion.clouds.size, motion.density))
+        val small = SkySquareMotion.shown(SkySquareMotion.puffs.size, motion.density)
+        for (one in seen) {
+            if (one.index >= (if (one.isPuff) small else large)) continue
+            val metres = if (one.isPuff) SkySquareMotion.puffX(one.index, time, one.edge) else SkySquareMotion.cloudX(one.index, time)
+            val x = width / 2 + metres * one.u
+            val k = one.cloud.scale * one.u / 100
+            val reach = SkySquareMotion.CLOUD_REACH * 100 * k
+            if (x + reach < 0 || x - reach > width) continue
+            withTransform({
+                translate(x, one.y)
+                scale(k, k, Offset.Zero)
+            }) { drawPath(shapes[one.cloud.seed], if (one.cloud.isPink) pink else white, alpha = 0.8f) }
+        }
+    }
+
+    /** The outline of the 3D cloud's lumps seen from the front, in centimetres. */
+    private fun cloudOutline(seed: Int): Path {
+        var outline = Path()
+        for (blob in PofudukCloudShape.backgroundCloudBlobs(seed)) {
+            val x = blob.center.x * 100
+            val y = -blob.center.y * 100
+            val lump = Path().apply { addOval(Rect(x - blob.radii.x * 100, y - blob.radii.y * 100, x + blob.radii.x * 100, y + blob.radii.y * 100)) }
+            outline = Path().apply { op(outline, lump, PathOperation.Union) }
+        }
+        return outline
     }
 }
 

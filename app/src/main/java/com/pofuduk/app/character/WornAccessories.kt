@@ -67,10 +67,10 @@ internal fun DrawScope.drawWornCoat(cloudPath: Path) {
     drawCircle(shade, 3.5f, Offset(100f, 173f))
 }
 
-/** What goes over the body and face: scarf, glasses and hats. */
-internal fun DrawScope.drawWornInFront(items: List<SkyAccessory>, time: Double) {
+/** What goes over the body and face: scarf, glasses and hats. [faceShift]: how far his face has turned from the middle. */
+internal fun DrawScope.drawWornInFront(items: List<SkyAccessory>, time: Double, faceShift: Offset = Offset.Zero) {
     if (SkyAccessory.SCARF in items) drawScarf(time, Offset(100f, 167f), windy = false)
-    if (SkyAccessory.SUNGLASSES in items) drawSunglasses(Offset(100f, 117f), toss = null)
+    if (SkyAccessory.SUNGLASSES in items) drawSunglasses(Offset(100f, 117f) + faceShift, toss = null)
     if (SkyAccessory.BEANIE in items) drawBeanie()
     if (SkyAccessory.RAINBOW_HAT in items) drawRainbowHat()
 }

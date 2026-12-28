@@ -44,6 +44,9 @@ class GameAudio(
     private var voice: ScreenVoice? = null
     private var pending: List<String>? = null
 
+    /** The world is gone: a tap that came with the one on the exit must not make a new voice, which nobody would shut down. */
+    private var isClosed = false
+
     /** The voice was asked to speak and nothing is heard yet (elapsed milliseconds). */
     private var askedAt: Long? = null
 
@@ -56,6 +59,7 @@ class GameAudio(
 
     /** Shows the lines as the caption and says them (silent without sound, without a Turkish voice, or while TalkBack reads). */
     fun say(lines: List<String>) {
+        if (isClosed) return
         show(lines)
         if (!isSoundOn() || isScreenReaderOn()) return
         val speaker = voice ?: makeVoice().also {
@@ -91,6 +95,7 @@ class GameAudio(
 
     /** The world closes: the voice and the effects are let go. */
     fun close() {
+        isClosed = true
         askedAt = null
         voice?.shutdown()
         voice = null

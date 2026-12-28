@@ -35,8 +35,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +66,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.pofuduk.app.character.CharacterView
 import com.pofuduk.app.home.HomeCard
+import com.pofuduk.app.home.SHORTEST_REFRESH_MILLIS
 import com.pofuduk.app.ui.theme.LocalPalette
 import com.pofuduk.core.engine.DayOutlookSeries
 import com.pofuduk.core.longrange.ForecastAgreement
@@ -79,6 +82,8 @@ import com.pofuduk.core.model.CharacterAppearance
 import com.pofuduk.core.model.CharacterMood
 import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.util.roundedInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What the long-range screen shows (iOS `LongRangeViewModel.State`). */
@@ -88,56 +93,75 @@ sealed interface LongRangeUiState {
     data class Failed(val message: String) : LongRangeUiState
 }
 
-/** "Önümüzdeki Günlerde Hava Nasıl?" (iOS `LongRangeForecastView`). */
+/** "Önümüzdeki Günlerde Hava Nasıl?" (iOS `LongRangeForecastView`). [onLoad]: the load to wait for. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LongRangeDialog(
     state: LongRangeUiState,
     /** The days after tomorrow, from the home screen's forecast (no extra request); null hides their card. */
     nextDays: DayOutlookSeries?,
-    onRetry: () -> Unit,
+    onLoad: () -> Job?,
     onNarrate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val palette = LocalPalette.current
+    val scope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
+    val refresh = {
+        scope.launch {
+            isRefreshing = true
+            val load = onLoad()
+            delay(SHORTEST_REFRESH_MILLIS) // a stored report is there at once, and the arrow only leaves when it was seen
+            load?.join()
+            isRefreshing = false
+        }
+        Unit
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            Modifier
+        PullToRefreshBox(
+            isRefreshing = isRefreshing, onRefresh = refresh,
+            modifier = Modifier
                 .fillMaxSize()
                 // White cards need a tinted page in the light theme (iOS shows the cloudy gradient here).
                 .background(if (palette.isDark) palette.surfaceStrong.copy(alpha = 1f) else Color(0xFFDCE1F4))
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Önümüzdeki Günler", color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f).semantics { heading() })
-                CloseButton(onDismiss)
-            }
-            when (state) {
-                LongRangeUiState.Loading -> HomeCard {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CircularProgressIndicator(color = palette.accent, modifier = Modifier.size(24.dp))
-                        Text("Gelecek günleri inceliyorum…", color = palette.ink)
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Önümüzdeki Günler", color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).semantics { heading() })
+                    CloseButton(onDismiss)
+                }
+                when (state) {
+                    LongRangeUiState.Loading -> HomeCard {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CircularProgressIndicator(color = palette.accent, modifier = Modifier.size(24.dp))
+                            Text("Gelecek günleri inceliyorum…", color = palette.ink)
+                        }
+                    }
+                    is LongRangeUiState.Failed -> HomeCard {
+                        Text(state.message, color = palette.ink)
+                        PillButton("Tekrar dene", { onLoad() }, primary = false)
+                    }
+                    is LongRangeUiState.Loaded -> {
+                        // The subtitles are on the home screen, so this closes the screen, like the travel screen does.
+                        PillButton(
+                            "Pofuduk anlatsın", onNarrate,
+                            Modifier.fillMaxWidth()
+                                .semantics { contentDescription = "Pofuduk anlatsın. Raporu bölüm bölüm anlatır; altyazı ana ekranda görünür." },
+                            icon = PofudukIcons.SpeakerOn,
+                        )
+                        Report(state.analysis, nextDays)
                     }
                 }
-                is LongRangeUiState.Failed -> HomeCard {
-                    Text(state.message, color = palette.ink)
-                    PillButton("Tekrar dene", onRetry, primary = false)
-                }
-                is LongRangeUiState.Loaded -> {
-                    // The subtitles are on the home screen, so this closes the screen, like the travel screen does.
-                    PillButton(
-                        "Pofuduk anlatsın", onNarrate,
-                        Modifier.fillMaxWidth()
-                            .semantics { contentDescription = "Pofuduk anlatsın. Raporu bölüm bölüm anlatır; altyazı ana ekranda görünür." },
-                        icon = PofudukIcons.SpeakerOn,
-                    )
-                    Report(state.analysis, nextDays)
-                }
+                Spacer(Modifier.height(8.dp))
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -168,7 +192,7 @@ private fun Header(analysis: LongRangeAnalysis) {
     HomeCard {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.clearAndSetSemantics {}) {
-                CharacterView(CharacterAppearance(CharacterMood.HAPPY, WeatherTheme.CLOUDY), size = 60.dp)
+                CharacterView(CharacterAppearance(CharacterMood.HAPPY, WeatherTheme.CLOUDY), size = 60.dp, showsEffects = false)
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(analysis.placeName, color = palette.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)

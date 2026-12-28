@@ -61,11 +61,13 @@ fun CharacterView(
     size: Dp = 220.dp,
     /** false = only the figure, in a tight box (the quiz). */
     showsEffects: Boolean = true,
+    /** Something covers the whole screen: he holds still instead of being drawn again behind it. */
+    isPaused: Boolean = false,
 ) {
     val reduceMotion = rememberReduceMotion()
     var wallClock by remember { mutableDoubleStateOf(System.currentTimeMillis() / 1000.0) }
-    LaunchedEffect(reduceMotion) {
-        if (reduceMotion) return@LaunchedEffect
+    LaunchedEffect(reduceMotion, isPaused) {
+        if (reduceMotion || isPaused) return@LaunchedEffect
         while (true) withFrameMillis { wallClock = System.currentTimeMillis() / 1000.0 }
     }
     val time = if (reduceMotion) STILL_TIME else wallClock
@@ -78,7 +80,7 @@ fun CharacterView(
             .semantics { contentDescription = description; role = Role.Image },
         contentAlignment = Alignment.Center,
     ) {
-        if (showsEffects) Canvas(Modifier.fillMaxSize()) { drawWeatherEffects(appearance.theme, time) }
+        if (showsEffects) Canvas(Modifier.fillMaxSize()) { drawWeatherEffects(appearance.theme, time, unit = size.toPx() / EFFECTS_FIGURE) }
         Canvas(Modifier.requiredSize(size)) {
             val k = min(this.size.width, this.size.height) / 200f
             scale(k, k, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawPofuduk(appearance, time, cloud) }

@@ -3,6 +3,7 @@
 package com.pofuduk.core.quiz
 
 import com.pofuduk.core.model.CharacterMood
+import com.pofuduk.core.speech.SpokenWordCue
 import com.pofuduk.core.speech.TextRange
 import com.pofuduk.core.store.InMemoryKeyValueStore
 import kotlinx.coroutines.test.TestScope
@@ -95,6 +96,22 @@ class QuizControllerTest {
 
         quiz.silence()
         assertFalse(quiz.state.value.isReading(place))
+    }
+
+    @Test fun theMouthLearnsThePaceOfTheVoice() = runTest {
+        val quiz = quiz(Voice())
+        quiz.play()
+        quiz.onSpeech(QuizSpeechEvent.Started(0))
+        quiz.onSpeech(QuizSpeechEvent.Word(0, 0, 4)) // "Soru"
+        val first = quiz.state.value.speechCue!!
+        assertEquals("Soru", first.word)
+        assertEquals(now, first.startedAt)
+        assertEquals(SpokenWordCue.DEFAULT_SECONDS_PER_LETTER, first.secondsPerLetter, 1e-9)
+        advance(1) // a slow voice
+        quiz.onSpeech(QuizSpeechEvent.Word(0, 5, 7))
+        assertTrue(quiz.state.value.speechCue!!.secondsPerLetter > first.secondsPerLetter)
+        quiz.onSpeech(QuizSpeechEvent.Finished(0))
+        assertNull(quiz.state.value.speechCue, "the pause between two sentences does not count")
     }
 
     @Test fun theCountdownWaitsForTheReading() = runTest {

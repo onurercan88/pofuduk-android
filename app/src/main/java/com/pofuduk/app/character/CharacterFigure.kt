@@ -30,6 +30,9 @@ import com.pofuduk.core.speech.LipSync
 import com.pofuduk.core.speech.MouthPose
 import java.time.Instant
 import kotlin.math.PI
+import com.pofuduk.core.skyworld.PofudukFaceShapes
+import com.pofuduk.core.skyworld.PofudukPose
+import com.pofuduk.core.skyworld.PofudukPoseSampler
 import com.pofuduk.core.skyworld.SkyAccessory
 import kotlin.math.abs
 import kotlin.math.cos
@@ -85,6 +88,12 @@ private fun motionOf(appearance: CharacterAppearance, time: Double): Motion {
     return motion
 }
 
+/** Where the 3D body's middle lies in his design space: a clip's pose turns and stretches him around it. */
+private val POSE_MIDDLE = Offset(100f, 116f + PofudukFaceShapes.EYE_LINE * PofudukFaceShapes.UNITS_PER_METRE)
+
+/** How far his face slides when he turns or nods (radians): half of the 3D body's, so his mouth stays above a raincoat. */
+private const val FACE_TURN = 25f
+
 /** How high above the ground he floats at [time], in his design space. */
 fun pofudukHeight(appearance: CharacterAppearance, time: Double): Float = motionOf(appearance, time).bob
 
@@ -99,6 +108,8 @@ fun DrawScope.drawPofuduk(
     showsShadow: Boolean = true,
     /** Sky World items he wears on top of the weather look (`SkyOutfit.drawn` already left out what the look shows). */
     worn: List<SkyAccessory> = emptyList(),
+    /** A clip of the Sky World's square: it moves him and makes his face, in place of the mood. */
+    pose: PofudukPose? = null,
 ) {
     val mood = appearance.mood
     val theme = appearance.theme
@@ -113,10 +124,18 @@ fun DrawScope.drawPofuduk(
     }
 
     val bottom = Offset(100f, 200f)
+    val faceShift = if (pose == null) Offset.Zero else Offset(sin(pose.yaw) * FACE_TURN, sin(pose.pitch) * FACE_TURN)
     withTransform({
-        translate(motion.sway, -motion.bob)
-        rotate(motion.tilt, bottom)
-        scale(motion.squashX, motion.squashY, bottom)
+        if (pose == null) {
+            translate(motion.sway, -motion.bob)
+            rotate(motion.tilt, bottom)
+            scale(motion.squashX, motion.squashY, bottom)
+        } else {
+            // The clip's metres, y up and turning counter-clockwise.
+            translate(pose.offset.x * PofudukFaceShapes.UNITS_PER_METRE, -pose.offset.y * PofudukFaceShapes.UNITS_PER_METRE)
+            rotate((-pose.roll * 180 / PI).toFloat(), POSE_MIDDLE)
+            scale(pose.scale.x, pose.scale.y, POSE_MIDDLE)
+        }
     }) {
         if (theme == WeatherTheme.RAINY) {
             drawUmbrella(time, Offset(156f, 18f), if (reaction?.kind == TapReaction.TWIRL_UMBRELLA) reaction.progress else null)
@@ -130,7 +149,9 @@ fun DrawScope.drawPofuduk(
         drawPath(cloudPath, Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f), Color.Transparent), Offset(80f, 50f), 70f))
         drawPath(cloudPath, CharacterColors.cloudShade.copy(alpha = 0.55f), style = Stroke(1.5f))
 
-        drawFace(appearance, time, wearsSunglasses = (appearance.wearsSunglasses && !tossing) || SkyAccessory.SUNGLASSES in worn)
+        translate(faceShift.x, faceShift.y) {
+            drawFace(appearance, time, wearsSunglasses = (appearance.wearsSunglasses && !tossing) || SkyAccessory.SUNGLASSES in worn, pose)
+        }
 
         // Under the scarf, so it does not hide it.
         if (SkyAccessory.RAIN_COAT in worn) drawWornCoat(cloudPath)
@@ -140,7 +161,7 @@ fun DrawScope.drawPofuduk(
         if (theme == WeatherTheme.STORMY) {
             drawUmbrellaHat(time, Offset(106f, 6f), if (reaction?.kind == TapReaction.SPIN_UMBRELLA_HAT) reaction.progress else null)
         }
-        if (worn.isNotEmpty()) drawWornInFront(worn, time)
+        if (worn.isNotEmpty()) drawWornInFront(worn, time, faceShift)
 
         drawMoodDecorations(mood, time)
     }
@@ -189,19 +210,25 @@ fun cloudBodyPath(): Path {
 private enum class EyeStyle { OPEN, WIDE, CLOSED, HAPPY }
 private enum class MouthStyle { SMILE, BIG_SMILE, OH, FLAT, FROWN, SPEAKING }
 
-private fun DrawScope.drawFace(appearance: CharacterAppearance, time: Double, wearsSunglasses: Boolean) {
+/** [pose]: a Sky World clip wears the same face as on the 3D body (`PofudukFaceShapes` picks its parts). */
+private fun DrawScope.drawFace(appearance: CharacterAppearance, time: Double, wearsSunglasses: Boolean, pose: PofudukPose?) {
     val mood = appearance.mood
     val theme = appearance.theme
-    val eyeStyle = when (mood) {
-        CharacterMood.SLEEPING -> EyeStyle.CLOSED
-        CharacterMood.HAPPY, CharacterMood.CELEBRATING -> EyeStyle.HAPPY
-        CharacterMood.SURPRISED, CharacterMood.LISTENING -> EyeStyle.WIDE
+    val eyeStyle = when {
+        pose != null -> when {
+            PofudukFaceShapes.hasHappyEyes(pose) -> EyeStyle.HAPPY
+            PofudukFaceShapes.hasWideEyes(pose) -> EyeStyle.WIDE
+            else -> EyeStyle.OPEN
+        }
+        mood == CharacterMood.SLEEPING -> EyeStyle.CLOSED
+        mood == CharacterMood.HAPPY || mood == CharacterMood.CELEBRATING -> EyeStyle.HAPPY
+        mood == CharacterMood.SURPRISED || mood == CharacterMood.LISTENING -> EyeStyle.WIDE
         else -> EyeStyle.OPEN
     }
     // Inward-slanted brows read as angry; storms/warnings get raised, slightly nervous brows instead.
-    val worried = mood == CharacterMood.WARNING || theme == WeatherTheme.STORMY || mood == CharacterMood.SAD ||
+    val worried = if (pose != null) PofudukFaceShapes.hasWorriedBrows(pose) else mood == CharacterMood.WARNING || theme == WeatherTheme.STORMY || mood == CharacterMood.SAD ||
         mood == CharacterMood.ERROR || (theme == WeatherTheme.RAINY && (mood == CharacterMood.IDLE || mood == CharacterMood.SPEAKING))
-    val mouthStyle = when (mood) {
+    val mouthStyle = if (pose != null) mouthOf(pose) else when (mood) {
         CharacterMood.SPEAKING -> MouthStyle.SPEAKING
         CharacterMood.HAPPY, CharacterMood.CELEBRATING -> MouthStyle.BIG_SMILE
         CharacterMood.SURPRISED, CharacterMood.SLEEPING, CharacterMood.WARNING -> MouthStyle.OH
@@ -209,10 +236,15 @@ private fun DrawScope.drawFace(appearance: CharacterAppearance, time: Double, we
         CharacterMood.SAD, CharacterMood.ERROR -> MouthStyle.FROWN
         else -> MouthStyle.SMILE
     }
-    val blink = if (time.mod(4.2) < 0.14) 0.12f else 1f
-    val look = when (mood) {
-        CharacterMood.THINKING -> Offset(4f, -5f)
-        CharacterMood.LISTENING -> Offset(-3f, 0f)
+    val blink = when {
+        pose != null -> max(0.12f, pose.eyeOpen * PofudukPoseSampler.blink(time))
+        time.mod(4.2) < 0.14 -> 0.12f
+        else -> 1f
+    }
+    val look = when {
+        pose != null -> Offset(pose.lookX * 4, -pose.lookY * 5)
+        mood == CharacterMood.THINKING -> Offset(4f, -5f)
+        mood == CharacterMood.LISTENING -> Offset(-3f, 0f)
         else -> Offset((sin(time * 0.5) * 1.5).toFloat(), 0f)
     }
 
@@ -228,7 +260,8 @@ private fun DrawScope.drawFace(appearance: CharacterAppearance, time: Double, we
         }
     }
 
-    val pose = when {
+    val lips = when {
+        pose != null -> MouthPose(pose.mouthOpen.toDouble(), 0.0)
         mood != CharacterMood.SPEAKING -> MouthPose(0.0, 0.0)
         appearance.speechCue != null -> LipSync.pose(appearance.speechCue!!, Instant.ofEpochMilli((time * 1000).toLong()))
         else -> {
@@ -236,7 +269,16 @@ private fun DrawScope.drawFace(appearance: CharacterAppearance, time: Double, we
             MouthPose(0.25 + 0.75 * max(0.0, v), 0.0)
         }
     }
-    drawMouth(mouthStyle, pose, Offset(100f, 145f))
+    drawMouth(mouthStyle, lips, Offset(100f, 145f))
+}
+
+private fun mouthOf(pose: PofudukPose): MouthStyle = when (PofudukFaceShapes.mouth(pose)) {
+    PofudukFaceShapes.Mouth.Smile -> MouthStyle.SMILE
+    PofudukFaceShapes.Mouth.Frown -> MouthStyle.FROWN
+    PofudukFaceShapes.Mouth.Flat -> MouthStyle.FLAT
+    PofudukFaceShapes.Mouth.Oh -> MouthStyle.OH
+    PofudukFaceShapes.Mouth.BigSmile -> MouthStyle.BIG_SMILE
+    is PofudukFaceShapes.Mouth.Talking -> MouthStyle.SPEAKING
 }
 
 private fun DrawScope.drawEye(style: EyeStyle, c: Offset, blink: Float, look: Offset) {

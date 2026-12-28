@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalView
+import android.os.PowerManager
 import android.view.ViewTreeObserver
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -42,10 +43,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +61,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -147,7 +147,11 @@ fun SkyWorldHost(hub: SkyWorldHub?, isLoading: Boolean, feedback: AdventureFeedb
 @Composable
 fun SkyWorldScreen(hub: SkyWorldHub, feedback: AdventureFeedback) {
     PortraitWhileShown()
-    LaunchedEffect(hub) { hub.begin() }
+    val systemStill = rememberReduceMotion()
+    LaunchedEffect(hub) {
+        hub.systemReducesMotion = systemStill
+        hub.begin()
+    }
     // Whatever covers the screen (the notification shade, a call) pauses it: this window loses focus, not the activity's.
     val view = LocalView.current
     DisposableEffect(view, hub) {
@@ -164,7 +168,7 @@ fun SkyWorldScreen(hub: SkyWorldHub, feedback: AdventureFeedback) {
         }
     }
     // Into a game and back out: through the clouds (they only fade with Reduce Motion).
-    val still = rememberReduceMotion() || hub.progress.reducesCameraMotion
+    val still = systemStill || hub.progress.reducesCameraMotion
     // A new screen starts covered (not a frame later), except the very first one.
     val started = remember { booleanArrayOf(false) }
     val cover = remember(session == null) { Animatable(if (started[0]) 1f else 0f) }
@@ -177,7 +181,7 @@ fun SkyWorldScreen(hub: SkyWorldHub, feedback: AdventureFeedback) {
             if (session != null) {
                 GameScreen(hub, session, feedback)
             } else {
-                Square(hub)
+                Square(hub, still)
                 hub.sheet?.let { SkyWorldSheetView(hub, it) }
             }
             SkyCloudCurtain(cover.value, still)
@@ -200,8 +204,7 @@ private fun GameScreen(hub: SkyWorldHub, session: SkyGameSession, feedback: Adve
 // The square
 
 @Composable
-private fun Square(hub: SkyWorldHub) {
-    val reducesMotion = rememberReduceMotion() || hub.progress.reducesCameraMotion
+private fun Square(hub: SkyWorldHub, reducesMotion: Boolean) {
     // TalkBack reads the caption itself; the voice stays quiet then.
     val announcement = hub.captionAnnouncement
     val captionCount = hub.audio.captionCount
@@ -308,14 +311,24 @@ private fun Caption(hub: SkyWorldHub) {
 
 /**
  * The world drawn flat: the islands sit where the 3D camera would show them. The islands are buttons, and the list
- * below always works too.
+ * below always works too. What moves reads the clock while drawing and has a layer of its own, so a frame neither
+ * composes anything nor draws the still parts (bridges, islands) again.
  */
 @Composable
 private fun FlatWorld(hub: SkyWorldHub, reducesMotion: Boolean) {
     val density = LocalDensity.current
+    val context = LocalContext.current
     val cloud = remember { cloudBodyPath() }
-    var time by remember { mutableDoubleStateOf(1.0) }
-    if (!reducesMotion) SkyFrameLoop { time += it }
+    // As in the iOS world, less movement stills the islands, the clouds and the weather; he himself only grows calmer.
+    SkyFrameLoop { hub.tick(it) }
+    val motion = remember(hub, reducesMotion) {
+        val saver = context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+        SquareMotion(
+            { hub.squareTime }, hub.progress.graphicsQuality.effectDensity(isLowPowerMode = saver), reducesMotion,
+            bobs = !hub.audio.usesScreenReader, // a button that moves with every frame keeps TalkBack busy
+        )
+    }
+    LaunchedEffect(hub) { snapshotFlow { hub.audio.track.status == PlaybackStatus.SPEAKING }.collect { hub.voiceChanged(it) } }
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0.62f, 0.78f, 0.98f), Color(0.93f, 0.90f, 1.0f))))) {
         val width = with(density) { maxWidth.toPx() }
         val height = with(density) { maxHeight.toPx() }
@@ -324,13 +337,16 @@ private fun FlatWorld(hub: SkyWorldHub, reducesMotion: Boolean) {
 
         val squareProjection = SkyCameraPlan.overview.project(SkyVec3(0f, 0.9f, 0f), aspect)
         val squareStand = squareProjection?.let {
-            FlatStand(point(it.x, it.y), 2 * SkyWorldLayout.SQUARE_RADIUS * it.size * height / 2)
+            // In the middle of the square's white cloud.
+            FlatStand(point(it.x, it.y), 2 * SkyWorldLayout.SQUARE_RADIUS * it.size * height / 2, ground = 0.36f)
         }
 
         // Where Pofuduk is going: the square, or the front right of the chosen island. The camera comes closer to it and
         // puts the island in the upper half, above the card (as the 3D world's camera does).
         val destination = hub.selected
         var landing: FlatStand? = null
+        // Pixels per metre at the island he goes to: he bobs with it once he is there.
+        var landingScale = 0f
         var cameraTarget = FlatCamera.HOME
         if (destination != null) {
             val placement = SkyWorldLayout.placement(destination)
@@ -339,10 +355,12 @@ private fun FlatWorld(hub: SkyWorldHub, reducesMotion: Boolean) {
                 val u = p.size * height / 2
                 val diameter = 2 * u * SkyFlight.stand(destination).scale / SkyFlight.square.scale
                 val feet = islandSurface(centre, u, placement.radius, 0.5f, 0.62f)
-                landing = FlatStand(Offset(feet.x, feet.y - 0.22f * diameter), diameter)
+                landing = FlatStand(Offset(feet.x, feet.y - 0.22f * diameter), diameter, ground = 0.22f)
+                landingScale = u
                 cameraTarget = FlatCamera(CLOSE_UP, width / 2 - centre.x * CLOSE_UP, 0.42f * height - centre.y * CLOSE_UP)
             }
         }
+        val skyClouds = remember(width, height) { SkyClouds(width, height) }
         val target = landing ?: squareStand
         // He and the camera start from where they were last seen, so a move that is cut short never jumps.
         val started = remember { booleanArrayOf(false) }
@@ -355,19 +373,22 @@ private fun FlatWorld(hub: SkyWorldHub, reducesMotion: Boolean) {
             started[0] = true
             if (progress.value < 1f) progress.animateTo(1f, tween((SkyFlight.duration(false) * 1000).toInt(), easing = LinearEasing))
         }
-        fun standNow(): FlatStand? {
+        /** [bob]: how far the island he is landing on is above its place right now (pixels). */
+        fun standNow(bob: Float = 0f): FlatStand? {
             val to = target ?: return null
             val start = from ?: to
             val e = SkyCameraPlan.ease(progress.value)
             val distance = (to.center - start.center).getDistance()
             val lift = sin(e * PI.toFloat()) * (0.2f * to.diameter + 0.12f * distance)
-            val now = FlatStand(
-                Offset(start.center.x + (to.center.x - start.center.x) * e, start.center.y + (to.center.y - start.center.y) * e - lift),
+            return FlatStand(
+                Offset(
+                    start.center.x + (to.center.x - start.center.x) * e,
+                    start.center.y + (to.center.y - start.center.y) * e - lift - bob * progress.value,
+                ),
                 start.diameter + (to.diameter - start.diameter) * e,
+                start.ground + (to.ground - start.ground) * e,
                 lift,
             )
-            lastSeen[0] = now
-            return now
         }
         fun cameraNow(): FlatCamera {
             val e = SkyCameraPlan.ease(progress.value)
@@ -390,6 +411,8 @@ private fun FlatWorld(hub: SkyWorldHub, reducesMotion: Boolean) {
                 translationY = camera.y
             },
         ) {
+            // The clouds drift behind everything, in a layer of their own: they are drawn with every frame.
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { skyClouds.draw(this, motion) }
             // The bridges lie behind the square and the islands.
             Canvas(Modifier.fillMaxSize()) { drawBridges(SkyWorldLayout.bridges) }
             // The square: a white cloud (Pofuduk stands on it, or flies to an island and leaves it empty).
@@ -402,23 +425,22 @@ private fun FlatWorld(hub: SkyWorldHub, reducesMotion: Boolean) {
             // The islands far to near.
             for (placement in SkyWorldLayout.placements.sortedBy { it.position.z }) {
                 val p = SkyCameraPlan.overview.project(placement.position, aspect) ?: continue
-                IslandSpot(placement, point(p.x, p.y), p.size * height / 2, hub.selected == placement.island, destination == null) { hub.select(placement.island) }
+                IslandSpot(placement, point(p.x, p.y), p.size * height / 2, hub.selected == placement.island, destination == null, motion) { hub.select(placement.island) }
             }
             // Pofuduk, over everything.
-            val speaking = hub.audio.track.status == PlaybackStatus.SPEAKING
             val outfit = hub.outfit
-            Canvas(Modifier.fillMaxSize()) {
-                val stand = standNow() ?: return@Canvas
-                // His shadow lies where he would land.
-                val groundY = stand.center.y + stand.lift + 0.2f * stand.diameter
-                val shadowWidth = stand.diameter * 0.8f
-                drawOval(Color.Black.copy(alpha = 0.12f), Offset(stand.center.x - shadowWidth / 2, groundY - stand.diameter * 0.08f), Size(shadowWidth, stand.diameter * 0.16f))
-                drawPofudukAt(
-                    stand.center, stand.diameter, if (speaking) CharacterMood.SPEAKING else CharacterMood.HAPPY, WeatherTheme.CLOUDY,
-                    time, cloud, outfit,
-                )
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+                val bob = if (destination == null) 0f else motion.bob(SkyWorldLayout.placement(destination)) * landingScale
+                val stand = standNow(bob) ?: return@Canvas
+                lastSeen[0] = stand
+                val pose = hub.pose()
+                // His shadow lies where he would land, and is smaller while he jumps.
+                val groundY = stand.center.y + stand.lift + stand.ground * stand.diameter
+                val shadowWidth = stand.diameter * 0.8f * max(0.4f, 1 - pose.offset.y * 0.8f)
+                drawOval(Color.Black.copy(alpha = 0.12f), Offset(stand.center.x - shadowWidth / 2, groundY - shadowWidth * 0.1f), Size(shadowWidth, shadowWidth * 0.2f))
+                drawPofudukAt(stand.center, stand.diameter, CharacterMood.IDLE, WeatherTheme.CLOUDY, hub.squareTime, cloud, outfit, pose = pose)
             }
-            // A tap on him is answered (the clouds around him are not buttons).
+            // A tap on him is answered (the clouds around him are not buttons). It stays while he hops and bobs a little.
             val tapSize = with(density) { ((target?.diameter ?: 0f) / 2).toDp() }
             Box(
                 Modifier
@@ -446,8 +468,11 @@ private class FlatCamera(val scale: Float, val x: Float, val y: Float) {
     }
 }
 
-/** Pofuduk's place on the screen: where his middle is and how wide he is. */
-private class FlatStand(val center: Offset, val diameter: Float, val lift: Float = 0f)
+/**
+ * Pofuduk's place on the screen: where his middle is, how wide he is, how far under his middle his shadow lies (in
+ * widths) and how high he flies above the straight way.
+ */
+private class FlatStand(val center: Offset, val diameter: Float, val ground: Float, val lift: Float = 0f)
 
 // Islands: list and card
 
@@ -583,7 +608,18 @@ internal fun DrawScope.islandGlyph(island: SkyIsland, color: Color) {
         SkyIsland.RAINFOREST -> glyphRainCloud(color)
         SkyIsland.SNOW -> glyphSnowflake(color)
         SkyIsland.STORM -> glyphBoltCloud(color)
-        SkyIsland.RAINBOW -> glyphRainbow(color)
+        SkyIsland.RAINBOW -> glyphRainbow()
+    }
+}
+
+/** Each badge's own symbol, as on iOS (`SkyBadge.symbolName`). [inItsColours] false: the rainbow is in [color], too. */
+internal fun DrawScope.glyphBadge(badge: SkyBadge, color: Color, inItsColours: Boolean = true) {
+    when (badge) {
+        SkyBadge.CLOUD_STAR -> translate(0f, 1.5f) { drawPath(cloudShape(), color) } // to the middle of its box
+        SkyBadge.SUN -> glyphSun(color)
+        SkyBadge.RAINBOW -> glyphRainbow(if (inItsColours) null else color)
+        SkyBadge.SNOW_CRYSTAL -> glyphSnowflake(color)
+        SkyBadge.STORM_MASTER -> glyphBolt(color)
     }
 }
 
@@ -617,12 +653,19 @@ private fun DrawScope.glyphSnowflake(color: Color) {
     drawCircle(color, 2.2f, Offset(12f, 12f))
 }
 
-private fun DrawScope.glyphRainbow(color: Color) {
+private fun DrawScope.glyphBolt(color: Color) {
+    val bolt = Path().apply { moveTo(14.5f, 2f); lineTo(5f, 13.5f); lineTo(11f, 13.5f); lineTo(9.5f, 22f); lineTo(19f, 10f); lineTo(13f, 10f); close() }
+    drawPath(bolt, color)
+    drawPath(bolt, color, style = Stroke(1.2f, join = StrokeJoin.Round))
+}
+
+/** [only]: all its bands in one colour. */
+private fun DrawScope.glyphRainbow(only: Color? = null) {
     val colors = listOf(Color(0.96f, 0.36f, 0.40f), Color(1f, 0.62f, 0.30f), Color(1f, 0.86f, 0.35f), Color(0.35f, 0.65f, 0.95f))
     colors.forEachIndexed { i, c ->
         val r = 10f - i * 2.4f
         val arc = Path().apply { arcTo(androidx.compose.ui.geometry.Rect(12f - r, 19f - r, 12f + r, 19f + r), 180f, 180f, forceMoveTo = true) }
-        drawPath(arc, c, style = Stroke(2.2f))
+        drawPath(arc, only ?: c, style = Stroke(if (only == null) 2.2f else 1.6f))
     }
 }
 

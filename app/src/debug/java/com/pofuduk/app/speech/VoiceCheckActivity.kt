@@ -148,6 +148,17 @@ class VoiceCheckActivity : Activity() {
             Thread.sleep(1_500)
             heard.end.countDown()
         }
+        // "Duraklat", the app is left (the model goes), "Devam et": the same sentence goes on, nothing is said twice.
+        case("paused in the first sentence", "start0 done0/3 start1 done1/5 start2 done2/2", usable = true) { voice, heard ->
+            while (heard.at.isEmpty()) Thread.sleep(5)
+            Thread.sleep(300)
+            val isPaused = voice.pause(heard)
+            val before = heard.calls.toString()
+            voice.release()
+            Thread.sleep(4_000)
+            val isSilent = heard.calls.toString() == before
+            if (!isPaused || !isSilent || !voice.resume(heard)) Log.e(TAG, "WRONG: paused $isPaused, silent $isSilent")
+        }
         case("said again at once", "start0 done0/3 start1 done1/5 start2 done2/2", usable = true) { voice, heard ->
             val first = Heard()
             repeat(5) { voice.speak(sentences.map(SpokenWords::spoken), 0, 1.0, first); Thread.sleep(40) }

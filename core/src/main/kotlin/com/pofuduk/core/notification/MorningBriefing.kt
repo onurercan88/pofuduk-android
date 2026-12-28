@@ -71,6 +71,13 @@ class MorningBriefingEngine(
         return minute >= settings.minuteOfDay && minute < morningEndsHour * 60
     }
 
+    /** "Tekrar dinle" tells the greeting of [greetedAt] again while it is still that morning; later "Günaydın!" would be wrong. */
+    fun canRepeat(greetedAt: Instant, now: Instant, zone: ZoneId): Boolean =
+        now.isSameDay(greetedAt, zone) && now.hour(zone) < morningEndsHour
+
+    /** Opened between five and eleven, he is still asleep and wakes up before he speaks (iOS `isMorning`). */
+    fun isWakeUpTime(now: Instant, zone: ZoneId): Boolean = now.hour(zone) in 5 until 11
+
     // Spoken briefing
 
     /** [introducing]: he says who he is, once ([com.pofuduk.core.model.IntroductionStore]). */

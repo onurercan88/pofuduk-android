@@ -13,7 +13,7 @@ import androidx.core.content.ContextCompat
 import com.pofuduk.core.speech.SpeechLoss
 
 /**
- * The phone's sound while he speaks or a video plays (iOS `SharedSpokenSession`): other apps are turned down meanwhile, and [onLost]
+ * The phone's sound while he speaks or laughs or a video plays (iOS `SharedSpokenSession`): other apps are turned down meanwhile, and [onLost]
  * tells when it is taken away: headphones pulled out (Android would go on through the loudspeaker), a call, another player. It is
  * closed then, and nothing opens it again by itself. Main thread only, except [closeSoon].
  *
@@ -49,9 +49,9 @@ class SpokenSound(context: Context, contentType: Int) {
     }
 
     /** Unless something else is said until then: other apps' music must not swell up between two parts of a narration. Any thread. */
-    fun closeSoon() {
+    fun closeSoon(after: Long = LINGER_MILLIS) {
         main.removeCallbacks(closing)
-        main.postDelayed(closing, LINGER_MILLIS)
+        main.postDelayed(closing, after)
     }
 
     fun close() {

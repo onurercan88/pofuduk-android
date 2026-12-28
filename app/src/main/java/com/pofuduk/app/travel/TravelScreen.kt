@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -44,6 +45,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.pofuduk.app.AppClock
 import com.pofuduk.app.home.HomeViewModel
 import com.pofuduk.app.home.TravelUiState
+import com.pofuduk.app.home.WeatherIcon
 import com.pofuduk.app.ui.theme.LocalPalette
 import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.engine.TravelWeatherSummaryEngine
@@ -85,6 +87,10 @@ fun TravelDialog(t: TravelUiState, viewModel: HomeViewModel, onDismiss: () -> Un
             OutlinedTextField(
                 value = t.query, onValueChange = viewModel::travelQuery, singleLine = true, shape = RoundedCornerShape(18.dp),
                 label = { Text("Şehir veya ilçe") }, modifier = Modifier.fillMaxWidth(),
+                // Inside the field, so the page does not jump.
+                trailingIcon = if (!t.isSearching) null else {
+                    { CircularProgressIndicator(color = palette.accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp)) }
+                },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = palette.ink, unfocusedTextColor = palette.ink,
                     focusedBorderColor = palette.accent, focusedLabelColor = palette.accent, unfocusedLabelColor = palette.inkSecondary,
@@ -137,7 +143,11 @@ fun TravelDialog(t: TravelUiState, viewModel: HomeViewModel, onDismiss: () -> Un
                     Title("Günlük")
                     val destZone = s.destination.timeZone
                     s.days.forEach { day ->
-                        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            WeatherIcon(day.condition, night = false, Modifier.size(28.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(TurkishFormatting.longDate(day.date, destZone), color = palette.ink, fontWeight = FontWeight.SemiBold)
                                 Text(TurkishFormatting.conditionName(day.condition), color = palette.inkSecondary, fontSize = 13.sp)

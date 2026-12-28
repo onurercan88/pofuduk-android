@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,7 +44,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,19 +75,25 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.pofuduk.app.AppClock
 import com.pofuduk.app.attribution.AppleWeatherAttribution
 import com.pofuduk.app.character.CharacterView
@@ -103,6 +107,7 @@ import com.pofuduk.app.quiz.QuizDialog
 import com.pofuduk.app.quiz.QuizViewModel
 import com.pofuduk.app.travel.TravelDialog
 import com.pofuduk.core.engine.DayOutlookEngine
+import com.pofuduk.core.engine.HourlyCardDetails
 import com.pofuduk.core.alert.ConfiguredMGMWarningProvider
 import com.pofuduk.core.alert.MGMOfficialPage
 import com.pofuduk.app.ui.theme.LocalPalette
@@ -130,8 +135,11 @@ import com.pofuduk.core.model.WeatherSnapshot
 import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.quiz.QuizTexts
 import com.pofuduk.core.util.capitalizedFirstTurkish
-import com.pofuduk.core.util.startOfHour
+import java.time.Instant
 import java.time.ZoneId
+
+/** How long the arrow of a refresh is there at least: long enough for a slow phone to have drawn it. */
+internal const val SHORTEST_REFRESH_MILLIS = 500L
 
 private val Scenario.turkishName: String
     get() = when (this) {
@@ -186,6 +194,14 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
     PofudukTheme(forceDark = theme == WeatherTheme.NIGHT) {
         val palette = LocalPalette.current
         ActivityBarIcons(dark = palette.isDark)
+        // The arrow only leaves when it was seen to be there: a refresh that is over at once (sample weather, no place) shows it for a
+        // moment, too.
+        var wasPulled by remember { mutableStateOf(false) }
+        LaunchedEffect(wasPulled) {
+            if (!wasPulled) return@LaunchedEffect
+            delay(SHORTEST_REFRESH_MILLIS)
+            wasPulled = false
+        }
         // The mini game takes the character's place (and the room of the cards below) on this screen.
         if (adventure.isPanelOpen) {
             Box(
@@ -197,13 +213,25 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                 AdventureScreen(viewModel.adventure, adventure, viewModel.adventureFeedback, Modifier.fillMaxSize())
             }
         } else PullToRefreshBox(
-            isRefreshing = state.isRefreshing,
-            onRefresh = viewModel::refresh,
+            isRefreshing = state.isRefreshing || wasPulled,
+            onRefresh = { wasPulled = true; viewModel.refresh() },
             modifier = Modifier
                 .fillMaxSize()
                 .background(Brush.verticalGradient(backgroundGradient(theme, palette.isDark))),
         ) {
-            val loaded = state.loadState == LoadState.Loaded
+            val scroll = rememberScrollState()
+            // One clock for the header and the cards: "Şimdi" and "Yarın" must not stay behind it.
+            val now = currentMinute()
+            val invited = adventure.stage == WeatherAdventureStage.INVITATION
+            // The page may have moved up for the invitation's answers: afterwards the place and the date come back.
+            var wasInvited by remember { mutableStateOf(false) }
+            LaunchedEffect(invited) {
+                if (!invited && wasInvited) {
+                    delay(150)
+                    scroll.animateScrollTo(0)
+                }
+                wasInvited = invited
+            }
             Column(
                 Modifier
                     .fillMaxSize()
@@ -213,21 +241,27 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(scroll)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Header(state, onToggleSound = viewModel::toggleSound, onChangePlace = viewModel::openLocationPicker, onSettings = viewModel::openSettings)
+                    Header(state, now, onToggleSound = viewModel::toggleSound, onChangePlace = viewModel::openLocationPicker, onSettings = viewModel::openSettings)
                     // Today's temperature above Pofuduk, in the order of the iOS home screen.
-                    if (loaded) TemperatureHero(state)
+                    TemperatureHero(state)
                     CharacterView(
                         state.appearance,
                         size = characterSize(),
+                        isPaused = viewModel.skyWorld != null || state.showQuiz, // not redrawn behind a full screen
                         // No ripple: it would draw a grey square behind him, and he answers a touch himself.
-                        modifier = Modifier.clickable(null, indication = null, onClickLabel = "Pofuduk'a dokun", role = Role.Button) { viewModel.onCharacterTap() },
+                        modifier = Modifier
+                            .clickable(null, indication = null, onClickLabel = "Pofuduk'a dokun", role = Role.Button) { viewModel.onCharacterTap() }
+                            .semantics {
+                                customActions = listOf(
+                                    CustomAccessibilityAction("Konuşmayı başlat veya duraklat") { viewModel.togglePause(); true },
+                                )
+                            },
                     )
-                    val invited = adventure.stage == WeatherAdventureStage.INVITATION
                     // It stays through his laugh after "Hadi keşfedelim!", so the weather card does not flash back.
                     if (invited || viewModel.isOpeningSkyWorld) Invitation(state, viewModel::acceptSkyWorld, viewModel::declineGame, viewModel::acceptGame) else {
                         SubtitleCard(state, onStop = viewModel::stop, onTogglePause = viewModel::togglePause)
@@ -239,32 +273,34 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                     when (val load = state.loadState) {
                         is LoadState.NeedsLocation -> LocationPromptCard(load.prompt, askLocation, openSettings, viewModel::openLocationPicker)
                         is LoadState.Failed -> FailedCard(load.reason, viewModel::refresh, viewModel::openLocationPicker)
-                        LoadState.Loading -> Text("Hava durumuna bakıyorum…", color = palette.ink)
-                        LoadState.Loaded -> {
-                            HourlyCard(state)
-                            // Like iOS: only where the published images reach (Turkey and its surroundings), not for Düsseldorf.
-                            if (state.snapshot?.place?.coordinate?.let(com.pofuduk.core.rainmap.RainMap.coverage::contains) != false) {
-                                EntryCard("🗺️", "Yağış Haritası", "Yağmur ve kar çevrende nereye gidiyor?", viewModel::openRainMap)
-                            }
-                            TomorrowCard(state)
-                            // Tomorrow's advice right under tomorrow's weather; today's is one tap away ("Bugün").
-                            val tomorrowWear = remember(state.snapshot) { viewModel.clothing(dayOffset = 1) }
-                            tomorrowWear?.let { ClothingHomeCard("Yarın Ne Giysem?", it) { viewModel.openClothing(dayOffset = 1) } }
-                            if (viewModel.offersClips(state)) {
-                                EntryCard("🎬", WeatherClipTexts.CARD_TITLE, WeatherClipTexts.CARD_SUBTITLE, viewModel::openClips)
-                            }
-                            matchDayCard()
-                            EntryCard(
-                                "🔭", "Önümüzdeki Günlerde Hava Nasıl?",
-                                "Gelecek günleri farklı senaryolarla birlikte inceleyelim.", viewModel::openLongRange,
-                            )
-                            EntryCard("🧳", "Seyahat Hava Durumu", "Gideceğin yerin havasını öğren", viewModel::openTravel)
-                            quizCard()
-                            if (state.advice.isNotEmpty()) AdviceCard(state.advice)
-                            MGMStatusCard()
-                        }
+                        LoadState.Loading -> if (state.snapshot == null) Text("Hava durumuna bakıyorum…", color = palette.ink)
+                        LoadState.Loaded -> Unit
                     }
-                    if (!loaded) {
+                    // Also while a newer forecast is on its way: the page stays as it is until then.
+                    if (state.snapshot != null) {
+                        HourlyCard(state, now)
+                        // Like iOS: only where the published images reach (Turkey and its surroundings), not for Düsseldorf.
+                        if (com.pofuduk.core.rainmap.RainMap.coverage.contains(state.snapshot.place.coordinate)) {
+                            EntryCard("🗺️", "Yağış Haritası", "Yağmur ve kar çevrende nereye gidiyor?", viewModel::openRainMap)
+                        }
+                        TomorrowCard(state, now)
+                        // Tomorrow's advice right under tomorrow's weather; today's is one tap away ("Bugün").
+                        val today = now.atZone(state.snapshot.place.timeZone).toLocalDate()
+                        val tomorrowWear = remember(state.snapshot, today) { viewModel.clothing(dayOffset = 1) }
+                        tomorrowWear?.let { ClothingHomeCard("Yarın Ne Giysem?", it) { viewModel.openClothing(dayOffset = 1) } }
+                        if (viewModel.offersClips(state)) {
+                            EntryCard("🎬", WeatherClipTexts.CARD_TITLE, WeatherClipTexts.CARD_SUBTITLE, viewModel::openClips)
+                        }
+                        matchDayCard()
+                        EntryCard(
+                            "🔭", "Önümüzdeki Günlerde Hava Nasıl?",
+                            "Gelecek günleri farklı senaryolarla birlikte inceleyelim.", viewModel::openLongRange,
+                        )
+                        EntryCard("🧳", "Seyahat Hava Durumu", "Gideceğin yerin havasını öğren", viewModel::openTravel)
+                        quizCard()
+                        if (state.advice.isNotEmpty()) AdviceCard(state.advice)
+                        MGMStatusCard()
+                    } else {
                         matchDayCard()
                         quizCard()
                     }
@@ -273,22 +309,19 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                         ?.takeIf { viewModel.offersMatchDay(state.demoScenario != null) }
                     Footer(state, cardSource, onDemo = viewModel::setDemo)
                 }
-                if (loaded) {
-                    // Pinned to the bottom; stays above the keyboard and the navigation bar.
-                    AskBar(
-                        state, onInput = viewModel::onInputChange, onSend = viewModel::send, onMic = onMic, onSuggestion = viewModel::ask,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(palette.surfaceStrong.copy(alpha = 1f))
-                            .drawBehind {
-                                drawLine(palette.inkSecondary.copy(alpha = 0.25f), Offset.Zero, Offset(size.width, 0f), 1.dp.toPx())
-                            }
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                } else {
-                    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
-                }
+                // Pinned to the bottom; stays above the keyboard and the navigation bar. Always there: a question that names a place
+                // needs no home forecast.
+                AskBar(
+                    state, onInput = viewModel::onInputChange, onSend = viewModel::send, onMic = onMic, onSuggestion = viewModel::ask,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(palette.surfaceStrong.copy(alpha = 1f))
+                        .drawBehind {
+                            drawLine(palette.inkSecondary.copy(alpha = 0.25f), Offset.Zero, Offset(size.width, 0f), 1.dp.toPx())
+                        }
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             }
         }
         if (state.showSettings) {
@@ -340,7 +373,7 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                     state.snapshot?.takeIf { state.longRangePlace == null }
                         ?.let { DayOutlookEngine().daysAfterTomorrow(it, AppClock.now()) }
                 },
-                onRetry = viewModel::loadLongRange, onNarrate = viewModel::narrateLongRange,
+                onLoad = viewModel::loadLongRange, onNarrate = viewModel::narrateLongRange,
                 onDismiss = viewModel::closeLongRange,
             )
         }
@@ -359,7 +392,7 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
 }
 
 @Composable
-private fun Header(state: HomeUiState, onToggleSound: () -> Unit, onChangePlace: () -> Unit, onSettings: () -> Unit) {
+private fun Header(state: HomeUiState, now: Instant, onToggleSound: () -> Unit, onChangePlace: () -> Unit, onSettings: () -> Unit) {
     val palette = LocalPalette.current
     val place = state.snapshot?.place
     val zone = place?.timeZone ?: ZoneId.systemDefault()
@@ -382,7 +415,9 @@ private fun Header(state: HomeUiState, onToggleSound: () -> Unit, onChangePlace:
                     Icon(PofudukIcons.ChevronDown, contentDescription = null, tint = palette.ink, modifier = Modifier.size(14.dp))
                 }
             }
-            Text(TurkishFormatting.longDate(AppClock.now(), zone), color = palette.ink, fontSize = 14.sp)
+            // With the time over there: it may be a city abroad.
+            val clock = if (place == null) "" else " · ${TurkishFormatting.clockTime(now, zone)}"
+            Text(TurkishFormatting.longDate(now, zone) + clock, color = palette.ink, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                 if (state.demoScenario != null) InfoBadge("Örnek veri")
                 if (state.isStale) InfoBadge("Güncel olmayabilir")
@@ -414,6 +449,22 @@ private fun Header(state: HomeUiState, onToggleSound: () -> Unit, onChangePlace:
             buttons()
         }
     }
+}
+
+/** The present moment, renewed with every minute of the clock while the app is on screen. */
+@Composable
+private fun currentMinute(): Instant {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var now by remember { mutableStateOf(AppClock.now()) }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = AppClock.now()
+                delay(60_000 - System.currentTimeMillis() % 60_000)
+            }
+        }
+    }
+    return now
 }
 
 @Composable
@@ -505,6 +556,8 @@ private fun AskBar(
     val text = state.inputText
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
+    // The keyboard would hide the answer (like iOS).
+    val send = { focus.clearFocus(); onSend() }
     // Closing the keyboard (Back) leaves the field focused; the suggestions would stay behind.
     val keyboardOpen = WindowInsets.isImeVisible
     var keyboardWasOpen by remember { mutableStateOf(false) }
@@ -542,7 +595,7 @@ private fun AskBar(
                     )
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSend() }),
+                keyboardActions = KeyboardActions(onSend = { send() }),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = palette.ink, unfocusedTextColor = palette.ink,
                     focusedContainerColor = palette.surfaceStrong, unfocusedContainerColor = palette.surfaceStrong,
@@ -553,10 +606,10 @@ private fun AskBar(
             RoundIconButton(
                 if (state.isListening) PofudukIcons.Stop else PofudukIcons.Mic,
                 if (state.isListening) "Dinlemeyi bitir" else "Sesli sor",
-                prominent = state.isListening, compact = !state.isListening, onClick = onMic,
+                prominent = state.isListening, compact = !state.isListening, onClick = { focus.clearFocus(); onMic() },
             )
             if (text.isNotBlank() && !state.isListening) {
-                RoundIconButton(PofudukIcons.Send, "Sor", prominent = true, enabled = !state.isThinking, onClick = onSend)
+                RoundIconButton(PofudukIcons.Send, "Sor", prominent = true, enabled = !state.isThinking, onClick = send)
             }
         }
     }
@@ -574,10 +627,13 @@ private fun TemperatureHero(state: HomeUiState) {
     }
     val words = @Composable {
         Column(horizontalAlignment = if (stacked) Alignment.CenterHorizontally else Alignment.Start) {
-            Text(
-                TurkishFormatting.conditionName(c.condition, c.isDay).capitalizedFirstTurkish(),
-                color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                WeatherIcon(c.condition, night = !c.isDay, Modifier.size(24.dp))
+                Text(
+                    TurkishFormatting.conditionName(c.condition, c.isDay).capitalizedFirstTurkish(),
+                    color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                )
+            }
             Text("Hissedilen ${TurkishFormatting.shortTemperature(c.feelsLike)}", color = palette.ink, fontSize = 14.sp)
         }
     }
@@ -615,20 +671,17 @@ private fun AdviceCard(advice: List<String>) {
 }
 
 @Composable
-private fun HourlyCard(state: HomeUiState) {
+private fun HourlyCard(state: HomeUiState, now: Instant) {
     val palette = LocalPalette.current
     val snapshot = state.snapshot ?: return
     val zone = snapshot.place.timeZone
-    val from = AppClock.now().startOfHour(zone)
-    val hours = snapshot.hourly.filter { !it.time.isBefore(from) }.take(12)
-    val c = snapshot.current
-    val lo = state.analysis?.minTemperature
-    val hi = state.analysis?.maxTemperature
+    val hours = snapshot.upcomingHours(now)
+    val details = HourlyCardDetails(snapshot.current, low = state.analysis?.minTemperature, high = state.analysis?.maxTemperature)
     HomeCard {
         Text("Saatlik", color = palette.ink, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
         val scroll = rememberScrollState()
         // No line kept for the rain chance on a dry day: the figures below would float away from the hours.
-        val anyRain = hours.any { (it.precipitationProbability ?: 0) >= 30 }
+        val anyRain = hours.any { (it.precipitationProbability ?: 0) >= 20 }
         Row(
             Modifier
                 .fillMaxWidth()
@@ -636,8 +689,8 @@ private fun HourlyCard(state: HomeUiState) {
                 .horizontalScroll(scroll),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            hours.forEach { h ->
-                val rain = h.precipitationProbability?.takeIf { it >= 30 }
+            hours.forEachIndexed { i, h ->
+                val rain = h.precipitationProbability?.takeIf { it >= 20 }
                 val night = isNight(h.time, snapshot.daily, zone)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -645,7 +698,7 @@ private fun HourlyCard(state: HomeUiState) {
                     // Fixed width: the next hour peeks in at the edge, so the row reads as scrollable.
                     modifier = Modifier.widthIn(min = 56.dp).semantics(mergeDescendants = true) {},
                 ) {
-                    Text(TurkishFormatting.clockTime(h.time, zone), color = palette.inkSecondary, fontSize = 13.sp)
+                    Text(if (i == 0) "Şimdi" else TurkishFormatting.clockTime(h.time, zone), color = palette.inkSecondary, fontSize = 13.sp)
                     WeatherIcon(
                         h.condition, night, Modifier.size(28.dp).semantics {
                             contentDescription = TurkishFormatting.conditionName(h.condition, !night)
@@ -661,16 +714,13 @@ private fun HourlyCard(state: HomeUiState) {
                 }
             }
         }
-        if (lo != null && hi != null) {
-            Text(
-                "En düşük ${TurkishFormatting.shortTemperature(lo)} · En yüksek ${TurkishFormatting.shortTemperature(hi)}",
-                color = palette.ink, fontSize = 14.sp,
-            )
+        Column(
+            Modifier.clearAndSetSemantics { contentDescription = details.accessibilityLabel },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (details.range.isNotEmpty()) Text(details.range.joinToString(" · "), color = palette.ink, fontSize = 14.sp)
+            Text(details.air.joinToString(" · "), color = palette.inkSecondary, fontSize = 14.sp)
         }
-        Text(
-            "Nem %${c.humidity} · Rüzgâr ${c.windSpeedKmh.toInt()} km/sa" + (c.uvIndex?.let { " · UV ${it.toInt()}" } ?: ""),
-            color = palette.inkSecondary, fontSize = 14.sp,
-        )
     }
 }
 
@@ -708,6 +758,12 @@ private fun Footer(state: HomeUiState, matchCardSource: WeatherSnapshot?, onDemo
             Text(MatchDayTexts.CARD_SOURCE, color = palette.ink, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             ForecastSource(matchCardSource, ZoneId.systemDefault())
         }
+        if (listOfNotNull(snapshot, matchCardSource).any { it.source != WeatherDataSource.DEMO }) {
+            Text(
+                "Tahminler bilgilendirme amaçlıdır ve kesinlik garanti edilmez.", color = palette.ink, fontSize = 12.sp,
+                textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
+            )
+        }
         TextButton(onClick = { onDemo(if (state.demoScenario == null) Scenario.SUNNY else null) }, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(
                 if (state.demoScenario == null) "Örnek verilerle göster" else "Canlı tahmine dön",
@@ -730,7 +786,7 @@ fun ForecastSource(snapshot: WeatherSnapshot, clockZone: ZoneId) {
     if (snapshot.source == WeatherDataSource.APPLE_WEATHER) {
         AppleWeatherAttribution(isPrimarySource = true, modifier = Modifier.padding(top = 4.dp))
     } else if (snapshot.source == WeatherDataSource.OPEN_METEO) {
-        OpenMeteoLink("Weather data by Open-Meteo.com (CC BY 4.0)")
+        OpenMeteoLink("Hava verisi: Open-Meteo.com (CC BY 4.0)")
     }
     if (snapshot.crossCheckSource == WeatherDataSource.APPLE_WEATHER) AppleWeatherAttribution(isPrimarySource = false)
     // Apple forecast whose precipitation was completed from Open-Meteo (shown only when it was used).

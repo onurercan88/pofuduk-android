@@ -82,6 +82,7 @@ import com.pofuduk.core.provider.WeatherException
 import com.pofuduk.core.quiz.QuizController
 import com.pofuduk.core.skyworld.SkyWorldTexts
 import com.pofuduk.core.speech.PlaybackStatus
+import com.pofuduk.core.speech.SpeechPace
 import com.pofuduk.core.speech.SpokenWordCue
 import com.pofuduk.core.speech.SubtitleTrack
 import com.pofuduk.core.speech.TextRange
@@ -141,10 +142,14 @@ data class HomeUiState(
     val longRange: LongRangeUiState = LongRangeUiState.Loading,
     val showRainMap: Boolean = false,
     val showMatchDay: Boolean = false,
-    /** null while TextToSpeech is starting. */
+    /** He can be heard; null while TextToSpeech is starting, unless the realistic voice is there. */
     val speechAvailable: Boolean? = null,
+    /** The phone has a Turkish voice of its own; null while TextToSpeech is starting. */
+    val hasPhoneVoice: Boolean? = null,
     /** Something is about to be said, but nothing is heard yet: the realistic voice needs a moment. */
     val isPreparingSpeech: Boolean = false,
+    /** In the morning he is still asleep for a moment before he speaks. */
+    val isWaking: Boolean = false,
     /** "Gerçekçi ses" is on but cannot be used: the phone's own voice speaks. */
     val realisticVoiceFailed: Boolean = false,
     val lastQuestion: String? = null,
@@ -172,7 +177,9 @@ data class HomeUiState(
 
     val appearance: CharacterAppearance
         get() {
+            if (isWaking) return CharacterAppearance(CharacterMood.SLEEPING, theme, isMorningGreeting = true)
             val mood = when {
+                tapReaction != null && !isListening -> CharacterMood.CELEBRATING // laughing eyes and sparkles
                 isSpeaking -> CharacterMood.SPEAKING
                 isListening -> CharacterMood.LISTENING
                 isThinking -> CharacterMood.THINKING
@@ -188,6 +195,8 @@ data class HomeUiState(
 
     /** The device couldn't get a fix; the last GPS place (≤ 12 h) is shown. Pull to refresh tries again. */
     val isLastKnownLocation: Boolean get() = snapshot?.place?.source == LocationSource.LAST_KNOWN
+
+    fun withoutForecast(): HomeUiState = copy(snapshot = null, analysis = null, clothing = null, advice = emptyList())
 }
 
 /**
@@ -217,6 +226,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     private var searchJob: Job? = null
     private var listenTimeout: Job? = null
     private val recognizer = SpeechRecognitionService(application)
+    /** The ask bar already says why nothing was heard. */
+    private var recognitionFailed = false
 
     /** Questions use the same data as the screen: live repository, or the demo scenario in demo mode. */
     private fun queryService(): WeatherQueryService = WeatherQueryService(
@@ -236,6 +247,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         application, this, _state.value.preferences.voiceName, _state.value.preferences.voiceTone.pitchMultiplier,
         realisticVoice, _state.value.preferences.realisticVoice, ::isScreenReaderOn,
     )
+
+    /** Speed of the voice, learned from its words (the mouth's time per letter). Only for [onWord]. */
+    private var speechPace = SpeechPace()
 
     /** The mini game's sounds and vibration; the screen tells it which view it is on. */
     val adventureFeedback = AdventureFeedback(application)
@@ -266,6 +280,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     /** The weather as it was last told on this screen: the speech card goes back to it after the game. */
     private var weatherBriefing: Briefing? = null
+
+    /** When [weatherBriefing] is the morning greeting: the moment it was made. */
+    private var greetedAt: Instant? = null
 
     /**
      * The bubble holds something of its own (an answer, a match, clothing advice): "Tekrar dinle" tells that again, and a
@@ -298,7 +315,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         // Same place: only the badge goes away, a briefing being spoken goes on.
         onSamePlace = { _ -> _state.update { s -> s.copy(snapshot = s.snapshot?.let { it.copy(place = it.place.copy(source = LocationSource.GPS)) }) } },
         // The weather he was about to tell has not begun: he tells the one of the right place instead.
-        onOtherPlace = { _ -> load(autoSpeak = (_state.value.isPreparingSpeech || pendingAutoSpeak) && !holdsNarration, isRetry = true) },
+        onOtherPlace = { _ -> load(autoSpeak = isWeatherUnheard, isRetry = true) },
     )
 
     /** "Pofuduk'tan Video Gönder"; null on phones without his voice. */
@@ -335,14 +352,22 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         }
         realisticVoice?.usableListeners?.add(voiceListener)
         showRealisticVoice()
+        speech.reportReady() // "Gerçekçi ses" does not wait for TextToSpeech
         restoreFavouriteClub()
-        load(autoSpeak = true)
+        load(autoSpeak = true, isStart = true)
     }
 
     // Loading
 
-    /** [isRetry]: nobody asked for it (the location was tried again), so it does not cut off a match being told. */
-    private fun load(autoSpeak: Boolean, forceRefresh: Boolean = false, isRetry: Boolean = false) {
+    /**
+     * [isRetry]: nobody asked for it (the location or the forecast was tried again), so it does not cut off a match being told,
+     * and a failure is shown without a word ([failsSilently]). [isStart]: the app was just opened, in the morning he is still
+     * asleep then.
+     */
+    private fun load(
+        autoSpeak: Boolean, forceRefresh: Boolean = false, isRetry: Boolean = false, failsSilently: Boolean = isRetry,
+        isStart: Boolean = false,
+    ) {
         loadJob?.cancel()
         locationRetry.cancel()
         recoveryWaits = false
@@ -351,13 +376,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             cancelNarration()
             speech.stop()
             holdsNarration = false
+            if (adventure.stage == WeatherAdventureStage.INVITATION) showWeatherAgain() // its buttons go
         }
         adventure.decline()
         matchDay.load(forceRefresh) // its own answer in its own time: it needs neither the home place nor its forecast
         loadJob = viewModelScope.launch {
             _state.update {
-                val loading = it.copy(loadState = LoadState.Loading)
-                if (goesOn) loading else loading.copy(isSpeaking = false, speechCue = null, track = SubtitleTrack())
+                val loading = it.copy(loadState = LoadState.Loading, isWaking = false)
+                // The forecast of before and its words stay on screen until there is a new answer.
+                if (goesOn || it.snapshot != null) loading else loading.copy(isSpeaking = false, speechCue = null, track = SubtitleTrack())
             }
             val demo = _state.value.demoScenario
             val started = System.currentTimeMillis()
@@ -379,12 +406,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                 val reason = ((e as? WeatherException)?.error ?: WeatherError.NETWORK).turkishExplanation
                 val briefing = personality.unavailableBriefing(reason)
                 weatherBriefing = briefing
+                greetedAt = null
                 settleNarration(place)
-                _state.update {
-                    it.copy(
-                        loadState = LoadState.Failed(reason), snapshot = null, analysis = null, clothing = null, advice = emptyList(),
-                        isRefreshing = false,
-                    ).showing(briefing)
+                _state.update { it.withoutForecast().copy(loadState = LoadState.Failed(reason), isRefreshing = false).showing(briefing) }
+                if (autoSpeak && !failsSilently) {
+                    tellWeather(briefing, wakes = isStart && MorningBriefingEngine().isWakeUpTime(now, place.timeZone))
+                } else if (!holdsNarration) {
+                    _state.update { it.copy(track = it.track.showBeginningWithoutAudio()) }
                 }
                 return@launch
             }
@@ -403,28 +431,55 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                 personality.briefing(analysis, clothing = clothing, introducing = !introduction.isDone)
             }
             weatherBriefing = briefing
+            greetedAt = now.takeIf { morning }
             if (demo == null) notifications.refresh(snapshot) // notifications are planned only from real forecasts
+            val before = _state.value
             _state.update {
                 it.copy(
                     loadState = LoadState.Loaded, snapshot = snapshot, analysis = analysis, clothing = clothing,
                     advice = briefing.advice, isRefreshing = false,
                 ).showing(briefing)
             }
-            val speaks = !morning || notifications.state.value.morning.speaksAutomatically
-            if (autoSpeak && speaks && !holdsNarration) speakWhenReady(briefing)
+            // The 16-day report was opened for the home place, and that is another one now.
+            if (before.showLongRange && before.longRangePlace == null && before.snapshot?.place?.displayName != snapshot.place.displayName) {
+                loadLongRange()
+            }
             if (snapshot.place.source == LocationSource.LAST_KNOWN) locationRetry.schedule()
+            if (autoSpeak) {
+                tellWeather(
+                    briefing, wakes = morning || isStart && MorningBriefingEngine().isWakeUpTime(now, zone),
+                    aloud = !morning || notifications.state.value.morning.speaksAutomatically,
+                )
+            }
         }
     }
 
     /**
+     * What a load has brought, unless something else is being told. [wakes]: he sleeps for a moment first. Not [aloud]: a
+     * greeting that is only shown.
+     */
+    private suspend fun tellWeather(briefing: Briefing, wakes: Boolean, aloud: Boolean = true) {
+        if (holdsNarration) return
+        if (wakes) {
+            _state.update { it.copy(isWaking = true, track = it.track.showBeginningWithoutAudio()) }
+            delay(WAKING_MILLIS)
+            if (!_state.value.isWaking) return // something else was said meanwhile
+            _state.update { it.copy(isWaking = false, track = it.track.showAllWithoutAudio()) }
+        }
+        if (aloud) speakWhenReady(briefing)
+    }
+
+    /**
      * Something told while the weather was loading goes on undisturbed ("Maç Günü" needs no home forecast), unless it was
-     * about another home place or about none: "Önce bir konum seçmen gerekiyor." must not stay under a found city.
+     * about another home place or about none: "Önce bir konum seçmen gerekiyor." must not stay under a found city. The old
+     * weather ("Tekrar dinle" during the load) ends, too: the bubble is about to get other words.
      */
     private fun settleNarration(home: Place?) {
-        if (!holdsNarration || !isAboutHome || (toldHome?.name == home?.name && toldHome?.district == home?.district)) return
-        cancelNarration()
-        speech.stop()
+        val goesOn = holdsNarration && (!isAboutHome || (toldHome?.name == home?.name && toldHome?.district == home?.district))
+        if (goesOn) return
         holdsNarration = false
+        cancelNarration()
+        if (with(_state.value) { track.isActive || isPreparingSpeech }) speech.stop() // not his laugh
     }
 
     /** The weather, or why there is none, in the bubble, if it is free (see [settleNarration]). */
@@ -441,16 +496,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     private fun enterNeedsLocation(prompt: LocationPrompt) {
         val briefing = personality.locationNeededBriefing(introducing = !introduction.isDone)
         weatherBriefing = briefing
+        greetedAt = null
         settleNarration(home = null)
-        _state.update {
-            it.copy(
-                loadState = LoadState.NeedsLocation(prompt), snapshot = null, analysis = null, clothing = null, advice = emptyList(),
-                isRefreshing = false,
-            ).showing(briefing)
-        }
+        _state.update { it.withoutForecast().copy(loadState = LoadState.NeedsLocation(prompt), isRefreshing = false).showing(briefing) }
     }
 
     private fun speakWhenReady(briefing: Briefing) {
+        // Not into the open microphone, nor over a question that is about to be answered; the text is already shown.
+        if (_state.value.isListening || _state.value.isThinking) return
         when (_state.value.speechAvailable) {
             null -> pendingAutoSpeak = true
             true -> say(briefing, question = null, repeats = false)
@@ -484,7 +537,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         load(autoSpeak = true, forceRefresh = true)
     }
 
-    fun openSettings() = _state.update { it.copy(showSettings = true) }
+    /** Something opens over this screen: the microphone's button is out of sight then, so he listens no more (as on iOS). */
+    private fun cover(change: (HomeUiState) -> HomeUiState) {
+        endListening(sendQuestion = false)
+        _state.update(change)
+    }
+
+    fun openSettings() = cover { it.copy(showSettings = true) }
     fun closeSettings() = _state.update { it.copy(showSettings = false) }
 
     fun openQuiz() {
@@ -495,7 +554,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     fun closeQuiz() = _state.update { it.copy(showQuiz = false) }
 
-    fun openLocationPicker() = _state.update { it.copy(showLocationPicker = true, searchResults = emptyList()) }
+    fun openLocationPicker() = cover { it.copy(showLocationPicker = true, searchResults = emptyList()) }
     fun closeLocationPicker() = _state.update { it.copy(showLocationPicker = false, searchResults = emptyList()) }
 
     /** District/city search (debounced by the caller's typing; previous search is cancelled). */
@@ -523,8 +582,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         val current = _state.value
         clips?.renewIfOld()
         if (!isClipScreenOpen) prepareVoice() // a quiz or a game goes on with it, too
-        // Nothing starts talking over a quiz, the game or a video.
-        if (current.showQuiz || skyWorld != null || adventure.stage.isPanelOpen || isClipScreenOpen) return
+        // Nothing starts talking over a quiz, the game, a video or the rain map.
+        if (current.showQuiz || current.showRainMap || skyWorld != null || adventure.stage.isPanelOpen || isClipScreenOpen) return
         // A better voice may have been downloaded in the TTS engine meanwhile: re-pick (cheap, no speech).
         if (current.preferences.voiceName == null && !current.isSpeaking) speech.setVoice(null)
         val zone = current.snapshot?.place?.timeZone
@@ -549,19 +608,28 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         val canLocate = s is LoadState.NeedsLocation && s.prompt is LocationPrompt.Issue &&
             location.permission == LocationPermission.AUTHORIZED
         if (s !is LoadState.Failed && !canLocate) return
-        recoveryWaits = isOccupied()
-        if (!recoveryWaits) load(autoSpeak = true, isRetry = true)
+        val isUnheard = isWeatherUnheard
+        recoveryWaits = if (isUnheard) isBusy() else isOccupied()
+        // Unheard, a failure is still to be told; so is the first one after the location was found.
+        if (!recoveryWaits) load(autoSpeak = true, isRetry = true, failsSilently = s is LoadState.Failed && !isUnheard)
     }
+
+    /** What he is about to say about the weather, or why there is none, has not begun: something newer may take its place. */
+    private val isWeatherUnheard: Boolean
+        get() = with(_state.value) { isPreparingSpeech || isWaking || pendingAutoSpeak } && !holdsNarration
 
     /**
      * Nothing may start by itself now: something is open or loading, he listens, speaks, thinks or waits for the answer to
      * his invitation, or what the user asked for waits for "Devam et".
      */
-    private fun isOccupied(): Boolean = with(_state.value) {
+    private fun isOccupied(): Boolean = isBusy() || _state.value.isPreparingSpeech
+
+    /** The same, apart from words that are about to begin. */
+    private fun isBusy(): Boolean = with(_state.value) {
         loadState == LoadState.Loading || showSettings || showLocationPicker || showQuiz || showClothing || showTravel ||
             showRainMap || showMatchDay || showLongRange || isClipScreenOpen || skyWorld != null || isOpeningSkyWorld ||
             adventure.stage != WeatherAdventureStage.NORMAL_HOME || isListening || isThinking ||
-            isSpeaking || isPreparingSpeech || holdsNarration && (track.isActive || pendingParts.isNotEmpty())
+            isSpeaking || holdsNarration && (track.isActive || pendingParts.isNotEmpty())
     }
 
     /** Forgets what "Peki akşam?" would refer to, and the suggestion state that went with it. */
@@ -572,45 +640,69 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     fun setDemo(scenario: MockWeatherData.Scenario?) {
         resetConversation()
-        _state.update { it.copy(demoScenario = scenario, lastQuestion = null) }
+        _state.update {
+            // Sample weather never stands on the screen of the real one, nor the other way round.
+            val kept = if ((scenario == null) == (it.demoScenario == null)) it else it.withoutForecast()
+            kept.copy(demoScenario = scenario, lastQuestion = null)
+        }
         matchDay.restart()
         load(autoSpeak = true)
     }
 
     fun playBriefing() {
         val s = _state.value
-        if (s.loadState == LoadState.Loaded && s.analysis != null) {
-            val briefing = personality.briefing(
-                summary.analyze(s.snapshot!!, AppClock.now()), clothing = s.clothing, introducing = !introduction.isDone,
-            )
-            say(briefing, question = null, repeats = false)
+        val now = AppClock.now()
+        val snapshot = s.snapshot
+        val greets = snapshot != null && greetedAt?.let { MorningBriefingEngine().canRepeat(it, now, snapshot.place.timeZone) } == true
+        val briefing = if (snapshot != null && !greets) { // also while a newer forecast is on its way
+            personality.briefing(summary.analyze(snapshot, now), clothing = s.clothing, introducing = !introduction.isDone)
         } else {
-            say(s.message.withoutRepeatedIntroduction(), question = null, repeats = false)
+            (weatherBriefing ?: s.message).withoutRepeatedIntroduction()
         }
+        if (briefing.sentences.isEmpty()) return // still loading for the first time
+        say(briefing, question = null, repeats = false)
     }
 
     /**
-     * The speech card's play button. TextToSpeech cannot pause, so pausing stops it and keeps the sentence; going
-     * on starts that sentence again.
+     * The speech card's play button. The realistic voice goes on where it was. TextToSpeech cannot pause, so pausing stops it and
+     * keeps the sentence; going on starts that sentence again.
      */
     fun togglePause() {
+        endListening(sendQuestion = false) // asking to hear him wins over the open microphone
         val s = _state.value
         val track = s.track
         when (track.status) {
-            PlaybackStatus.SPEAKING -> pause()
+            PlaybackStatus.SPEAKING -> fallSilent { it.didPause() }
             PlaybackStatus.PAUSED -> {
+                if (s.soundOn && speech.resume()) {
+                    _state.update {
+                        val resumed = it.track.didResume()
+                        it.copy(track = resumed, isSpeaking = resumed.status == PlaybackStatus.SPEAKING)
+                    }
+                    return
+                }
                 val spoken = s.soundOn && speech.speak(track.sentences, preferences.clampedSpeechRate, track.currentIndex ?: 0)
                 if (!spoken) showEverythingWithoutAudio()
             }
-            // Between two parts of a long narration the rest still follows, so not say(), which would drop it.
-            else -> if (holdsNarration) speakNow(s.message, s.lastQuestion) else playBriefing()
+            else -> when {
+                // Between two parts of a long narration the rest still follows, so not say(), which would drop it.
+                holdsNarration -> speakNow(s.message, s.lastQuestion)
+                // Its card has no such button, but TalkBack's action on him is always there.
+                adventure.stage == WeatherAdventureStage.INVITATION -> inviteToPlay()
+                else -> playBriefing()
+            }
         }
     }
 
-    private fun pause() {
-        val track = _state.value.track
-        speech.stop()
-        _state.update { it.copy(track = track.didPause()) }
+    /** Quiet until "Devam et", or for good when nothing was heard yet: [paused] says what the subtitles are then. */
+    private fun fallSilent(paused: (SubtitleTrack) -> SubtitleTrack) {
+        val spoken = _state.value.track
+        val hasPaused = speech.pause()
+        if (!hasPaused) speech.stop()
+        _state.update {
+            // A word may still have come before the pause; stopping has changed the subtitles already.
+            it.copy(track = paused(if (hasPaused) it.track else spoken), isSpeaking = false, isPreparingSpeech = false, speechCue = null)
+        }
     }
 
     /**
@@ -619,9 +711,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
      */
     fun appDidLeave() {
         nextPartJob?.cancel()
-        val track = _state.value.track.wasInterrupted(moreToCome = pendingParts.isNotEmpty())
-        speech.stop()
-        _state.update { it.copy(track = track) }
+        fallSilent { it.wasInterrupted(moreToCome = pendingParts.isNotEmpty()) }
         endListening(sendQuestion = false)
     }
 
@@ -631,7 +721,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun clothing(dayOffset: Int): ClothingRecommendation? =
         _state.value.snapshot?.let { clothingEngine.recommend(it, dayOffset = dayOffset, now = AppClock.now()) }
 
-    fun openClothing(dayOffset: Int) = _state.update { it.copy(showClothing = true, clothingDay = dayOffset) }
+    fun openClothing(dayOffset: Int) = cover { it.copy(showClothing = true, clothingDay = dayOffset) }
     fun selectClothingDay(dayOffset: Int) = _state.update { it.copy(clothingDay = dayOffset) }
     fun closeClothing() = _state.update { it.copy(showClothing = false) }
 
@@ -678,12 +768,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun ask(text: String) {
         val question = text.trim()
         if (question.isEmpty() || _state.value.isThinking) return
+        endListening(sendQuestion = false) // typed while he listens: that one is asked, not both
         cancelNarration()
         speech.stop()
         val query = conversation.interpret(question, AppClock.now())
         _state.update {
             it.copy(
-                isThinking = true, lastQuestion = question,
+                isThinking = true, isWaking = false, lastQuestion = question,
+                microphoneMessage = it.microphoneMessage.takeIf { m -> m != HEARD_NOTHING },
                 lastQuestionNotUnderstood = query.topic == WeatherTopic.UNKNOWN,
                 lastTopic = if (query.topic.isSmallTalk) it.lastTopic else query.topic,
             )
@@ -714,9 +806,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         }
         cancelNarration()
         speech.stop()
+        recognitionFailed = false
         _state.update {
             it.copy(
-                isListening = true, inputText = "",
+                isListening = true, isWaking = false, inputText = "",
                 microphoneMessage = if (recognizer.isOnDeviceSupported) null else SpeechRecognitionService.SERVER_NOTICE,
             )
         }
@@ -726,7 +819,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                 if (text.isNotEmpty()) _state.update { it.copy(inputText = text) }
                 if (isFinal) endListening(sendQuestion = true)
             },
-            onError = { message -> _state.update { it.copy(microphoneMessage = message) } },
+            onError = { message ->
+                recognitionFailed = true
+                _state.update { it.copy(microphoneMessage = message) }
+            },
             onNotice = { message -> _state.update { it.copy(microphoneMessage = message) } },
         )
         listenTimeout?.cancel()
@@ -752,7 +848,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         listenTimeout?.cancel()
         recognizer.stop()
         _state.update { it.copy(isListening = false) }
-        if (sendQuestion && _state.value.inputText.isNotBlank()) send()
+        if (!sendQuestion) return
+        if (_state.value.inputText.isNotBlank()) {
+            send()
+        } else if (!recognitionFailed) {
+            _state.update { it.copy(microphoneMessage = HEARD_NOTHING) }
+        }
     }
 
     /**
@@ -761,7 +862,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
      */
     fun onCharacterTap() {
         val s = _state.value
-        val isBusy = s.loadState == LoadState.Loading || s.isListening || s.isThinking
+        val isBusy = s.isWaking || s.loadState == LoadState.Loading || s.isListening || s.isThinking
         if (adventure.stage == WeatherAdventureStage.NORMAL_HOME && !isBusy) inviteToPlay() else reactToTap()
     }
 
@@ -855,9 +956,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     private fun reactToTap() {
         val s = _state.value
         val reaction = TapReaction.choose(s.theme, s.restingMood)
-        val laugh = TapReaction.laugh(tapCount++)
-        _state.update { it.copy(tapReaction = TapReactionPlayback(reaction, laugh, Instant.now())) }
-        if (s.soundOn) speech.speakAside(laugh, preferences.clampedSpeechRate)
+        val playback = TapReactionPlayback(reaction, TapReaction.laugh(tapCount++), Instant.now())
+        _state.update { it.copy(tapReaction = playback) }
+        if (s.soundOn && !s.isListening) speech.speakAside(playback.laugh, preferences.clampedSpeechRate) // not into an open microphone
+        viewModelScope.launch {
+            delay((TapReaction.DURATION * 1000).toLong())
+            _state.update { if (it.tapReaction == playback) it.copy(tapReaction = null) else it }
+        }
     }
 
     /**
@@ -924,12 +1029,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             it.copy(
                 message = message, track = SubtitleTrack.load(message.sentences),
                 restingMood = if (it.loadState == LoadState.Loaded) message.restingMood else it.restingMood,
-                lastQuestion = question, speechCue = null, isSpeaking = false, isPreparingSpeech = true,
+                lastQuestion = question, speechCue = null, isSpeaking = false, isPreparingSpeech = true, isWaking = false,
             )
         }
+        // Not behind another screen (the rain map is looked at, not listened to), nor into the open microphone.
         val spoken = s.soundOn && isOnScreen && !s.showQuiz && skyWorld == null && !adventure.stage.isPanelOpen && !isClipScreenOpen &&
-            speech.speak(message.sentences, preferences.clampedSpeechRate)
-        if (!spoken) showEverythingWithoutAudio()
+            !s.showRainMap && !s.isListening && speech.speak(message.sentences, preferences.clampedSpeechRate)
+        if (!spoken) {
+            speech.stop() // also what was paused: it is not on the card any more
+            showEverythingWithoutAudio()
+        }
     }
 
     // Personalization
@@ -942,6 +1051,22 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         if (new.voiceName != old.voiceName) speech.setVoice(new.voiceName)
         if (new.voiceTone != old.voiceTone) speech.setPitch(new.voiceTone.pitchMultiplier)
         if (new.realisticVoice != old.realisticVoice) switchRealisticVoice(new.realisticVoice)
+        if (new.style != old.style || new.briefingLength != old.briefingLength) rewordWeather()
+    }
+
+    /** The weather in the new style and length, with the same facts; at once when the bubble holds nothing else and he is quiet. */
+    private fun rewordWeather() {
+        val s = _state.value
+        val analysis = s.analysis ?: return
+        if (s.loadState != LoadState.Loaded || greetedAt != null) return // the greeting has a wording of its own
+        val briefing = personality.briefing(analysis, clothing = s.clothing, introducing = !introduction.isDone)
+        weatherBriefing = briefing
+        val isFree = !holdsNarration && !s.track.isActive && !s.isPreparingSpeech && !s.isWaking &&
+            adventure.stage == WeatherAdventureStage.NORMAL_HOME
+        _state.update {
+            val reworded = it.copy(advice = briefing.advice)
+            if (isFree) reworded.showing(briefing) else reworded
+        }
     }
 
     private fun prepareVoice() {
@@ -964,7 +1089,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun canImproveVoice(): Boolean = speech.canImproveVoice()
 
     fun previewVoice() = say(
-        Briefing(listOf("Merhaba! Ben Pofuduk. Havayı sana böyle anlatırım."), _state.value.restingMood, _state.value.theme),
+        Briefing(
+            listOf("Merhaba! Ben Pofuduk.", "Sesim ve konuşma hızım şimdi böyle."), _state.value.restingMood, _state.value.theme,
+        ),
         question = null, repeats = false,
     )
 
@@ -999,7 +1126,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         speech.setRealistic(UserPreferences().realisticVoice)
         clearMapCache(getApplication())
         _state.update {
-            it.copy(
+            it.withoutForecast().copy(
+                loadState = LoadState.Loading,
                 preferences = UserPreferences(), soundOn = true, showSettings = false, lastQuestion = null,
                 inputText = "", travel = TravelUiState(), showLongRange = false, longRangePlace = null,
                 longRange = LongRangeUiState.Loading, showRainMap = false, showMatchDay = false, realisticVoiceFailed = false,
@@ -1014,7 +1142,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     // Travel ("Seyahat Hava Durumu")
 
-    fun openTravel() = _state.update {
+    fun openTravel() = cover {
         val today = AppClock.now().atZone(ZoneId.systemDefault()).toLocalDate()
         // A departure left in the past (app kept open over days) moves to tomorrow.
         val travel = if (it.travel.departure.isBefore(today)) it.travel.copy(departure = today.plusDays(1), returnDate = null) else it.travel
@@ -1027,21 +1155,27 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         _state.update { it.copy(travel = it.travel.copy(query = text, destination = null, summary = null, error = null)) }
         travelSearchJob?.cancel()
         if (text.trim().length < 2) {
-            _state.update { it.copy(travel = it.travel.copy(candidates = emptyList())) }
+            _state.update { it.copy(travel = it.travel.copy(candidates = emptyList(), isSearching = false)) }
             return
         }
+        _state.update { it.copy(travel = it.travel.copy(isSearching = true)) }
         travelSearchJob = viewModelScope.launch {
             delay(350)
             graph.destinations.candidates(text).collect { found ->
                 _state.update { it.copy(travel = it.travel.copy(candidates = found)) }
             }
+            _state.update { it.copy(travel = it.travel.copy(isSearching = false)) }
         }
     }
 
     fun selectDestination(place: Place) {
         travelSearchJob?.cancel() // what it still finds must not open the list again
         _state.update {
-            it.copy(travel = it.travel.copy(destination = place, query = place.displayName, candidates = emptyList(), summary = null))
+            it.copy(
+                travel = it.travel.copy(
+                    destination = place, query = place.displayName, candidates = emptyList(), isSearching = false, summary = null,
+                ),
+            )
         }
     }
 
@@ -1135,7 +1269,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     }
 
     fun openMatchDay() {
-        _state.update { it.copy(showMatchDay = true) }
+        cover { it.copy(showMatchDay = true) }
         matchDay.load()
     }
 
@@ -1143,8 +1277,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     /** A clip tells a real forecast, so not in demo mode, and of a place that others know too. */
     fun offersClips(state: HomeUiState): Boolean =
-        clips?.isAvailable == true && state.demoScenario == null && state.loadState == LoadState.Loaded &&
-            state.snapshot?.let { PlaceMention.hasName(it.place) } == true
+        clips?.isAvailable == true && state.demoScenario == null && state.snapshot?.let { PlaceMention.hasName(it.place) } == true
 
     private val isClipScreenOpen get() = clips?.state?.value != null
 
@@ -1175,7 +1308,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun openLongRange() = openLongRange(place = null)
 
     private fun openLongRange(place: Place?) {
-        _state.update { it.copy(showLongRange = true, longRangePlace = place) }
+        cover { it.copy(showLongRange = true, longRangePlace = place) }
         loadLongRange()
     }
 
@@ -1192,12 +1325,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         _state.update { it.copy(showLongRange = false, longRangePlace = null) }
     }
 
-    /** The analysis for the place of the answer that opened the screen, or else the one on the home screen. */
-    fun loadLongRange() {
+    /** The analysis for the place of the answer that opened the screen, or else the one on the home screen. The load to wait for. */
+    fun loadLongRange(): Job? {
         val place = _state.value.longRangePlace ?: _state.value.snapshot?.place
         if (place == null) {
             _state.update { it.copy(longRange = LongRangeUiState.Failed("Önce bir konum seçmelisin.")) }
-            return
+            return null
         }
         // Keep what is on screen while refreshing the same place.
         val shown = (_state.value.longRange as? LongRangeUiState.Loaded)?.analysis
@@ -1216,6 +1349,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             }
             _state.update { it.copy(longRange = result) }
         }
+        return longRangeJob
     }
 
     /** "Pofuduk anlatsın": closes the screen and tells the report part by part (subtitles on the home screen). */
@@ -1247,12 +1381,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     // SpeechListener (binder thread → atomic StateFlow updates)
 
-    override fun onReady(available: Boolean) {
-        _state.update { it.copy(speechAvailable = available) }
+    override fun onReady(available: Boolean, hasPhoneVoice: Boolean?) {
+        _state.update { it.copy(speechAvailable = available, hasPhoneVoice = hasPhoneVoice) }
         if (pendingAutoSpeak) {
             pendingAutoSpeak = false
             val s = _state.value
-            if (available && s.loadState == LoadState.Loaded) say(s.message, question = null, repeats = false)
+            if (available && (s.loadState == LoadState.Loaded || s.loadState is LoadState.Failed)) speakWhenReady(s.message)
         }
     }
 
@@ -1263,14 +1397,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     }
 
     override fun onWord(index: Int, start: Int, end: Int) {
-        _state.update {
-            val sentence = it.track.sentences.getOrNull(index) ?: return@update it
-            if (start < 0 || end > sentence.length || start >= end) return@update it
-            it.copy(
-                track = it.track.willSpeak(TextRange(start, end - start), index),
-                speechCue = SpokenWordCue.of(sentence.substring(start, end), Instant.now(), preferences.clampedSpeechRate),
-            )
-        }
+        val sentence = _state.value.track.sentences.getOrNull(index) ?: return
+        if (start < 0 || end > sentence.length || start >= end) return
+        // The mouth keeps pace with the real voice: the gap between two words of one sentence tells its speed (a cue left over from
+        // another sentence, a pause or a stop is cleared, so it never counts).
+        val now = Instant.now()
+        speechPace = speechPace.withRate(preferences.clampedSpeechRate)
+        _state.value.speechCue?.let { speechPace = speechPace.observe(it.word, startedAt = it.startedAt, nextStartedAt = now) }
+        val cue = SpokenWordCue(sentence.substring(start, end), now, speechPace.secondsPerLetter)
+        _state.update { it.copy(track = it.track.willSpeak(TextRange(start, end - start), index), speechCue = cue) }
     }
 
     override fun onSentenceDone(index: Int) {
@@ -1303,6 +1438,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     override fun onCleared() {
         runCatching { getApplication<Application>().getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(connection) }
         adventure.quit()
+        skyWorld?.close()
         recognizer.stop()
         realisticVoice?.usableListeners?.remove(voiceListener)
         speech.shutdown()
@@ -1313,6 +1449,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         const val TAG = "Pofuduk"
         const val SOUND_KEY = "pofuduk.soundOn"
         const val PAUSE_BETWEEN_PARTS_MILLIS = 1_000L
+        const val WAKING_MILLIS = 1_300L
+        const val HEARD_NOTHING = "Seni duyamadım. Tekrar dener misin? Yazarak da sorabilirsin."
         const val LONG_RANGE_FAILURE = "Analizi hazırlayamadım. Biraz sonra tekrar dene."
     }
 }
@@ -1320,6 +1458,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 data class TravelUiState(
     val query: String = "",
     val candidates: List<Place> = emptyList(),
+    val isSearching: Boolean = false,
     val destination: Place? = null,
     val departure: LocalDate = AppClock.now().atZone(ZoneId.systemDefault()).toLocalDate().plusDays(1),
     val returnDate: LocalDate? = null,

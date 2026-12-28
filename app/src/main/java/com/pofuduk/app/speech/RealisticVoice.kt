@@ -38,7 +38,8 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * "Gerçekçi ses": Pofuduk's own voice, made on this phone by the model in `assets/voice`; nothing leaves the phone. One per process:
- * a loaded model takes about 200 MB, so it is let go after a minute of silence and when the app leaves the screen.
+ * a loaded model takes about 200 MB, so it is let go after a while of silence (not in the middle of a game, see [gameOpened]) and
+ * when the app leaves the screen.
  *
  * One thread renders, sentence after sentence, a little ahead of the thread that plays. Whatever goes wrong, [Sink.onFallback] says
  * from which sentence the phone's own voice has to go on.
@@ -84,6 +85,7 @@ class RealisticVoice(
     @Volatile private var hasRendered = false
     /** Counts [release]: work that nobody asked for since then stops. */
     private val releases = AtomicInteger()
+    private val games = CopyOnWriteArraySet<Any>()
 
     // The render thread's own.
     @Volatile private var graphs: VoiceGraphs? = null
@@ -91,6 +93,7 @@ class RealisticVoice(
     private var isWarm = false
     private val cache = VoiceCache()
     private val unload = Runnable { unload() }
+    private val unloadIdle = Runnable { if (games.isEmpty()) unload() }
 
     init {
         if (storedGuard != null && guard.stored != storedGuard) {
@@ -110,7 +113,7 @@ class RealisticVoice(
         if (!isUsable) return
         hasRendered = true
         val release = releases.get()
-        val isUnwanted = { speaking != null || releases.get() != release }
+        val isUnwanted = { speaking?.isPaused == false || releases.get() != release }
         render.post {
             if (isUnwanted()) return@post
             try {
@@ -136,9 +139,20 @@ class RealisticVoice(
         if (!hasRendered) return
         releases.incrementAndGet()
         render.post { // after a load that is still going on
+            if (speaking?.isPaused == false) return@post // the user is back already
             unload()
             cache.clear()
         }
+    }
+
+    /**
+     * The quiz or a game is open until [gameClosed]: it does not wait for a model that has to be loaded again, so the model stays
+     * however long he says nothing. [release] still takes it.
+     */
+    fun gameOpened(game: Any) { games += game }
+
+    fun gameClosed(game: Any) {
+        if (games.remove(game) && games.isEmpty() && hasRendered) render.post(::unloadLater)
     }
 
     /** The user turned the voice on: whatever went wrong before, it gets another chance. */
@@ -180,6 +194,14 @@ class RealisticVoice(
         if (speaking?.sink === sink) silence()
     }
 
+    /** Silent until [resume], which goes on at the same place. False: [sink] is not speaking, or nothing was heard yet. */
+    @Synchronized
+    fun pause(sink: Sink): Boolean = speaking?.takeIf { it.sink === sink }?.pause() == true
+
+    /** False: there is nothing to go on with. */
+    @Synchronized
+    fun resume(sink: Sink): Boolean = speaking?.takeIf { it.sink === sink }?.resume() == true
+
     @Synchronized
     private fun silence() {
         speaking?.cancel()
@@ -219,7 +241,7 @@ class RealisticVoice(
     }
 
     private fun synthesizer(): VoiceSynthesizer {
-        render.removeCallbacks(unload)
+        render.removeCallbacks(unloadIdle)
         synthesizer?.let { return it }
         packed.mkdirs()
         // LiteRT ends the whole app when the disk fills up while it writes the weights.
@@ -232,15 +254,15 @@ class RealisticVoice(
     }
 
     private fun unload() {
-        render.removeCallbacks(unload)
+        render.removeCallbacks(unloadIdle)
         synthesizer = null
         (graphs as? AutoCloseable)?.let { runCatching { it.close() } }
         graphs = null
     }
 
     private fun unloadLater() {
-        render.removeCallbacks(unload)
-        render.postDelayed(unload, IDLE_MILLIS)
+        render.removeCallbacks(unloadIdle)
+        render.postDelayed(unloadIdle, IDLE_MILLIS)
     }
 
     /** Native code cannot be caught: the file says "busy" while it runs, for the next launch to find (see [VoiceGuard]). */
@@ -302,8 +324,8 @@ class RealisticVoice(
     private inner class Speaking(
         private val texts: List<SpokenWordsText>, private val first: Int, private val rate: Double, val sink: Sink,
     ) {
-        /** Being late says something about the phone only when the model was already loaded. */
-        private val isFair = graphs != null
+        /** Being late says something about the phone only when the model was already loaded, and nobody interrupted. */
+        private var isFair = graphs != null
         private var wasLate = false
         /** A sentence was not ready in time. */
         private var wasTooSlow = false
@@ -312,11 +334,22 @@ class RealisticVoice(
         private val rendered = arrayOfNulls<VoiceSentence>(texts.size)
         private var output: AudioTrack? = null
         @Volatile private var isOver = false
+        @Volatile var isPaused = false
+            private set
+        /** [output] was stopped by [pause], and [goOn] has not started it again. */
+        @Volatile private var isHeld = false
+        /** The first sentence began. */
+        private var hasStarted = false
+        private var wasPaused = false
+        /** [releases] when the user last wanted to hear this. */
+        @Volatile private var wantedAt = releases.get()
+        /** Nobody waits for another sentence: it is over, or paused and the memory was given back since then (the app was left). */
+        private val isUnwanted: Boolean get() = isOver || isPaused && releases.get() != wantedAt
 
         fun start() {
             val began = SystemClock.elapsedRealtime()
             hasRendered = true
-            render.post(::renderAll)
+            render.post(::renderNext)
             thread(name = "voice-play") { play(began) }
         }
 
@@ -327,17 +360,48 @@ class RealisticVoice(
             Unit
         }
 
-        private fun renderAll() {
-            for (i in first until texts.size) {
-                synchronized(lock) { while (!isOver && !order.mayRender(i)) lock.wait() }
-                if (isOver) break
-                try {
-                    val sentence = rendered(texts[i], rate) { isOver }
-                    synchronized(lock) { rendered[i] = sentence; order.rendered(i); lock.notifyAll() }
-                } catch (e: Throwable) {
+        /** Nothing more is reported once this returns. */
+        fun pause(): Boolean = synchronized(lock) {
+            if (isOver || !hasStarted) return false
+            isPaused = true
+            isHeld = true
+            output?.let { runCatching { it.pause() } }
+            true
+        }
+
+        fun resume(): Boolean = synchronized(lock) {
+            if (isOver || !isPaused) return false
+            wantedAt = releases.get()
+            isPaused = false
+            lock.notifyAll()
+            render.post(::renderNext)
+            true
+        }
+
+        /** The next sentence to render (render thread). */
+        private var next = first
+
+        /**
+         * One sentence at a time, a little ahead of what is being heard: in between the thread is free, so that [release] does not have
+         * to wait for the end of a pause.
+         */
+        private fun renderNext() {
+            val i = next
+            val isWanted = synchronized(lock) { !isUnwanted && order.mayRender(i) }
+            if (!isWanted) return
+            try {
+                val sentence = rendered(texts[i], rate) { isUnwanted }
+                next = i + 1
+                synchronized(lock) { rendered[i] = sentence; order.rendered(i); lock.notifyAll() }
+                render.post(::renderNext)
+            } catch (e: Throwable) {
+                // Broken off because the app was left in a pause: [resume] asks for the same sentence again. Finishing it out of sight
+                // would look like a crash to [VoiceGuard] if the app is closed meanwhile.
+                val comesLater = !isOver && (e as? VoiceException)?.kind == VoiceException.Kind.CANCELLED
+                if (!comesLater) {
                     failed(e)
+                    next = texts.size // the phone's voice takes over there
                     synchronized(lock) { order.failed(i); lock.notifyAll() }
-                    break
                 }
             }
             unloadLater()
@@ -351,6 +415,9 @@ class RealisticVoice(
         private var written = 0L
         private var position = 0L
         private var movedAt = 0L
+        /** Up to this [position] the player is still starting. */
+        private var startsUntil = STARTED
+        private var waitingSince = 0L
         /** The sentence being heard, or the next one. */
         private var current = first
 
@@ -359,7 +426,8 @@ class RealisticVoice(
             val isComplete = try {
                 perform(began)
             } catch (e: Throwable) {
-                if (!isOver) giveUp(e)
+                // A player that is gone after a long pause says nothing about the voice.
+                if (!isOver && !wasPaused) giveUp(e)
                 false
             }
             val wasCancelled = synchronized(lock) {
@@ -381,7 +449,7 @@ class RealisticVoice(
 
         /** False: the phone's voice has to go on. */
         private fun perform(began: Long): Boolean {
-            var waitingSince = began
+            waitingSince = began
             while (!isOver) {
                 when (val step = synchronized(lock) { order.next(secondsSince(waitingSince), isLoading = sink.judgesPhone && graphs == null) }) {
                     VoiceRun.Step.Wait ->
@@ -389,14 +457,18 @@ class RealisticVoice(
                     is VoiceRun.Step.Play -> {
                         val i = step.index
                         val sentence = synchronized(lock) { checkNotNull(rendered[i]).also { rendered[i] = null } }
-                        events += Event(written) { sink.onSentenceStart(i) }
+                        events += Event(written) {
+                            hasStarted = true
+                            sink.onSentenceStart(i)
+                        }
                         for (word in sentence.words) events += Event(written + word.sample) { sink.onWord(i, word.subtitle) }
                         events += Event(written + sentence.samples.size) {
                             current = i + 1
                             sink.onSentenceDone(i)
                         }
                         if (!write(sentence.samples)) return false
-                        synchronized(lock) { order.played(i); lock.notifyAll() }
+                        synchronized(lock) { order.played(i) }
+                        render.post(::renderNext)
                         if (i < texts.lastIndex && !silence(PAUSE)) return false
                         waitingSince = SystemClock.elapsedRealtime()
                     }
@@ -445,11 +517,36 @@ class RealisticVoice(
 
         private fun silence(samples: Int): Boolean = write(ShortArray(samples))
 
-        /** False: the player stands still. Never blocks for long, so that [cancel] is heard at once. */
+        /** What is being heard by now. Under the lock, so that nothing is reported after [pause]. */
+        private fun report() = synchronized(lock) {
+            while (!isOver && !isPaused && events.isNotEmpty() && events.first().at < position) events.removeFirst().happen()
+        }
+
+        /** Waits for the end of the pause, and starts the player again. Neither the waiting nor the start says anything about the phone. */
+        private fun goOn() {
+            val since = SystemClock.elapsedRealtime()
+            if (!wasTooSlow) keptUp() // so far, and the app may not come back
+            wasPaused = true
+            isFair = false
+            startsUntil = position + STARTED
+            synchronized(lock) {
+                while (isPaused && !isOver) lock.wait()
+                isHeld = false
+                if (!isOver) output?.play()
+            }
+            movedAt = SystemClock.elapsedRealtime()
+            waitingSince += movedAt - since
+        }
+
+        /** False: the player stands still. Never blocks for long, so that [cancel] is heard at once; only for a pause. */
         private fun write(samples: ShortArray): Boolean {
             val track = output ?: newTrack()
             var at = 0
             while (at < samples.size && !isOver) {
+                if (isHeld) {
+                    goOn()
+                    continue
+                }
                 val count = track.write(samples, at, minOf(BLOCK, samples.size - at), AudioTrack.WRITE_NON_BLOCKING)
                 if (count < 0) {
                     if (isOver) break
@@ -461,9 +558,9 @@ class RealisticVoice(
                 val now = SystemClock.elapsedRealtime()
                 val head = track.playbackHeadPosition.toLong() and 0xFFFF_FFFFL
                 if (head > position) { position = head; movedAt = now } // back at 0 after [cancel], but it was heard
-                while (!isOver && events.isNotEmpty() && events.first().at < position) events.removeFirst().happen()
+                report()
                 // Starting takes longer than going on (Bluetooth), and the player counts what it took, not what was heard.
-                val patience = if (position < STARTED) VoiceRun.START_PATIENCE else VoiceRun.STALL_PATIENCE
+                val patience = if (position < startsUntil) VoiceRun.START_PATIENCE else VoiceRun.STALL_PATIENCE
                 if (count == 0 && secondsSince(movedAt) > patience) {
                     isLate()
                     return false
@@ -503,7 +600,7 @@ class RealisticVoice(
         private const val BLOCK_MILLIS = 20L
 
         /** Samples; more than the player takes at once. */
-        private const val STARTED = VoicePlayback.PLAYBACK_RATE / 2
+        private const val STARTED = VoicePlayback.PLAYBACK_RATE / 2L
 
         /** Samples between two sentences. */
         private const val PAUSE = (VoicePlayback.SENTENCE_PAUSE * VoicePlayback.PLAYBACK_RATE).toInt()

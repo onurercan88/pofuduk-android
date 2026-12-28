@@ -187,6 +187,21 @@ class MorningBriefingTest {
         assertTrue(engine.shouldGreet(TestClock.date(6, 20), MorningBriefingSettings(minuteOfDay = 6 * 60 + 15), tz))
     }
 
+    @Test fun greetingIsRepeatedOnlyThatMorning() {
+        val greeted = TestClock.date(7, 45)
+        assertTrue(engine.canRepeat(greeted, TestClock.date(7, 46), tz))
+        assertTrue(engine.canRepeat(greeted, TestClock.date(11, 59), tz))
+        assertFalse(engine.canRepeat(greeted, TestClock.date(12), tz), "\"Günaydın!\" is over at noon")
+        assertFalse(engine.canRepeat(greeted, TestClock.date(8, day = 15), tz), "Yesterday's greeting")
+    }
+
+    @Test fun wakesUpBetweenFiveAndEleven() {
+        assertFalse(engine.isWakeUpTime(TestClock.date(4, 59), tz))
+        assertTrue(engine.isWakeUpTime(TestClock.date(5), tz))
+        assertTrue(engine.isWakeUpTime(TestClock.date(10, 59), tz))
+        assertFalse(engine.isWakeUpTime(TestClock.date(11), tz))
+    }
+
     private fun briefing(scenario: Scenario, hour: Int, warnings: List<OfficialWarning> = emptyList()): Briefing {
         val now = TestClock.date(hour)
         val snap = MockWeatherData.snapshot(scenario, now).copy(source = WeatherDataSource.OPEN_METEO)

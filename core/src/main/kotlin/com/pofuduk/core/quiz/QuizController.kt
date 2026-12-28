@@ -5,6 +5,7 @@ import com.pofuduk.core.model.CharacterMood
 import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.speech.PlaybackStatus
 import com.pofuduk.core.speech.SpeechLoss
+import com.pofuduk.core.speech.SpeechPace
 import com.pofuduk.core.speech.SpokenWordCue
 import com.pofuduk.core.speech.SubtitleTrack
 import com.pofuduk.core.speech.TextRange
@@ -118,7 +119,7 @@ class QuizController(
     /** The app's sound switch: until the player chooses, the quiz follows it. */
     soundOn: Boolean,
     private val speechRate: Double = 1.0,
-    /** The real clock: the demo mode's frozen time must not freeze the countdown. */
+    /** The real clock: the demo mode's frozen time must not freeze the countdown (nor the mouth). */
     private val now: () -> Instant = Instant::now,
     private val isScreenReaderOn: () -> Boolean = { false },
     private val random: Random = Random.Default,
@@ -131,6 +132,9 @@ class QuizController(
 
     /** [QuizUiState.lines] wait for the voice to finish starting. */
     private var isSpeechPending = false
+
+    /** Speed of the voice, learned from its words (the mouth's time per letter). */
+    private var pace = SpeechPace.of(speechRate)
 
     private val _state = MutableStateFlow(
         QuizUiState(
@@ -381,15 +385,15 @@ class QuizController(
                 return
             }
             is QuizSpeechEvent.Started -> _state.update { it.copy(track = it.track.didStart(event.sentence)) }
-            is QuizSpeechEvent.Word -> _state.update {
-                val sentence = it.track.sentences.getOrNull(event.sentence)
-                if (sentence == null || event.start < 0 || event.end > sentence.length || event.start >= event.end) {
-                    it
-                } else {
-                    it.copy(
-                        track = it.track.willSpeak(TextRange(event.start, event.end - event.start), event.sentence),
-                        speechCue = SpokenWordCue.of(sentence.substring(event.start, event.end), Instant.now(), speechRate),
-                    )
+            is QuizSpeechEvent.Word -> {
+                val sentence = _state.value.track.sentences.getOrNull(event.sentence)
+                if (sentence != null && event.start >= 0 && event.end <= sentence.length && event.start < event.end) {
+                    val time = now()
+                    _state.value.speechCue?.let { pace = pace.observe(it.word, startedAt = it.startedAt, nextStartedAt = time) }
+                    val cue = SpokenWordCue(sentence.substring(event.start, event.end), time, pace.secondsPerLetter)
+                    _state.update {
+                        it.copy(track = it.track.willSpeak(TextRange(event.start, event.end - event.start), event.sentence), speechCue = cue)
+                    }
                 }
             }
             is QuizSpeechEvent.Finished -> _state.update { it.copy(track = it.track.didFinish(event.sentence), speechCue = null) }

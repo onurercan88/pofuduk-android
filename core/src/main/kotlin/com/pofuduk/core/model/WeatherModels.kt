@@ -144,5 +144,9 @@ data class WeatherSnapshot(
 ) {
     fun isStale(at: Instant): Boolean = !at.isBefore(expiresAt)
 
+    /** The hour that holds [now], then the ones after it (iOS `upcomingHours`). Not every zone starts its hours where the source does. */
+    fun upcomingHours(now: Instant, count: Int = 12): List<HourlyForecast> =
+        hourly.filter { it.time.isAfter(now.minusSeconds(3600)) }.take(count)
+
     fun sorted(): WeatherSnapshot = copy(hourly = hourly.sortedBy { it.time }, daily = daily.sortedBy { it.date })
 }
