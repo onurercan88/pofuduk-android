@@ -455,7 +455,9 @@ Updated: 2026-11-20
       too long takes two, and the card grows upwards, clear of his umbrella (`ClipCheckActivity` pictures looked at).
       Signed bundle built 2026-12-28 13:57 from `27da813` (55.9 MB, SHA-256 `ce680e98…`, jar verified; `:core:test` 1460, 0 failed, 4 skipped;
       CI green, run 52280226387). Release APK on the emulator: a video with the live forecast for İstanbul (rain from 6 to 9) says and shows
-      "sabah"; the voice had to be switched off and on first, the emulator was too slow for it. Not on a phone yet.
+      "sabah"; the voice had to be switched off and on first, the emulator was too slow for it. Uploaded and sent by
+      the owner on 2026-12-28 (about 14:30), open to the closed testers since 14:46. **Code 34 is used up.** Not tried on a phone yet;
+      public only after that and the owner's word.
 - [x] 1.0.28 (code 33): see "Compared with the iPhone". Signed bundle built 2026-12-28 10:29 from `9d5d5db` (55.8 MB, SHA-256 `2ba66ab4…`, jar
       verified; `:core:test` 1457, 0 failed, 4 skipped; CI green, run 52248156804). Release APK checked on the emulator (fresh install, own voice at
       home and in the Sky World after 100 s of silence, no crash); the owner tried it on a phone. Uploaded 2026-12-28, open to the closed testers since 11:59. **Code 33 is used up.**
