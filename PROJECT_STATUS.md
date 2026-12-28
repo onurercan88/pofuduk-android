@@ -314,6 +314,20 @@ Updated: 2026-11-20
       ("Google Runtime Environment", LiteRT issue #13466); the shipped libraries need only Android's own ones and have no glibc symbols.
       2026-12-25: Google has only answered "we will investigate"
 
+## Compared with the iPhone (2026-12-28: 1.0.27 (32) against iOS 1.0.26 (94), every finding checked twice in the code)
+What Android lacks or does differently; the iPhone's side is listed in the iOS repo's PROJECT_STATUS.md.
+- [ ] Sun, moon, rain, snow, clouds and wind around Pofuduk are drawn in raw pixels (`character/WeatherEffects.kt`), about a third of
+      the size on the iPhone; the lightning flash is a box instead of a glow.
+- [ ] The question bar is there only when a forecast is loaded; a refresh empties the home screen until the answer comes.
+- [ ] Sky World: flat drawing instead of 3D (also the storm valley); the islands stand still and have no weather of their own; Pofuduk does
+      not act out his feelings in the square (happy, dancing, surprised, sad after a lost game); one shared badge icon.
+- [ ] Voice: phones with less than 2.5 GB of memory, low-RAM or 32-bit phones keep the phone's voice and get no video card; TalkBack too.
+- [ ] Small: a failed forecast is not told aloud; no "Seni duyamadım"; "Devam et" starts the sentence again; "Tekrar dinle" after the
+      morning greeting tells another text; no waking up in the morning; his face does not change on a tap; a new style shows only at the next
+      text; no clock in the header; no "kesinlik garanti edilmez" line; the laugh does not turn music down; no pull to refresh in the 16-day
+      report; the temperature notification is silent.
+- [ ] Only on the iPhone for a reason: "Yol Durumu" (Apple's own service; Android needs a paid, keyed provider), Apple Watch.
+
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
 - [x] Upload keystore, Play Console account + app, app content, store listing (2026-11-23)
