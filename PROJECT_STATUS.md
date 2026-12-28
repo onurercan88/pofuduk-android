@@ -455,7 +455,7 @@ Updated: 2026-11-20
 - [x] 1.0.30 (code 35): a question while the forecast is missing no longer asks for a place that is known (see "Compared with the iPhone").
       Signed bundle built 2026-12-28 21:38 from `fa253a8` (55.9 MB, SHA-256 `14a4eb95…`, jar verified; `:core:test` 1463, 0 failed, 4 skipped;
       CI green). Release APK checked on the emulator: Adana chosen in flight mode, question answered without "konum seç", forecast back online.
-      With the closed testers since 2026-12-28 22:42. Public only on the owner's word.
+      With the closed testers since 2026-12-28 22:42; the owner tried it ("Denedim, yayınla"), public since 22:57 (store page looked at).
 - [x] 1.0.29 (code 34): the videos say when it rains (owner, 2026-12-28: a rainy morning sounded like a rainy day; same on iOS). "Yarın İstanbul'da
       sabah yağmur var", card "Sabah yağmurlu"; "gün boyu" only when at least half of the hours from 06 to 24 are wet. A card line that is
       too long takes two, and the card grows upwards, clear of his umbrella (`ClipCheckActivity` pictures looked at).
