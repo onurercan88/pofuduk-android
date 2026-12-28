@@ -208,6 +208,10 @@ data class ResolvedQuery(
     /** No day and no part of the day was asked about: the coming days may be searched. */
     val looksAhead: Boolean get() = !datePhrased && dayPart == null
 
+    /** Cannot be answered without the user's current place: none is named. A trip only compares with it. */
+    val needsCurrentPlace: Boolean
+        get() = province == null && namedPlace == null && topic != WeatherTopic.TRAVEL && !topic.isSmallTalk
+
     /** Another day than today, or a time of it that is not just "the next hours". */
     internal val namesOtherTime: Boolean
         get() = date != DateReference.Today ||

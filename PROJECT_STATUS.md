@@ -327,8 +327,10 @@ Updated: 2026-11-20
 - [ ] On a phone: smoothness of the square on a cheap one, "Devam et" over Bluetooth and after a call, TalkBack.
 - [ ] Left different on purpose: 3D world, "Yol Durumu" (Apple's own service; Android needs a paid, keyed provider), Apple Watch, silent
       temperature notification, no own voice under TalkBack or on phones with less than 2.5 GB of memory.
-- [ ] One decision for both apps: a question without a place name while only the forecast is missing gets "Önce bir konum seçmen gerekiyor."
-      although the place is known.
+- [x] A question without a place name while only the forecast is missing no longer gets "Önce bir konum seçmen gerekiyor.", both apps
+      (owner, 2026-12-28; for the version after 1.0.29). The home place is remembered before its forecast (`homePlace`), so he tries that
+      place again, else "Üzgünüm, … ulaşamadım", which makes room once the weather is there. While the place is still being looked for,
+      the question waits up to 10 s. A failed request looks once more for a forecast saved meanwhile.
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)

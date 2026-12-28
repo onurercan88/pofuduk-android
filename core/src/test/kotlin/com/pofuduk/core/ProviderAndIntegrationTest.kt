@@ -32,6 +32,8 @@ import com.pofuduk.core.repository.FileWeatherCacheStore
 import com.pofuduk.core.repository.InMemoryWeatherCacheStore
 import com.pofuduk.core.speech.PlaybackStatus
 import com.pofuduk.core.speech.SubtitleTrack
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.nio.file.Files
@@ -289,6 +291,28 @@ class FallbackAndCacheTest {
         val muchLater = now.plusSeconds(7 * 3600)
         val offline = CachedWeatherRepository(WeatherProviderFallbackEngine(listOf(openMeteo(StubHttpClient(error = networkError), muchLater))), cache, now = { muchLater })
         assertEquals(WeatherError.NETWORK, assertFailsWith<WeatherException> { offline.snapshot(place, false) }.error)
+    }
+
+    /** A question during the load of the same place: its own request fails, but the load has saved the forecast by then. */
+    @Test fun failedRequestUsesTheForecastSavedMeanwhile() = runTest {
+        var requests = 0
+        val provider = object : WeatherProvider {
+            override val source = WeatherDataSource.OPEN_METEO
+            override val maxForecastDays = 3
+            override suspend fun fetchSnapshot(place: Place): WeatherSnapshot {
+                if (requests++ == 0) {
+                    delay(1_000)
+                    return MockWeatherData.snapshot(MockWeatherData.Scenario.SUNNY, now, place)
+                }
+                delay(5_000)
+                throw networkError
+            }
+        }
+        val repo = CachedWeatherRepository(WeatherProviderFallbackEngine(listOf(provider)), InMemoryWeatherCacheStore(), now = { now })
+        val load = async { repo.snapshot(place, false) }
+        val question = async { runCatching { repo.snapshot(place, false) } }
+        assertEquals(load.await(), question.await().getOrNull())
+        assertEquals(2, requests)
     }
 
     @Test fun cacheFromTheFutureIsNotFresh() = runTest {

@@ -89,6 +89,7 @@ import com.pofuduk.core.speech.TextRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,6 +97,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -117,6 +119,8 @@ data class HomeUiState(
     /** Non-null = labelled demo mode with built-in sample data. */
     val demoScenario: MockWeatherData.Scenario? = null,
     val snapshot: WeatherSnapshot? = null,
+    /** The place of this screen, known as soon as it is found: its forecast may still be loading, or could not be loaded. */
+    val homePlace: Place? = null,
     val analysis: WeatherAnalysis? = null,
     val clothing: ClothingRecommendation? = null,
     /** Advice bullets of the briefing (kept while answers are spoken). */
@@ -190,6 +194,9 @@ data class HomeUiState(
             }
             return CharacterAppearance(mood, theme, speechCue = speechCue, tapReaction = tapReaction)
         }
+
+    /** What a question that names no place is about. */
+    val currentPlace: Place? get() = snapshot?.place ?: homePlace
 
     val isStale: Boolean get() = snapshot?.isStale(AppClock.now()) == true
 
@@ -397,6 +404,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                     is LocationResolution.NeedsUserChoice -> return@launch enterNeedsLocation(LocationPrompt.Issue(r.issue))
                 }
             }
+            _state.update { it.copy(homePlace = place) }
             val now = AppClock.now()
             val snapshot = try {
                 if (demo != null) MockWeatherData.snapshot(demo, now, place) else repository.snapshot(place, forceRefresh)
@@ -421,9 +429,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             val clothing = clothingEngine.recommend(snapshot, now = now)
             val zone = snapshot.place.timeZone
             // "Pofuduk Günaydın": once per day, from the chosen time until noon (real forecasts only). Off screen nobody would hear
-            // it: onResume then greets.
-            settleNarration(place)
-            val morning = demo == null && isOnScreen && !holdsNarration && notifications.shouldGreet(zone, now)
+            // it, nor over a question that is about to be answered: onResume then greets.
+            settleNarration(place, isLoaded = true)
+            val morning = demo == null && isOnScreen && !holdsNarration && !_state.value.isThinking &&
+                notifications.shouldGreet(zone, now)
             val briefing = if (morning) {
                 notifications.markGreeted(zone, now)
                 MorningBriefingEngine().briefing(snapshot, analysis, clothing = clothing, now = now, introducing = !introduction.isDone)
@@ -455,11 +464,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     }
 
     /**
-     * What a load has brought, unless something else is being told. [wakes]: he sleeps for a moment first. Not [aloud]: a
-     * greeting that is only shown.
+     * What a load has brought, unless something else is being told or about to be answered. [wakes]: he sleeps for a moment
+     * first. Not [aloud]: a greeting that is only shown.
      */
     private suspend fun tellWeather(briefing: Briefing, wakes: Boolean, aloud: Boolean = true) {
-        if (holdsNarration) return
+        if (holdsNarration || _state.value.isThinking) return
         if (wakes) {
             _state.update { it.copy(isWaking = true, track = it.track.showBeginningWithoutAudio()) }
             delay(WAKING_MILLIS)
@@ -472,10 +481,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     /**
      * Something told while the weather was loading goes on undisturbed ("Maç Günü" needs no home forecast), unless it was
      * about another home place or about none: "Önce bir konum seçmen gerekiyor." must not stay under a found city. The old
-     * weather ("Tekrar dinle" during the load) ends, too: the bubble is about to get other words.
+     * weather ("Tekrar dinle" during the load) ends, too: the bubble is about to get other words. [isLoaded]: so does
+     * "Üzgünüm, … ulaşamadım" about the home place, now that its weather is here after all.
      */
-    private fun settleNarration(home: Place?) {
-        val goesOn = holdsNarration && (!isAboutHome || (toldHome?.name == home?.name && toldHome?.district == home?.district))
+    private fun settleNarration(home: Place?, isLoaded: Boolean = false) {
+        val isSameHome = toldHome?.name == home?.name && toldHome?.district == home?.district
+        val isOutdated = isLoaded && _state.value.message.restingMood == CharacterMood.ERROR
+        val goesOn = holdsNarration && (!isAboutHome || (isSameHome && !isOutdated))
         if (goesOn) return
         holdsNarration = false
         cancelNarration()
@@ -498,7 +510,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         weatherBriefing = briefing
         greetedAt = null
         settleNarration(home = null)
-        _state.update { it.withoutForecast().copy(loadState = LoadState.NeedsLocation(prompt), isRefreshing = false).showing(briefing) }
+        _state.update {
+            it.withoutForecast().copy(homePlace = null, loadState = LoadState.NeedsLocation(prompt), isRefreshing = false).showing(briefing)
+        }
     }
 
     private fun speakWhenReady(briefing: Briefing) {
@@ -632,10 +646,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             isSpeaking || holdsNarration && (track.isActive || pendingParts.isNotEmpty())
     }
 
-    /** Forgets what "Peki akşam?" would refer to, and the suggestion state that went with it. */
+    /**
+     * Forgets what "Peki akşam?" would refer to, the suggestion state that went with it, and the home place: another one was
+     * chosen, or none is left.
+     */
     private fun resetConversation() {
         conversation.reset()
-        _state.update { it.copy(lastTopic = null, lastQuestionNotUnderstood = false) }
+        _state.update { it.copy(lastTopic = null, lastQuestionNotUnderstood = false, homePlace = null) }
     }
 
     fun setDemo(scenario: MockWeatherData.Scenario?) {
@@ -782,13 +799,22 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         }
         viewModelScope.launch {
             val (asked, missing) = conversation.lookUp(query, graph.placeLookup::find)
+            if (missing == null && asked.needsCurrentPlace) awaitHomePlace()
+            val home = _state.value.currentPlace
             val answer = when {
                 missing != null -> queryService().placeNotFound(missing)
-                asked.topic == WeatherTopic.LONG_RANGE -> longRangeAnswer(asked)
-                else -> queryService().answer(asked, currentPlace = _state.value.snapshot?.place)
+                asked.topic == WeatherTopic.LONG_RANGE -> longRangeAnswer(asked, currentPlace = home)
+                else -> queryService().answer(asked, currentPlace = home)
             }
             _state.update { it.copy(isThinking = false) }
-            say(answer, question, aboutHome = missing == null && asked.province == null && asked.namedPlace == null)
+            say(answer, question, aboutHome = missing == null && asked.province == null && asked.namedPlace == null, home = home)
+        }
+    }
+
+    /** While the home place is still being looked for: until it is found, the load ends without one, or it takes too long. */
+    private suspend fun awaitHomePlace() {
+        withTimeoutOrNull(HOME_PLACE_WAIT_MILLIS) {
+            _state.first { it.currentPlace != null || it.loadState != LoadState.Loading }
         }
     }
 
@@ -969,12 +995,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
      * Speaks a message through the subtitle/speech pipeline. A message with follow-ups is told part by part; without
      * sound or a voice its whole text is shown at once, like any other answer. [repeats]: see [holdsNarration].
      * [aboutHome]: false when it does not depend on the home place (a match and a named city have a place of their own).
+     * [home]: the home place it was made for.
      */
-    private fun say(message: Briefing, question: String?, repeats: Boolean = true, aboutHome: Boolean = true) {
+    private fun say(
+        message: Briefing, question: String?, repeats: Boolean = true, aboutHome: Boolean = true,
+        home: Place? = _state.value.currentPlace,
+    ) {
         cancelNarration()
         holdsNarration = repeats
         isAboutHome = aboutHome
-        toldHome = _state.value.snapshot?.place
+        toldHome = home
         val s = _state.value
         var first = message.copy(followUps = emptyList())
         if (message.followUps.isNotEmpty()) {
@@ -1101,6 +1131,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
      */
     fun deleteAllData() {
         cancelNarration()
+        loadJob?.cancel() // it would bring back the place
         longRangeJob?.cancel()
         matchDay.reset()
         graph.matchDay?.clear()
@@ -1327,7 +1358,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     /** The analysis for the place of the answer that opened the screen, or else the one on the home screen. The load to wait for. */
     fun loadLongRange(): Job? {
-        val place = _state.value.longRangePlace ?: _state.value.snapshot?.place
+        val place = _state.value.longRangePlace ?: _state.value.currentPlace
         if (place == null) {
             _state.update { it.copy(longRange = LongRangeUiState.Failed("Önce bir konum seçmelisin.")) }
             return null
@@ -1361,8 +1392,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     }
 
     /** "Detaylı hava analizini anlat." → the long-range report of the named or current place, told in parts. */
-    private suspend fun longRangeAnswer(query: ResolvedQuery): Briefing {
-        val place = query.namedPlace ?: query.province?.place ?: _state.value.snapshot?.place
+    private suspend fun longRangeAnswer(query: ResolvedQuery, currentPlace: Place?): Briefing {
+        val place = query.namedPlace ?: query.province?.place ?: currentPlace
             ?: return Briefing(
                 listOf("Önce bir konum seçmen gerekiyor.", "İstersen sorunda bir il adı da söyleyebilirsin."),
                 CharacterMood.IDLE, WeatherTheme.CLOUDY,
@@ -1450,6 +1481,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         const val SOUND_KEY = "pofuduk.soundOn"
         const val PAUSE_BETWEEN_PARTS_MILLIS = 1_000L
         const val WAKING_MILLIS = 1_300L
+        const val HOME_PLACE_WAIT_MILLIS = 10_000L
         const val HEARD_NOTHING = "Seni duyamadım. Tekrar dener misin? Yazarak da sorabilirsin."
         const val LONG_RANGE_FAILURE = "Analizi hazırlayamadım. Biraz sonra tekrar dene."
     }

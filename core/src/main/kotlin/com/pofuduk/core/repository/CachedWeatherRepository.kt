@@ -89,8 +89,11 @@ class CachedWeatherRepository(
             outcome.snapshot
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            if (cached != null && !fromFuture && current.secondsSince(cached.retrievedAt) < maxStaleAgeSeconds) {
-                cached.copy(place = place) // keeps provenance, shows the currently selected place name
+            // Read again: another caller may have saved this place's forecast while this request was running.
+            val latest = cache.load(key) ?: throw e
+            val age = now().secondsSince(latest.retrievedAt)
+            if (age >= -CLOCK_SKEW_SECONDS && age < maxStaleAgeSeconds) {
+                latest.copy(place = place) // keeps provenance, shows the currently selected place name
             } else {
                 throw e
             }

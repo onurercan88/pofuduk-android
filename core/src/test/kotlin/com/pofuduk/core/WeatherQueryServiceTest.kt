@@ -76,6 +76,30 @@ class WeatherQueryServiceTest {
         assertTrue(b.fullText.startsWith("Önce bir konum seçmen gerekiyor."), b.fullText)
     }
 
+    /** The place is chosen, only its forecast is missing: it is tried again, and he never asks for a place. */
+    @Test fun aKnownPlaceWithoutForecastIsTriedAgain() = runTest {
+        val repo = RecordingRepository(failFor = "İstanbul")
+        val b = ask(WeatherQueryService(repo) { now }, "Yarın hava nasıl?")
+        assertEquals(listOf("İstanbul"), repo.requested)
+        assertEquals(CharacterMood.ERROR, b.restingMood)
+        assertTrue(b.fullText.startsWith("Üzgünüm, şu an hava durumu bilgisine ulaşamadım."), b.fullText)
+    }
+
+    /** Only the questions that would ask for a place wait while it is still being looked for. */
+    @Test fun theCurrentPlaceIsNeededOnlyWithoutANamedOne() = runTest {
+        val questions = mapOf(
+            "Yarın hava nasıl?" to true, "Kar ne zaman yağacak?" to true, "Detaylı hava analizini anlat." to true,
+            "Yarın İzmir'de hava nasıl?" to false, "Yarın Bursa'ya gideceğim. Hava nasıl?" to false,
+            "Yarın seyahate çıkacağım" to false, "Merhaba" to false, "Teşekkürler" to false, "En sevdiğin renk ne?" to false,
+        )
+        for ((question, isNeeded) in questions) {
+            val query = ConversationManager().interpret(question, now)
+            assertEquals(isNeeded, query.needsCurrentPlace, question)
+            val answer = WeatherQueryService(RecordingRepository()) { now }.answer(query, currentPlace = null).fullText
+            assertEquals(isNeeded, answer.startsWith("Önce bir konum seçmen gerekiyor."), answer)
+        }
+    }
+
     @Test fun networkErrorIsHonest() = runTest {
         val b = ask(WeatherQueryService(RecordingRepository(failFor = "İzmir")) { now }, "İzmir'de yağmur var mı?")
         assertEquals(CharacterMood.ERROR, b.restingMood)
