@@ -452,6 +452,7 @@ Updated: 2026-11-20
       `:core:test` 1422, 0 failed, 4 skipped). Release APK checked on the emulator (fresh install without a connection, connection
       back, a call, trip to Delhi; no crash), not on a phone. Uploaded by the owner, sent to Google
       review for the closed track on 2026-12-26 22:49 (36.9 MB per phone, no device lost; the same advice about debug symbols). Open to the closed testers since 23:26. **Code 31 is used up.**
+- [ ] 1.0.30 (code 35): a question while the forecast is missing no longer asks for a place that is known (see "Compared with the iPhone").
 - [x] 1.0.29 (code 34): the videos say when it rains (owner, 2026-12-28: a rainy morning sounded like a rainy day; same on iOS). "Yarın İstanbul'da
       sabah yağmur var", card "Sabah yağmurlu"; "gün boyu" only when at least half of the hours from 06 to 24 are wet. A card line that is
       too long takes two, and the card grows upwards, clear of his umbrella (`ClipCheckActivity` pictures looked at).
