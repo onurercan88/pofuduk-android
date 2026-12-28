@@ -452,14 +452,14 @@ Updated: 2026-11-20
       `:core:test` 1422, 0 failed, 4 skipped). Release APK checked on the emulator (fresh install without a connection, connection
       back, a call, trip to Delhi; no crash), not on a phone. Uploaded by the owner, sent to Google
       review for the closed track on 2026-12-26 22:49 (36.9 MB per phone, no device lost; the same advice about debug symbols). Open to the closed testers since 23:26. **Code 31 is used up.**
-- [ ] 1.0.29 (code 34): the videos say when it rains (owner, 2026-12-28: a rainy morning sounded like a rainy day; same on iOS). "Yarın İstanbul'da
+- [x] 1.0.29 (code 34): the videos say when it rains (owner, 2026-12-28: a rainy morning sounded like a rainy day; same on iOS). "Yarın İstanbul'da
       sabah yağmur var", card "Sabah yağmurlu"; "gün boyu" only when at least half of the hours from 06 to 24 are wet. A card line that is
       too long takes two, and the card grows upwards, clear of his umbrella (`ClipCheckActivity` pictures looked at).
       Signed bundle built 2026-12-28 13:57 from `27da813` (55.9 MB, SHA-256 `ce680e98…`, jar verified; `:core:test` 1460, 0 failed, 4 skipped;
       CI green, run 52280226387). Release APK on the emulator: a video with the live forecast for İstanbul (rain from 6 to 9) says and shows
       "sabah"; the voice had to be switched off and on first, the emulator was too slow for it. Uploaded and sent by
-      the owner on 2026-12-28 (about 14:30), open to the closed testers since 14:46. **Code 34 is used up.** Not tried on a phone yet;
-      public only after that and the owner's word.
+      the owner on 2026-12-28 (about 14:30), open to the closed testers since 14:46. **Code 34 is used up.** Public release after the owner's trial
+      ("Denedim, yayınla"): promoted to Production (Türkiye, 100 %), sent by the owner on 2026-12-28 about 21:06, public since 21:18 (store page).
 - [x] 1.0.28 (code 33): see "Compared with the iPhone". Signed bundle built 2026-12-28 10:29 from `9d5d5db` (55.8 MB, SHA-256 `2ba66ab4…`, jar
       verified; `:core:test` 1457, 0 failed, 4 skipped; CI green, run 52248156804). Release APK checked on the emulator (fresh install, own voice at
       home and in the Sky World after 100 s of silence, no crash); the owner tried it on a phone. Uploaded 2026-12-28, open to the closed testers since 11:59. **Code 33 is used up.**
