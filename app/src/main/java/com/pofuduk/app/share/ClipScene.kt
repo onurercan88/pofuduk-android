@@ -77,7 +77,11 @@ class ClipScene(context: Context, private val timeline: ClipTimeline) {
         StaticLayout.Builder.obtain(name, 0, name.length, paint(14f, 800, palette.ink), (CARD_TEXT_WIDTH - temperatures.width - 12).toInt())
             .setLineSpacing(0f, 0.85f).setIncludePad(false).setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).build()
     }
-    private val detail = Line("${clip.date} · ${clip.condition}", paint(15.5f, 700, palette.inkSecondary), CARD_TEXT_WIDTH, 12f)
+
+    /** When it falls must not be cut off: what is too long for one line takes two. */
+    private val details = detail("${clip.date} · ${clip.condition}").let { if (it.isWhole) listOf(it) else listOf(detail(clip.date), detail(clip.condition)) }
+    private fun detail(text: String) = Line(text, paint(15.5f, 700, palette.inkSecondary), CARD_TEXT_WIDTH, 12f)
+
     private val credit = Line(WeatherClipTexts.CREDIT, paint(10.5f, 600, palette.inkSecondary), CARD_TEXT_WIDTH, 8f)
 
     /** One line that has to fit [room]: smaller letters first, down to [smallest], then "…". */
@@ -145,11 +149,12 @@ class ClipScene(context: Context, private val timeline: ClipTimeline) {
     }
 
     private fun DrawScope.drawCard() {
-        panel(Offset(28f, 66f), Size(WIDTH - 56, 86f), 22f, alpha = 0.82f)
+        val more = (details.size - 1) * DETAIL_LINE // upwards: his umbrella is right under the card
+        panel(Offset(28f, 66f - more), Size(WIDTH - 56, 86f + more), 22f, alpha = 0.82f)
         val canvas = drawContext.canvas.nativeCanvas
-        if (longPlace == null) canvas.drawText(place.text, 46f, 97f, place.paint) else translate(46f, 72f) { longPlace.draw(canvas) }
-        canvas.drawText(temperatures.text, WIDTH - 46 - temperatures.width, 97f, temperatures.paint)
-        canvas.drawText(detail.text, 46f, 120f, detail.paint)
+        if (longPlace == null) canvas.drawText(place.text, 46f, 97f - more, place.paint) else translate(46f, 72f - more) { longPlace.draw(canvas) }
+        canvas.drawText(temperatures.text, WIDTH - 46 - temperatures.width, 97f - more, temperatures.paint)
+        details.forEachIndexed { i, line -> canvas.drawText(line.text, 46f, 120f - more + i * DETAIL_LINE, line.paint) }
         canvas.drawText(credit.text, 46f, 139f, credit.paint)
     }
 
@@ -226,5 +231,6 @@ class ClipScene(context: Context, private val timeline: ClipTimeline) {
         const val POFUDUK = 1.1f
         const val BUBBLE_TOP = 446f
         const val CARD_TEXT_WIDTH = WIDTH - 2 * 46
+        const val DETAIL_LINE = 19f
     }
 }

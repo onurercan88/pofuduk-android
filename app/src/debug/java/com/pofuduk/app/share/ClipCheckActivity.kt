@@ -37,9 +37,9 @@ class ClipCheckActivity : Activity() {
     private class Sample(val theme: WeatherTheme, val place: String, val condition: String, val temperatures: String, val sentence: String)
 
     private val samples = listOf(
-        Sample(WeatherTheme.RAINY, "Kahramanmaraş", "Yağmurlu", "10° / 15°", "Yarın Kahramanmaraş'ta yağmur var, hava en fazla 15 derece."),
-        Sample(WeatherTheme.STORMY, "Mustafakemalpaşa", "Gök gürültülü", "−25° / −18°", "Yarın Mustafakemalpaşa'da gök gürültülü sağanak yağış ihtimali var, hava en fazla eksi 18 derece."),
-        Sample(WeatherTheme.SNOWY, "Mecklenburg-Vorpommern", "Kar ihtimali", "−12° / −3°", "Yarın Ağrı'da kar yağışı ihtimali var, hava en fazla eksi 3 derece."),
+        Sample(WeatherTheme.RAINY, "Kahramanmaraş", "Sabah ve akşam yağış ihtimali", "10° / 15°", "Yarın Kahramanmaraş'ta sabah ve akşam yağmur ihtimali var, hava en fazla 15 derece."),
+        Sample(WeatherTheme.STORMY, "Mustafakemalpaşa", "Sabah ve öğlen gök gürültülü", "−25° / −18°", "Yarın Mustafakemalpaşa'da sabah ve öğlen gök gürültülü sağanak var, hava en fazla eksi 18 derece."),
+        Sample(WeatherTheme.SNOWY, "Mecklenburg-Vorpommern", "Kar ihtimali", "−12° / −3°", "Yarın Mecklenburg-Vorpommern'de sabah kuvvetli yağmur ihtimali, öğlen karla karışık yağmur ihtimali, akşam kar yağışı ihtimali var, hava en fazla eksi 3 derece."),
         Sample(WeatherTheme.SUNNY, "İzmir", "Güneşli", "18° / 31°", "Yarın İzmir'de hava güneşli, en fazla 31 derece."),
         Sample(WeatherTheme.CLOUDY, "Afyonkarahisar", "Parçalı bulutlu", "9° / 14°", "Yarın Afyonkarahisar'da hava bulutlu, en fazla 14 derece."),
         Sample(WeatherTheme.WINDY, "Llanfairpwllgwyngyllgogerychwyrndrobwll", "Rüzgârlı", "9° / 14°", "Yarın Çanakkale'de hava rüzgârlı, en fazla 14 derece."),

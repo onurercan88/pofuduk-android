@@ -37,6 +37,11 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap; kabartma: NOAA ETOPO 2022.
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.29 (34), kapalı test (öncekisi 1.0.28)**
+Pofuduk'tan Video Gönder: Pofuduk artık yağışın ne zaman olacağını da söylüyor. Yağmur yalnızca sabah yağacaksa videoda "sabah yağmur var" diyor, kartta da "Sabah yağmurlu" yazıyor.
+
+Yağış günün farklı saatlerinde değişiyorsa hepsini sırayla anlatıyor: sabah yağmur, akşam kar gibi.
+
 **1.0.28 (33), herkese açık sürüm, 2026-12-28 13.03'ten beri yayında (öncekisi 1.0.27)**
 Güneş, yağmur ve kar artık Pofuduk'un çevresinde çok daha büyük.
 

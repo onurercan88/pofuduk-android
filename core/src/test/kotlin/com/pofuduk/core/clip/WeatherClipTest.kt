@@ -99,7 +99,7 @@ class WeatherClipTest {
         val mixed = clip(snapshot(WeatherCondition.SNOW, chance = 90) { i ->
             if (i < 3) WeatherCondition.RAIN to 80 else if (i in 12..14) WeatherCondition.SNOW to 35 else WeatherCondition.CLOUDY to 0
         })
-        assertEquals("Yarın İstanbul'da yağmur var, hava en fazla 15 derece.", mixed.sentences[1])
+        assertEquals("Yarın İstanbul'da sabah yağmur, akşam kar yağışı ihtimali var, hava en fazla 15 derece.", mixed.sentences[1])
         assertEquals(WeatherTheme.RAINY, mixed.theme)
         // The day is called wet, but no hour is.
         val vague = clip(snapshot(WeatherCondition.RAIN, chance = 90) { WeatherCondition.CLOUDY to 20 })
@@ -109,16 +109,74 @@ class WeatherClipTest {
         assertEquals("Yarın İstanbul'da hava bulutlu, en fazla 15 derece.", dry.sentences[1])
     }
 
+    @Test fun itSaysWhenItFalls() {
+        val dry = WeatherCondition.CLOUDY to 0
+        fun rain(chance: Int) = WeatherCondition.RAIN to chance
+        fun check(
+            falling: String, card: String, morning: Pair<WeatherCondition, Int> = dry, afternoon: Pair<WeatherCondition, Int> = dry,
+            evening: Pair<WeatherCondition, Int> = dry, night: Pair<WeatherCondition, Int> = dry,
+        ) {
+            val clip = clip(snapshot(WeatherCondition.RAIN, chance = 90) { i -> listOf(morning, afternoon, evening, night)[i / 6] })
+            assertEquals("Yarın İstanbul'da $falling var, hava en fazla 15 derece.", clip.sentences[1])
+            assertEquals(card, clip.condition, falling)
+        }
+        check("sabah yağmur", "Sabah yağmurlu", morning = rain(80))
+        check("akşam yağmur ihtimali", "Akşam yağış ihtimali", evening = rain(45))
+        check("öğlen kar yağışı ihtimali", "Öğlen kar ihtimali", afternoon = WeatherCondition.SNOW to 35)
+        check("akşam yağmur", "Akşam yağmurlu", evening = rain(80), night = rain(90))
+        check("gün boyu yağmur", "Yağmurlu", rain(90), rain(90), rain(90), rain(90))
+        check("gün boyu yağmur ihtimali", "Yağış ihtimali", rain(45), rain(45), rain(45))
+        // The same thing is said once, whatever is in between.
+        check("sabah ve akşam yağmur", "Sabah ve akşam yağmurlu", morning = rain(80), evening = rain(80))
+        check("sabah ve akşam yağmur, öğlen kuvvetli yağmur", "Sağanak", rain(80), WeatherCondition.HEAVY_RAIN to 80, rain(80))
+        // Two things: a time on the card would be wrong for one of them.
+        check("sabah yağmur, akşam kar yağışı ihtimali", "Yağmurlu", morning = rain(80), evening = WeatherCondition.SNOW to 35)
+        check("sabah yağmur, akşam yağmur ihtimali", "Yağmurlu", morning = rain(80), evening = rain(45))
+    }
+
+    @Test fun aShowerInEachPartIsNotAllDay() {
+        fun said(chance: Int, wet: List<Int>) = clip(snapshot(WeatherCondition.RAIN, chance = 90) { i ->
+            if (i in wet) WeatherCondition.RAIN to chance else WeatherCondition.CLOUDY to 0
+        }).let { it.sentences[1] to it.condition }
+        // At 11, 12 and 18; the hours after midnight do not count.
+        assertEquals("Yarın İstanbul'da sabah, öğlen ve akşam yağmur var, hava en fazla 15 derece." to "Yağmurlu", said(80, listOf(5, 6, 12) + (18..23)))
+        assertEquals("Yarın İstanbul'da sabah, öğlen ve akşam yağmur ihtimali var, hava en fazla 15 derece." to "Yağış ihtimali", said(45, listOf(5, 6, 12)))
+        // From 10 to 18, nine of the eighteen hours.
+        assertEquals("Yarın İstanbul'da gün boyu yağmur var, hava en fazla 15 derece." to "Yağmurlu", said(80, (4..12).toList()))
+        // Likely at 11, 12 and 18, merely possible in every other hour: only the possible lasts all day.
+        val mixed = clip(snapshot(WeatherCondition.RAIN, chance = 90) { i -> WeatherCondition.RAIN to if (i in listOf(5, 6, 12)) 80 else 30 })
+        assertEquals("Yarın İstanbul'da sabah, öğlen ve akşam yağmur var, hava en fazla 15 derece.", mixed.sentences[1])
+        val possible = clip(snapshot(WeatherCondition.RAIN, chance = 45) { WeatherCondition.RAIN to 30 })
+        assertEquals("Yarın İstanbul'da gün boyu yağmur ihtimali var, hava en fazla 15 derece.", possible.sentences[1])
+    }
+
+    @Test fun drizzleJoinsTheRain() {
+        fun check(falling: String, card: String, afternoon: Pair<WeatherCondition, Int>) {
+            val clip = clip(snapshot(WeatherCondition.RAIN, chance = 90) { i ->
+                if (i < 6) WeatherCondition.DRIZZLE to 80 else if (i < 12) afternoon else WeatherCondition.CLOUDY to 0
+            })
+            assertEquals("Yarın İstanbul'da $falling var, hava en fazla 15 derece.", clip.sentences[1])
+            assertEquals(card, clip.condition, falling)
+        }
+        check("sabah ve öğlen yağmur", "Sabah ve öğlen yağmurlu", WeatherCondition.RAIN to 80)
+        // Not rain that is only possible; and on its own it stays what it is.
+        check("sabah çisenti, öğlen yağmur ihtimali", "Çisenti", WeatherCondition.RAIN to 45)
+        check("sabah çisenti", "Sabah çisenti", WeatherCondition.CLOUDY to 0)
+    }
+
     @Test fun aPossibleStormDoesNotHideTheLikelyRainBesideIt() {
         // Both in the afternoon: rain at 13, a storm at 16.
         fun day(storm: Int) = clip(snapshot(WeatherCondition.THUNDERSTORM, chance = 80) { i ->
             if (i == 7) WeatherCondition.RAIN to 80 else if (i == 10) WeatherCondition.THUNDERSTORM to storm else WeatherCondition.CLOUDY to 0
         })
         val rain = day(storm = 35)
-        assertEquals("Yarın İstanbul'da yağmur var, hava en fazla 15 derece.", rain.sentences[1])
-        assertEquals("Yağmurlu", rain.condition)
+        assertEquals("Yarın İstanbul'da öğlen yağmur var, hava en fazla 15 derece.", rain.sentences[1])
+        assertEquals("Öğlen yağmurlu", rain.condition)
         assertEquals(WeatherTheme.RAINY, rain.theme)
-        assertEquals(WeatherTheme.STORMY, day(storm = 70).theme)
+        val storm = day(storm = 70)
+        assertEquals("Yarın İstanbul'da öğlen gök gürültülü sağanak var, hava en fazla 15 derece.", storm.sentences[1])
+        assertEquals("Öğlen gök gürültülü", storm.condition)
+        assertEquals(WeatherTheme.STORMY, storm.theme)
     }
 
     @Test fun theHoursAfterMidnightAreAnotherDay() {
