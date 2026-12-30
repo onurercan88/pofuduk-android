@@ -39,8 +39,8 @@ android {
         applicationId = "com.pofuduk.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 35
-        versionName = "1.0.30"
+        versionCode = 36
+        versionName = "1.0.31"
         buildConfigField("String", "WEATHERKIT_PROXY_URL", quoted(buildSetting("pofuduk.weatherkitProxyUrl")))
         buildConfigField("String", "WEATHERKIT_APP_KEY", quoted(buildSetting("pofuduk.weatherkitAppKey")))
         buildConfigField("String", "MATCHDAY_URL", quoted(buildSetting("pofuduk.matchDayUrl")))

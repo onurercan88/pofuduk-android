@@ -39,6 +39,6 @@ subtitles and lip sync, Canvas character with accessories, weather effects and t
   feature graphic + launcher icon rendered from the character, 7 store screenshots (debug extras + fixed clock),
   `PLAY_STORE.md` (listing, data safety proposal, declarations), Android privacy page `docs/gizlilik.html`, CI builds the bundle.
 - Play Console account (user), upload key + Play App Signing (user creates keystore; never committed).
-- Data safety form (no data collected/shared), content rating, privacy policy URL (Turkish).
+- Data safety form (answers in `PLAY_STORE.md`), content rating, privacy policy URL (Turkish).
 - New personal accounts: closed test with ≥12 testers for 14 days before production.
 - Release: Turkey only, free, AAB with R8.

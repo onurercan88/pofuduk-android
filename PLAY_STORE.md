@@ -37,6 +37,15 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap; kabartma: NOAA ETOPO 2022.
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.31 (36), kapalı test (öncekisi 1.0.30)**
+Pofuduk'tan Video Gönder artık isme özel: İstersen Pofuduk gönderdiğin kişiye adıyla seslenir ve selamın kimden geldiğini söyler.
+
+Önümüzdeki Günler listesi 16 güne kadar uzuyor. İleri günler kesin tahmin değil, "eğilim" yazısıyla ayrılıyor.
+
+Maç Günü'nde Pofuduk, seçtiğin takımın renklerinde atkı takıyor.
+
+Bundan sonra yeni bir sürüm çıkınca Pofuduk sana ana ekranda haber verecek.
+
 **1.0.30 (35), herkese açık sürüm, 2026-12-28 22.57'den beri yayında (öncekisi 1.0.29)**
 Hava bilgisi gelmediğinde soru sorarsan Pofuduk artık boşuna konum seçmeni istemiyor. Bulunduğun yerin havasını yeniden deniyor, ulaşamazsa bunu söylüyor.
 
@@ -203,16 +212,17 @@ Regenerate: see RELEASE_CHECKLIST.md › "Store graphics".
 Reasoning: the app has **no account, no analytics, no ads SDK**, and no server that stores anything about the user (the
 WeatherKit proxy only forwards rounded coordinates to Apple and the fixtures Worker only answers for a club id, both
 without logs or storage). Everything below is sent by the app itself
-only to answer the user's request in real time.
+only to answer the user's request in real time; the one exception is Google's in-app update library (from 1.0.31), see its row.
 
 | Question | Answer |
 |---|---|
 | Does the app collect or share any of the required user data types? | **Yes** (conservative: approximate location leaves the device to fetch the forecast) |
 | Is all collected data encrypted in transit? | **Yes** (HTTPS only) |
-| Can users request that data be deleted? | **Yes** — in-app "Verilerimi sil" (no server-side data exists) |
+| Can users request that data be deleted? | **Yes** — in-app "Verilerimi sil" erases what the app holds, and our servers store nothing. What Google keeps of the question for an update it deletes itself after a fixed time (length not published). Read the deletion questions as the Console words them before keeping this answer: an update can be held back while they are open (https://support.google.com/googleplay/android-developer/answer/13327111) |
 | Location › Approximate location | Collected: **yes**; Shared: **no** (the proxy / Apple Weather / Open-Meteo, and OpenFreeMap for the rain map's tiles, act as service providers answering the request); Processed ephemerally: **yes**; Required: **no** (a city can be picked instead); Purpose: **App functionality** |
 | Location › Precise location | **Not collected** (only `ACCESS_COARSE_LOCATION`; fixes rounded to ~1 km) |
 | App activity › Other actions (**new with "Maç Günü"**, prepared 2026-12-23) | The chosen football club's id goes to our fixtures Worker. Collected: **yes**; Shared: **no**; Processed ephemerally: **yes** (never logged or stored); Required: **no** (only when a club is chosen); Purpose: **App functionality**. Google wants data that is processed ephemerally in the form too, but does not show it on the store page (https://support.google.com/googleplay/android-developer/answer/10787469, read 2026-12-23) |
+| App info and performance › Other app performance data (**new with 1.0.31**, prepared 2026-12-30, **not entered yet**) | Google's in-app update library asks Google Play, at most once a day, whether a newer version exists. Google lists device metadata, app version and the installed modules of this app (https://developer.android.com/guide/playcore/in-app-updates). Collected: **yes**; Shared: **no** (Google answers the app's own request as a service provider and passes nothing on); Processed ephemerally: **no** (kept for a fixed time); Required: **yes** (no switch); Purpose: **App functionality**. Not ephemeral, so the store page will show it. The type is our judgement: Google names none. Enter it before the first release with the library, closed test included, and after `docs/gizlilik.html` has its row |
 | Audio / Voice | **Not collected by the app**: speech recognition is done by the device's recognition service (on-device when available); no audio leaves through the app |
 | Personal info, financial, health, messages, photos, contacts, other app activity (interactions, search history, installed apps), web history, device IDs | **Not collected** |
 | Crash logs / diagnostics | **Not collected** (no crash SDK) |

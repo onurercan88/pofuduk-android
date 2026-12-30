@@ -33,4 +33,4 @@ Same principles as iOS: **no accounts, no ads, no analytics, no data collection,
 - TextToSpeech: an installed offline Turkish voice is preferred; network voices are not selected.
 - Built-in voice (EMA Lightning, LiteRT; on by default, can be turned off in Settings): runs on the phone; no text or audio is sent or stored.
 - "Delete my data" will clear cache, history and saved places (Phase A5).
-- Play "Data safety": no data collected or shared. Privacy policy: reuse the Turkish iOS policy page, adding Android specifics.
+- Play "Data safety": the answers are in the table of `PLAY_STORE.md`. Privacy policy: reuse the Turkish iOS policy page, adding Android specifics.

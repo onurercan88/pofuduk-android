@@ -332,14 +332,15 @@ Updated: 2026-11-20
       place again, else "Üzgünüm, … ulaşamadım", which makes room once the weather is there. While the place is still being looked for,
       the question waits up to 10 s. A failed request looks once more for a forecast saved meanwhile.
 
-## Four wishes of the owner's friends (2026-12-30, both platforms; not released)
+## Four wishes of the owner's friends (2026-12-30, both platforms; 1.0.31, code 36, closed test first)
 - [x] "Önümüzdeki Günler": the row of days goes on to day 16 with the report's days (`DayTendency`: median, "eğilim", paler bar, never a sun or cloud). It used to end with the regular forecast (10 days). From about midnight to the early morning it can end at day 15: say "16 güne kadar", never "16 günlük".
 - [x] Yesterday's 00Z run of Open-Meteo is read past 384 h once its second delivery is there (iOS repo, LONG_RANGE_FORECAST.md 4f).
 - [x] "Pofuduk'tan Video Gönder": two optional names (whom he greets, who sends it), `ClipName` lets through letters only and no swear words; same lists on both platforms, change them together.
 - [x] Maç Günü: Pofuduk wears a scarf in the club's colours (iOS repo, `tools/club-catalog/colors.json`, 650 of 652 clubs; colours only, no crest).
 - [x] "Pofuduk'un yeni sürümü var." on the home screen (`UpdateNotice`), asked through Google's in-app update library (`PlayStoreVersionSource`, owner's yes 2026-12-30). Works only for installs from Google Play; seen for real only when a version after the first one with it is there.
 - [x] The home figure stands still behind the match screen (`isPaused`), and the knitted scarf is drawn with few paths.
-- [ ] Before the release: rows on `docs/gizlilik.html` (names, question to Google Play) and a look at the Data safety form for the library (device metadata, app version, installed modules).
+- [x] Release build of code 36 tried on the emulator over an older store version (1.0.27, code 32): club, places and saved days stay; no crash.
+- [ ] Before the closed test goes out: rows on `docs/gizlilik.html` (names, question to Google Play; text ready, waits for the owner's yes), then the new row of the Data safety form (`PLAY_STORE.md`), then the release.
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
