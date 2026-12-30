@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pofuduk.core.matchday.ClubScarf
 import com.pofuduk.core.model.CharacterAppearance
 import com.pofuduk.core.model.CharacterMood
 import kotlin.math.min
@@ -63,6 +64,8 @@ fun CharacterView(
     showsEffects: Boolean = true,
     /** Something covers the whole screen: he holds still instead of being drawn again behind it. */
     isPaused: Boolean = false,
+    /** "Maç Günü": the scarf of the chosen club, in place of a weather scarf. */
+    clubScarf: ClubScarf? = null,
 ) {
     val reduceMotion = rememberReduceMotion()
     var wallClock by remember { mutableDoubleStateOf(System.currentTimeMillis() / 1000.0) }
@@ -83,7 +86,7 @@ fun CharacterView(
         if (showsEffects) Canvas(Modifier.fillMaxSize()) { drawWeatherEffects(appearance.theme, time, unit = size.toPx() / EFFECTS_FIGURE) }
         Canvas(Modifier.requiredSize(size)) {
             val k = min(this.size.width, this.size.height) / 200f
-            scale(k, k, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawPofuduk(appearance, time, cloud) }
+            scale(k, k, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawPofuduk(appearance, time, cloud, clubScarf = clubScarf) }
         }
         appearance.reactionAt(time)?.let { LaughBubble(it, size) }
     }

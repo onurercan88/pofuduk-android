@@ -65,8 +65,8 @@ object SpeechTextNormalizer {
         ) { "${it.value} yağışı" },
         // "santimetre kar gösteriyor" is the depth on the ground, not snowfall.
         Rule(Regex("""\b[Kk]ar(?=\s+gösteriyor\b)""")) { "${it.value} örtüsü" },
-        // "kârlı" is profitable.
-        Rule(Regex("""\b[Kk]arlı\b""")) { "${it.value.take(3)} yağışlı" },
+        // "kârlı" is profitable. The capital one in a greeting or a farewell of a clip is a surname: "Karlı Ailesi selam gönderdi!".
+        Rule(Regex("""\bkarlı\b|\bKarlı\b(?![^.,!?]*(?:, ben Pofuduk!|, merhaba!| selam gönderdi!| seni çok seviyor!))""")) { "${it.value.take(3)} yağışlı" },
         // Signs and units of the quiz questions, written out so a voice cannot skip a minus or spell a unit.
         // The real minus sign only; a hyphen stays as it is ("5-6" is a range).
         word("""−(?=\d)""", "eksi "),

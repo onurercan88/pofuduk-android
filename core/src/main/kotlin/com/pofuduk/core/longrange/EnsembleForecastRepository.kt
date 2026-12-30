@@ -29,7 +29,8 @@ class CachedEnsembleForecastRepository(
         val prefix = "${prefixOf(provider)}t2m-tmax-tmin-t850-apcp-rh-wind-msl-snow_${position}_${horizonHours}_"
         return try {
             val selection = provider.latestRun(horizonHours, now)
-            val key = prefix + selection.run.identifier
+            // A run that has grown since ([RunSelection.lastHour]) is another entry: the first copy ends too early.
+            val key = prefix + selection.run.identifier + (selection.lastHour?.let { "-$it" } ?: "")
             mutex.withLock { load(key) }?.let { return it.copy(requested = coordinate, selection = selection) }
             // Requests for the same entry share one download.
             val (deferred, owner) = mutex.withLock {
@@ -85,7 +86,7 @@ class CachedEnsembleForecastRepository(
     private fun newest(prefix: String): EnsembleForecast? {
         val keys = memory.keys.filter { it.startsWith(prefix) }.toMutableSet()
         files(prefix).forEach { keys += it.nameWithoutExtension }
-        // Keys end in the run identifier (yyyymmddhh), so they sort by run.
+        // Keys end in the run identifier (yyyymmddhh), at most followed by its last hour, so they sort by run.
         return keys.sortedDescending().firstNotNullOfOrNull { load(it) }
     }
 

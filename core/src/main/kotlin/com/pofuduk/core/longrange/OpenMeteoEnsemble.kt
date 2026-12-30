@@ -20,6 +20,7 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -37,7 +38,8 @@ import kotlin.math.sin
  * - wind as speed in km/h and direction instead of components;
  * - temperatures already moved to the height of a 90 m terrain model, so no second height correction is made;
  * - no 850 hPa temperature in this request: the series is left empty, never made up;
- * - no run time in the answer: the caller supplies it.
+ * - no run time in the answer: the caller supplies it;
+ * - a run of 00:00 arrives in two deliveries, which don't join smoothly ([lastHour], [joinHours]).
  */
 object OpenMeteoEnsemble {
     /** The API's name of the GFS ensemble at 0.5°: 31 members, up to 35 days. */
@@ -74,23 +76,90 @@ object OpenMeteoEnsemble {
             "&longitude=" + String.format(Locale.ROOT, "%.2f", coordinate.longitude) +
             "&hourly=$hourly&models=$model&forecast_days=$days"
 
-    /** Days of data from today 00:00 UTC needed to cover [horizonHours] after [run]. */
+    /**
+     * Days of data from today 00:00 UTC needed to cover [horizonHours] after [run], that hour itself included: a day
+     * ends at 23:00, so a run of 00:00 needs one day more than its hours fill. Without it the last window was missing,
+     * and with it the 16th day of every report made from the 00:00 run.
+     */
     internal fun forecastDays(run: ForecastRun, horizonHours: Int, now: Instant): Int {
         val start = now.truncatedTo(ChronoUnit.DAYS)
         val end = run.referenceTime.plusSeconds(horizonHours * 3600.0)
-        return max(1, ceil(end.secondsSince(start) / 86_400).toInt())
+        return max(1, floor(end.secondsSince(start) / 86_400).toInt() + 1)
     }
+
+    // The run of 00:00
+
+    /**
+     * The last hour a report can need: its 16th day ends 16 days after a day that began at most
+     * [LongRangeForecastService.MAXIMUM_RUN_AGE_SECONDS] after the run, and its last window up to one step later.
+     * Counted from the run and not from now, because a copy is kept per run and still read the next day.
+     */
+    internal val farthestHour =
+        GEFS.MAX_HORIZON_HOURS + (LongRangeForecastService.MAXIMUM_RUN_AGE_SECONDS / 3600).toInt() + GEFS.STEP_HOURS
+
+    /**
+     * How far to read [run], when Open-Meteo has it beyond the regular 384 hours; null = the regular horizon.
+     *
+     * Only the run of 00:00 goes on (to 35 days), and it comes in two deliveries: 384 hours in the morning, the rest
+     * almost a day later (2026-12-30: at 03:50 UTC for the run of the 29th). From then until the next run the status
+     * file names yesterday's 00:00 run again, and 384 hours after that the 16th day isn't over anywhere in Europe.
+     * Until the second delivery the later hours of an answer are those of an older run, so the end of the data in the
+     * status file decides: run + 387 h after the first delivery, + 843 h after the second.
+     *
+     * After the second one the first 384 hours of the answer are no longer this run's: the runs since then have replaced
+     * them, last the one of 18:00 (2026-12-30). The status file doesn't say so, and the report gives the run it names:
+     * 18 hours too early.
+     */
+    internal fun lastHour(run: ForecastRun, dataEnd: Instant?): Int? {
+        if (dataEnd == null || run.referenceTime.atOffset(ZoneOffset.UTC).hour != 0) return null
+        // The end itself is not covered any more.
+        val covered = ceil(dataEnd.secondsSince(run.referenceTime) / 3600).toInt() - 1
+        val last = min(covered, farthestHour) / GEFS.STEP_HOURS * GEFS.STEP_HOURS
+        return last.takeIf { it > GEFS.MAX_HORIZON_HOURS }
+    }
+
+    /**
+     * The ends of the first two windows of the second delivery. It brings the hours 390, 396, 402, …, and the API fills
+     * the three-hourly steps between them, but not the first ones: at 387 and 393 h the temperature of another run
+     * stays, with other members (real answer of 2026-12-30: single members jump by 7 °C and back). With those hours
+     * the highs of the day were 1.4 °C too high and the lows 1.5 °C too low (Istanbul), so these two windows take their
+     * temperatures from the delivered hours only. Rain needs nothing: both halves of a window are replaced.
+     */
+    internal val joinHours = (GEFS.MAX_HORIZON_HOURS + 1)..(GEFS.MAX_HORIZON_HOURS + 2 * GEFS.STEP_HOURS)
 
     // Reading the answer
 
-    /** [run]: the model run the hours belong to (the answer doesn't say). */
-    fun forecast(data: String, run: ForecastRun, requested: Coordinate, horizonHours: Int, now: Instant): EnsembleForecast {
+    /**
+     * [run]: the model run the hours belong to (the answer doesn't say). [lastHour]: read on to this hour of the run, as
+     * far as the answer has whole windows (see the function of that name).
+     */
+    fun forecast(
+        data: String,
+        run: ForecastRun,
+        requested: Coordinate,
+        horizonHours: Int,
+        now: Instant,
+        lastHour: Int? = null,
+    ): EnsembleForecast {
         val answer = Answer.read(data, units)
         val members = GEFS.members
         val table = answer.table(units.map { it.first }, members)
         if (table["temperature_2m"].isNullOrEmpty()) throw LongRangeError.InvalidData("no temperature in the answer")
 
-        val hours = GEFS.forecastHours(horizonHours)
+        var hours = GEFS.forecastHours(horizonHours)
+        if (lastHour != null && hours.lastOrNull() == GEFS.MAX_HORIZON_HOURS) {
+            hours = hours + (GEFS.MAX_HORIZON_HOURS + GEFS.STEP_HOURS..lastHour step GEFS.STEP_HOURS)
+        }
+
+        /** The temperatures a window's extremes are taken from: seven hours, to include the start. */
+        fun temperatures(member: Int, hour: Int, end: Instant): List<Double>? {
+            if (hour !in joinHours) return answer.window(table, "temperature_2m", member, end, 7)
+            val last = answer.at(table, "temperature_2m", member, end) ?: return null
+            if (hour - GEFS.STEP_HOURS !in joinHours) return listOf(last)
+            return answer.at(table, "temperature_2m", member, end.plusSeconds(-GEFS.STEP_HOURS * 3600.0))?.let { listOf(it, last) }
+        }
+
+        var lastRead = hours.lastOrNull() ?: horizonHours
         val result = ForecastVariable.entries.associateWith { mutableListOf<EnsembleStep>() }
         for (hour in hours) {
             val end = run.referenceTime.plusSeconds(hour * 3600.0)
@@ -98,11 +167,11 @@ object OpenMeteoEnsemble {
             val instant = mutableMapOf<ForecastVariable, MutableMap<Int, Double>>()
             val windowed = mutableMapOf<ForecastVariable, MutableMap<Int, Double>>()
             for (member in members) {
-                // Windows: six hourly values ending at the step (7 for the extremes, to include the start).
+                // Windows: six hourly values ending at the step.
                 answer.window(table, "precipitation", member, end, 6)?.let {
                     windowed.getOrPut(ForecastVariable.PRECIPITATION) { mutableMapOf() }[member] = amount(it.sum())
                 }
-                answer.window(table, "temperature_2m", member, end, 7)?.let {
+                temperatures(member, hour, end)?.let {
                     windowed.getOrPut(ForecastVariable.TEMPERATURE_2M_MAX) { mutableMapOf() }[member] = it.max()
                     windowed.getOrPut(ForecastVariable.TEMPERATURE_2M_MIN) { mutableMapOf() }[member] = it.min()
                 }
@@ -125,6 +194,21 @@ object OpenMeteoEnsemble {
                     instant.getOrPut(ForecastVariable.WIND_V_10M) { mutableMapOf() }[member] = -ms * cos(radians)
                 }
             }
+            // Beyond the regular horizon nothing is listed as missing: the first window that isn't whole ends the series.
+            val hasGap = hour > GEFS.MAX_HORIZON_HOURS && ForecastVariable.entries.any { variable ->
+                val count = (if (variable.isWindowed) windowed[variable] else instant[variable])?.size ?: 0
+                variable !in unavailable && (count == 0 || count < (result.getValue(variable).lastOrNull()?.values?.size ?: 0))
+            }
+            if (hasGap) {
+                lastRead = hour - GEFS.STEP_HOURS
+                break
+            }
+            // The instants at 384 h are still another run's than the hours from here on, with other members, and in
+            // Turkey and Europe they are on the day after the join: its strongest wind was that of two scenarios
+            // (Istanbul, 2026-12-30: 20 instead of 14 km/h). The windows that end there are whole and stay.
+            if (hour == GEFS.MAX_HORIZON_HOURS + GEFS.STEP_HOURS) {
+                ForecastVariable.entries.filter { !it.isWindowed }.forEach { result.getValue(it).removeLastOrNull() }
+            }
             for (variable in ForecastVariable.entries) {
                 if (variable in unavailable) continue
                 val values = (if (variable.isWindowed) windowed[variable] else instant[variable]) ?: emptyMap()
@@ -136,9 +220,9 @@ object OpenMeteoEnsemble {
             throw LongRangeError.InvalidData("the answer has no hours of this run")
         }
         return EnsembleForecast(
-            model = ForecastModelID.GFS_ENSEMBLE, selection = RunSelection(run), requested = requested,
+            model = ForecastModelID.GFS_ENSEMBLE, selection = RunSelection(run, lastHour = lastHour), requested = requested,
             gridPoint = Coordinate(answer.latitude, answer.longitude), gridSpacingDegrees = GEFS.GRID_SPACING,
-            expectedMembers = members.size, horizonHours = hours.lastOrNull() ?: horizonHours,
+            expectedMembers = members.size, horizonHours = lastRead,
             series = result, retrievedAt = now, modelElevation = answer.elevation, provenance = ForecastProvenance.OPEN_METEO,
         )
     }
@@ -240,7 +324,10 @@ object OpenMeteoEnsemble {
 /** What Open-Meteo says about a model besides its numbers, shared by the sources built on its ensemble API. */
 internal object OpenMeteoStatus {
     /** When the newest run of the model started, from the model's status file. Runs start every six hours. */
-    suspend fun currentRun(http: HttpClient, apiBase: String, model: String): ForecastRun {
+    suspend fun currentRun(http: HttpClient, apiBase: String, model: String): ForecastRun = current(http, apiBase, model).first
+
+    /** That run, and the end of the time its data cover (that hour excluded; null when the file doesn't say). */
+    suspend fun current(http: HttpClient, apiBase: String, model: String): Pair<ForecastRun, Instant?> {
         val response = http.get("$apiBase/data/$model/static/meta.json")
         check(response)
         val root = try {
@@ -252,7 +339,8 @@ internal object OpenMeteoStatus {
         if (seconds == null || seconds <= 0 || seconds % (GEFS.STEP_HOURS * 3600.0) != 0.0) {
             throw LongRangeError.InvalidData("unreadable status file")
         }
-        return ForecastRun(Instant.ofEpochSecond(seconds.toLong()))
+        val dataEnd = OpenMeteoEnsemble.number(root?.get("data_end_time"))?.let { Instant.ofEpochSecond(it.toLong()) }
+        return ForecastRun(Instant.ofEpochSecond(seconds.toLong())) to dataEnd
     }
 
     fun check(response: HttpResponse) {
@@ -270,18 +358,21 @@ class OpenMeteoEnsembleProvider(
 
     override fun gridPoint(coordinate: Coordinate) = GEFS.gridPoint(coordinate)
 
-    override suspend fun latestRun(horizonHours: Int, now: Instant) = RunSelection(currentRun())
-
-    override suspend fun forecast(coordinate: Coordinate, selection: RunSelection, horizonHours: Int, now: Instant): EnsembleForecast {
-        val days = OpenMeteoEnsemble.forecastDays(selection.run, horizonHours, now)
-        val response = http.get(OpenMeteoEnsemble.url(coordinate, days, "$apiBase/v1/ensemble"))
-        OpenMeteoStatus.check(response)
-        val forecast = OpenMeteoEnsemble.forecast(response.text, selection.run, coordinate, horizonHours, now)
-        // The answer has no run time, so it is taken to belong to the run of the status file. If a newer run arrived
-        // between the two requests, the hours belong to that one: better no data than data under the wrong run.
-        if (currentRun() != selection.run) throw LongRangeError.Network
-        return forecast
+    override suspend fun latestRun(horizonHours: Int, now: Instant): RunSelection {
+        val (run, dataEnd) = OpenMeteoStatus.current(http, apiBase, OpenMeteoEnsemble.MODEL_NAME)
+        return RunSelection(run, lastHour = if (horizonHours < GEFS.MAX_HORIZON_HOURS) null else OpenMeteoEnsemble.lastHour(run, dataEnd))
     }
 
-    private suspend fun currentRun() = OpenMeteoStatus.currentRun(http, apiBase, OpenMeteoEnsemble.MODEL_NAME)
+    override suspend fun forecast(coordinate: Coordinate, selection: RunSelection, horizonHours: Int, now: Instant): EnsembleForecast {
+        val days = OpenMeteoEnsemble.forecastDays(selection.run, selection.lastHour ?: horizonHours, now)
+        val response = http.get(OpenMeteoEnsemble.url(coordinate, days, "$apiBase/v1/ensemble"))
+        OpenMeteoStatus.check(response)
+        val forecast = OpenMeteoEnsemble.forecast(response.text, selection.run, coordinate, horizonHours, now, selection.lastHour)
+        // The answer has no run time, so it is taken to belong to the run of the status file. If a newer run (or the
+        // rest of this one) arrived between the two requests, the hours belong to that: better no data than data under
+        // the wrong run.
+        val after = latestRun(horizonHours, now)
+        if (after.run != selection.run || after.lastHour != selection.lastHour) throw LongRangeError.Network
+        return forecast
+    }
 }

@@ -2,6 +2,7 @@ package com.pofuduk.core.longrange
 
 import com.pofuduk.core.longrange.LongRangeFixtures as F
 import com.pofuduk.core.longrange.OpenMeteoAnswers.ok
+import com.pofuduk.core.engine.DayOutlookEngine
 import com.pofuduk.core.model.Coordinate
 import com.pofuduk.core.provider.HttpResponse
 import kotlinx.coroutines.test.runTest
@@ -12,6 +13,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import java.net.URI
 import java.time.Instant
+import java.time.ZoneId
+import kotlin.io.path.createTempDirectory
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -34,8 +37,10 @@ class OpenMeteoEnsembleTest {
 
     private fun answer(
         members: Int = 31, hours: Int = 24, offset: Int = 0, units: Map<String, String> = emptyMap(), skipHour: Int? = null,
-        values: (String, Int, Int) -> Double?,
-    ): String = OpenMeteoAnswers.answer(members = members, hours = hours, offset = offset, units = units, skipHour = skipHour, values = values)
+        start: Instant = F.utc(2026, 12, 1), values: (String, Int, Int) -> Double?,
+    ): String = OpenMeteoAnswers.answer(
+        members = members, hours = hours, start = start, offset = offset, units = units, skipHour = skipHour, values = values,
+    )
 
     /** Plain weather: 10 degrees, 50 % humidity, 1015 hPa, a light breeze, no rain. */
     private fun calm(name: String, member: Int, hour: Int): Double? = when (name) {
@@ -207,6 +212,10 @@ class OpenMeteoEnsembleTest {
         val noon = ForecastRun(F.utc(2026, 12, 1, 12))
         assertEquals(17, OpenMeteoEnsemble.forecastDays(noon, 384, F.utc(2026, 12, 1, 19)))
         assertEquals(2, OpenMeteoEnsemble.forecastDays(noon, 24, F.utc(2026, 12, 1, 19)))
+        // The last window of a run of 00:00 ends at 00:00: that hour belongs to one more day.
+        val midnight = ForecastRun(F.utc(2026, 12, 1))
+        assertEquals(17, OpenMeteoEnsemble.forecastDays(midnight, 384, F.utc(2026, 12, 1, 8)))
+        assertEquals(8, OpenMeteoEnsemble.forecastDays(midnight, 180, F.utc(2026, 12, 1, 8)))
     }
 
     // The provider
@@ -267,6 +276,238 @@ class OpenMeteoEnsembleTest {
         }
     }
 
+    // The run of 00:00 beyond 384 hours
+
+    /** The morning of 2026-12-30: the status file names the 00:00 run of the 29th again, with its data up to 35 days. */
+    private val yesterday = ForecastRun(F.utc(2026, 12, 29))
+    private val morning = F.utc(2026, 12, 30, 6)
+
+    /** Requests of that morning. The answer starts today at 00:00 UTC and has as many days as were asked for. */
+    private fun morningServer(status: (Int) -> String, values: (String, Int, Int) -> Double?): RoutedHttpClient {
+        var calls = 0
+        return RoutedHttpClient { url ->
+            if (URI(url).path.endsWith("meta.json")) {
+                calls += 1
+                ok(status(calls))
+            } else {
+                ok(answer(hours = url.substringAfter("forecast_days=").toInt() * 24, start = F.utc(2026, 12, 30), values = values))
+            }
+        }
+    }
+
+    /** Hour of yesterday's run → position in an answer that starts today. */
+    private fun position(hour: Int): Int = hour - 24
+
+    private fun readOn(data: String): EnsembleForecast =
+        OpenMeteoEnsemble.forecast(data, yesterday, F.istanbul, 384, morning, lastHour = 462)
+
+    @Test fun testOnlyAMidnightRunWithLaterDataGoesOn() {
+        fun last(run: Instant, hours: Int?): Int? =
+            OpenMeteoEnsemble.lastHour(ForecastRun(run), hours?.let { run.plusSeconds(it * 3600L) })
+        val midnight = F.utc(2026, 12, 29)
+        assertEquals(462, last(midnight, 843), "three days of age and one more window, not all 35 days")
+        assertNull(last(midnight, 387), "the first delivery ends at 384 hours: what follows is an older run's")
+        assertEquals(390, last(midnight, 391))
+        assertEquals(390, last(midnight, 396), "the end itself is not covered")
+        assertNull(last(midnight, null))
+        for (hour in listOf(6, 12, 18)) {
+            assertNull(last(F.utc(2026, 12, 29, hour), 387))
+            assertNull(last(F.utc(2026, 12, 29, hour), 843), "these runs end at 384 hours, whatever the file says")
+        }
+    }
+
+    @Test fun testYesterdaysMidnightRunGivesTheSixteenthDayInTheMorning() = runTest {
+        val status = OpenMeteoAnswers.metaFile(1_798_502_400, dataEndAfter = 843)
+        val http = morningServer({ status }, ::calm)
+        val provider = OpenMeteoEnsembleProvider(http)
+        val selection = provider.latestRun(384, morning)
+        assertEquals(yesterday, selection.run)
+        assertEquals(462, selection.lastHour)
+        val forecast = provider.forecast(F.istanbul, selection, 384, morning)
+        assertTrue(http.requests[1].contains("forecast_days=19"), http.requests[1])
+        assertEquals(462, forecast.horizonHours)
+        assertEquals(selection, forecast.selection)
+
+        val report = EnsembleAnalysisEngine().analyze(forecast, timeZone = F.istanbulZone, now = morning)
+        val last = report.days.last()
+        assertEquals(16, last.dayNumber, "never a 17th day, although the data go on")
+        assertEquals(F.utc(2027, 1, 13, 21), last.date, "14 January in Istanbul")
+        assertFalse(last.isPartial)
+        assertEquals(4, last.windowCount)
+        assertEquals(31, last.maximumTemperature?.count)
+        assertEquals(31, last.precipitation?.validMembers)
+        val row = assertNotNull(DayOutlookEngine().daysAfterTomorrow(null, morning, report = report))
+        assertEquals("1 – 14 Ocak", row.title)
+        // The answer starts today: yesterday's windows aren't in it, and nobody misses them.
+        assertEquals(0, forecast.step(ForecastVariable.PRECIPITATION, 0).values.size)
+        assertEquals(emptyList(), report.incompleteMembers)
+        assertEquals(emptyList(), report.missingMembers)
+
+        // A shorter question stays short.
+        assertNull(provider.latestRun(240, morning).lastHour)
+    }
+
+    /** Whatever the place and however old the run (three days at most): day 16 is whole and the last one. */
+    @Test fun testTheSixteenthDayIsWholeInEveryTimeZone() {
+        val forecast = readOn(answer(hours = 19 * 24, start = F.utc(2026, 12, 30), values = ::calm))
+        for (name in listOf(
+            "Pacific/Honolulu", "America/Los_Angeles", "America/New_York", "Europe/Istanbul", "Asia/Kolkata", "Asia/Tokyo",
+            "Pacific/Auckland",
+        )) {
+            for (age in listOf(28, 33, 41, 52, 63, 72)) {
+                val now = yesterday.referenceTime.plusSeconds(age * 3600L)
+                val last = EnsembleAnalysisEngine().analyze(forecast, timeZone = ZoneId.of(name), now = now).days.last()
+                assertEquals(16, last.dayNumber, "$name, $age h")
+                assertFalse(last.isPartial, "$name, $age h")
+            }
+        }
+    }
+
+    @Test fun testTheOtherRunsKeepTheirLimit() = runTest {
+        // The run of 06:00: the answer goes on (with an older run's hours), the report doesn't.
+        val status = OpenMeteoAnswers.metaFile(1_798_502_400 + 6 * 3600)
+        val http = morningServer({ status }, ::calm)
+        val provider = OpenMeteoEnsembleProvider(http)
+        val selection = provider.latestRun(384, morning)
+        assertNull(selection.lastHour)
+        val forecast = provider.forecast(F.istanbul, selection, 384, morning)
+        assertTrue(http.requests[1].contains("forecast_days=16"), http.requests[1])
+        assertEquals(384, forecast.horizonHours)
+        assertEquals(64, forecast.series[ForecastVariable.PRECIPITATION]?.size)
+        // It ends on 14 January at 06:00 UTC: one window of the 16th day in Istanbul, none of it in New York.
+        val here = EnsembleAnalysisEngine().analyze(forecast, timeZone = F.istanbulZone, now = morning)
+        assertEquals(16, here.days.last().dayNumber)
+        assertTrue(here.days.last().isPartial)
+        assertEquals("1 – 13 Ocak", DayOutlookEngine().daysAfterTomorrow(null, morning, report = here)?.title)
+        // In the east the day began earlier, but it isn't over there either.
+        val tokyo = EnsembleAnalysisEngine().analyze(forecast, timeZone = ZoneId.of("Asia/Tokyo"), now = morning)
+        assertTrue(tokyo.days.last().isPartial)
+        val newYork = EnsembleAnalysisEngine().analyze(forecast, timeZone = ZoneId.of("America/New_York"), now = morning)
+        assertEquals(15, newYork.days.last().dayNumber)
+    }
+
+    /** At 387 and 393 h another run's temperatures stay, and the hours around them are interpolated with those. */
+    @Test fun testTheJoinOfTheDeliveriesMakesNoExtremes() {
+        val foreign = ((385..389) + (391..395)).map(::position).toSet()
+        fun reading(special: Map<Int, Double> = emptyMap()): EnsembleForecast =
+            readOn(answer(hours = 19 * 24, start = F.utc(2026, 12, 30)) { name, member, hour ->
+                when (name) {
+                    "precipitation" -> 0.5
+                    "temperature_2m" -> special[hour] ?: if (hour in foreign) (if (member % 2 == 0) 25.0 else -10.0) else 10.0
+                    else -> calm(name, member, hour)
+                }
+            })
+        fun lastDay(forecast: EnsembleForecast): EnsembleDay =
+            EnsembleAnalysisEngine().analyze(forecast, timeZone = F.istanbulZone, now = morning).days.last()
+        val day = lastDay(reading())
+        assertEquals(16, day.dayNumber)
+        assertEquals(10.0, day.maximumTemperature?.p90)
+        assertEquals(10.0, day.minimumTemperature?.p10)
+        assertEquals(12.0, day.precipitation?.amount?.median, "the rain of all 24 hours")
+        // What the second delivery brought itself counts: 390 and 396 h, and from there every hour.
+        assertEquals(3.0, lastDay(reading(mapOf(position(390) to 3.0))).minimumTemperature?.median)
+        assertEquals(14.0, lastDay(reading(mapOf(position(396) to 14.0))).maximumTemperature?.median)
+        assertEquals(15.0, lastDay(reading(mapOf(position(399) to 15.0))).maximumTemperature?.median)
+        // 384 h is the end of the first delivery: part of its own window only.
+        val warm = reading(mapOf(position(384) to 20.0))
+        assertEquals(10.0, lastDay(warm).maximumTemperature?.median)
+        assertEquals(20.0, warm.step(ForecastVariable.TEMPERATURE_2M_MAX, 63).values[0])
+    }
+
+    /**
+     * Wind, humidity, pressure and temperature of 384 h are another run's than those after it, and in Istanbul that hour
+     * is 03:00 of the 16th day.
+     */
+    @Test fun testTheInstantsAtTheJoinDoNotCountForTheSixteenthDay() {
+        val data = answer(hours = 19 * 24, start = F.utc(2026, 12, 30)) { name, member, hour ->
+            if (hour != position(384)) calm(name, member, hour)
+            else when (name) {
+                "temperature_2m" -> 20.0
+                "wind_speed_10m" -> 90.0
+                "relative_humidity_2m" -> 100.0
+                "pressure_msl" -> 980.0
+                else -> calm(name, member, hour)
+            }
+        }
+        val instants = listOf(
+            ForecastVariable.TEMPERATURE_2M, ForecastVariable.RELATIVE_HUMIDITY_2M, ForecastVariable.WIND_U_10M,
+            ForecastVariable.WIND_V_10M, ForecastVariable.SEA_LEVEL_PRESSURE,
+        )
+        val join = yesterday.referenceTime.plusSeconds(384 * 3600L)
+        val forecast = readOn(data)
+        for (variable in instants) {
+            assertEquals(76, forecast.series.getValue(variable).size, "77 windows, one instant less: $variable")
+            assertTrue(forecast.series.getValue(variable).none { it.validTime == join }, "$variable")
+        }
+        val day = EnsembleAnalysisEngine().analyze(forecast, timeZone = F.istanbulZone, now = morning).days.last()
+        assertEquals(16, day.dayNumber)
+        assertFalse(day.isPartial)
+        assertEquals(5.0, day.windSpeed!!.maximum, 1e-9, "18 km/h")
+        assertEquals(31, day.windSpeed!!.count)
+        assertEquals(50.0, day.humidity?.median)
+        assertEquals(1015.0, day.pressure?.median)
+        // The windows that end there are the first delivery's as a whole.
+        assertEquals(join, forecast.step(ForecastVariable.TEMPERATURE_2M_MAX, 63).validTime)
+        assertEquals(20.0, forecast.step(ForecastVariable.TEMPERATURE_2M_MAX, 63).values[0])
+        assertEquals(31, forecast.step(ForecastVariable.PRECIPITATION, 63).values.size)
+        // Without the later hours there is no join: the last instant stays.
+        val first = OpenMeteoEnsemble.forecast(data, yesterday, F.istanbul, 384, morning, lastHour = null)
+        for (variable in instants) assertEquals(join, first.series.getValue(variable).last().validTime, "$variable")
+        assertEquals(980.0, first.series.getValue(ForecastVariable.SEA_LEVEL_PRESSURE).last().values[0])
+    }
+
+    @Test fun testBeyondTheHorizonNothingIsListedAsMissing() {
+        // The answer has no numbers after 400 h, and one member less in the window before that.
+        val forecast = readOn(answer(hours = 19 * 24, start = F.utc(2026, 12, 30)) { name, member, hour ->
+            if (hour > position(400) || (member == 5 && hour > position(396))) null else calm(name, member, hour)
+        })
+        assertEquals(396, forecast.horizonHours)
+        assertEquals(66, forecast.series[ForecastVariable.PRECIPITATION]?.size)
+        assertEquals(31, forecast.series[ForecastVariable.TEMPERATURE_2M]?.last()?.values?.size)
+        val days = EnsembleAnalysisEngine().analyze(forecast, timeZone = F.istanbulZone, now = morning).days
+        assertTrue(days.last().isPartial, "half of the 16th day is no 16th day")
+        // No later hours at all: as before.
+        val none = readOn(answer(hours = position(384) + 1, start = F.utc(2026, 12, 30), values = ::calm))
+        assertEquals(384, none.horizonHours)
+        assertEquals(64, none.series[ForecastVariable.PRECIPITATION]?.size)
+    }
+
+    /** The same run comes twice: a copy from its first delivery must not stand in for the second one. */
+    @Test fun testACopyOfTheFirstDeliveryIsReplacedByTheSecond() = runTest {
+        val directory = createTempDirectory("lr").toFile()
+        try {
+            var status = OpenMeteoAnswers.metaFile(1_798_502_400)
+            val http = morningServer({ status }, ::calm)
+            suspend fun ask(now: Instant): EnsembleForecast =
+                CachedEnsembleForecastRepository(OpenMeteoEnsembleProvider(http), directory).ensembleForecast(F.istanbul, 384, now)
+            fun downloads(): Int = http.requests.count { URI(it).path.endsWith("ensemble") }
+            fun files(): List<String> = directory.list().orEmpty().toList()
+
+            assertEquals(384, ask(F.utc(2026, 12, 29, 10)).horizonHours)
+            assertEquals(listOf(true), files().map { it.endsWith("_2026122900.json") }, "the name of the copies so far")
+            status = OpenMeteoAnswers.metaFile(1_798_502_400, dataEndAfter = 843)
+            assertEquals(462, ask(morning).horizonHours)
+            assertEquals(2, downloads())
+            assertEquals(1, files().size, "the first copy is gone")
+            ask(morning)
+            assertEquals(2, downloads(), "read from the copy")
+            http.route = { throw LongRangeError.Network }
+            val offline = ask(morning)
+            assertTrue(offline.isCachedFallback)
+            assertEquals(462, offline.horizonHours)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun testARunThatGrowsBetweenTheRequestsIsNotTrusted() = runTest {
+        val first = OpenMeteoAnswers.metaFile(1_798_502_400)
+        val second = OpenMeteoAnswers.metaFile(1_798_502_400, dataEndAfter = 843)
+        val provider = OpenMeteoEnsembleProvider(morningServer({ if (it == 1) first else second }, ::calm))
+        val selection = provider.latestRun(384, morning)
+        assertEquals(LongRangeError.Network, assertFailsWith<LongRangeError> { provider.forecast(F.istanbul, selection, 384, morning) })
+    }
+
     // In the report
 
     /** Sixteen days of plain weather for the whole ensemble. */
@@ -291,6 +532,9 @@ class OpenMeteoEnsembleTest {
         assertNotNull(day.pressure)
         assertNull(day.snow, "no snow from this source")
         assertNull(day.temperature850, "no air mass from this source")
+        val last = report.days.first { it.dayNumber == 16 }
+        assertFalse(last.isPartial)
+        assertNotNull(last.maximumTemperature, "the 16th day is whole")
     }
 
     @Test fun testTheReportSaysWhereTheNumbersCameFromAndWhatIsMissing() {

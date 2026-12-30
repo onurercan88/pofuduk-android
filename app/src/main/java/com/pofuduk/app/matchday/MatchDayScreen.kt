@@ -3,6 +3,7 @@ package com.pofuduk.app.matchday
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -33,9 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.pofuduk.app.character.CharacterView
 import com.pofuduk.app.home.ForecastSource
 import com.pofuduk.app.home.HomeCard
 import com.pofuduk.app.home.OpenMeteoLink
@@ -58,7 +62,11 @@ import com.pofuduk.core.matchday.MatchDayOverview
 import com.pofuduk.core.matchday.MatchDayReport
 import com.pofuduk.core.matchday.MatchDayState
 import com.pofuduk.core.matchday.MatchDayTexts
+import com.pofuduk.core.matchday.scarf
+import com.pofuduk.core.model.CharacterAppearance
+import com.pofuduk.core.model.CharacterMood
 import com.pofuduk.core.model.WeatherDataSource
+import com.pofuduk.core.model.WeatherTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.ZoneId
@@ -165,6 +173,7 @@ fun MatchDayDialog(state: MatchDayState, onSelect: (Club?) -> Unit, onLoad: (Boo
                     )
                     CloseButton(onDismiss)
                 }
+                ClubFigure(club)
                 when (state) {
                     MatchDayState.NoClub -> Unit
                     is MatchDayState.Loading -> HomeCard {
@@ -184,6 +193,26 @@ fun MatchDayDialog(state: MatchDayState, onSelect: (Club?) -> Unit, onLoad: (Boo
                 Spacer(Modifier.height(8.dp))
             }
         }
+    }
+}
+
+/**
+ * Pofuduk at the top of the screen, in the scarf of the chosen club. Above the card, not beside its text: that needs the
+ * whole width at the large text sizes.
+ */
+@Composable
+private fun ClubFigure(club: Club) {
+    val scarf = club.scarf
+    Box(
+        // Lower than he is: he stands on the card. Without a scarf he says nothing new.
+        Modifier.height(124.dp).clearAndSetSemantics {
+            if (scarf != null) {
+                contentDescription = MatchDayTexts.scarfLabel(club.name)
+                role = Role.Image
+            }
+        },
+    ) {
+        CharacterView(CharacterAppearance(CharacterMood.HAPPY, WeatherTheme.CLOUDY), size = 140.dp, showsEffects = false, clubScarf = scarf)
     }
 }
 

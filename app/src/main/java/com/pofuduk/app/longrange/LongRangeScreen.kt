@@ -69,6 +69,7 @@ import com.pofuduk.app.home.HomeCard
 import com.pofuduk.app.home.SHORTEST_REFRESH_MILLIS
 import com.pofuduk.app.ui.theme.LocalPalette
 import com.pofuduk.core.engine.DayOutlookSeries
+import com.pofuduk.core.engine.DayTendency
 import com.pofuduk.core.longrange.ForecastAgreement
 import com.pofuduk.core.longrange.ForecastConfidence
 import com.pofuduk.core.longrange.ForecastModelID
@@ -98,7 +99,7 @@ sealed interface LongRangeUiState {
 @Composable
 fun LongRangeDialog(
     state: LongRangeUiState,
-    /** The days after tomorrow, from the home screen's forecast (no extra request); null hides their card. */
+    /** The days after tomorrow: the home screen's forecast (no extra request), then the report's; null hides their card. */
     nextDays: DayOutlookSeries?,
     onLoad: () -> Job?,
     onNarrate: () -> Unit,
@@ -424,7 +425,7 @@ private fun ShareChartPage(
 ) {
     val palette = LocalPalette.current
     val description = "$title. " + analysis.days.mapNotNull { day ->
-        share(day)?.let { "${LongRangeFormat.day(day.dayNumber, analysis)}: senaryoların yüzde $it kadarı $spoken" }
+        share(day)?.let { "${LongRangeFormat.day(day.dayNumber, analysis)}: ${DayTendency.spokenShare(it, spoken)}" }
     }.joinToString("; ")
     CardTitle(title)
     LongRangeChart(

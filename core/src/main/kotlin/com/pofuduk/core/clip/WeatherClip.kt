@@ -24,13 +24,37 @@ import java.time.Instant
 
 // Port of the iOS `WeatherClip.swift`.
 
-/** Whom Pofuduk greets in a clip. Fixed choices on purpose: with free text anybody could make him say anything. */
-enum class ClipRecipient(val title: String, internal val greeting: String, internal val farewell: String?) {
-    EVERYONE("Herkese", "Merhaba, ben Pofuduk!", null),
-    MOTHER("Anneme", "Anneciğim, merhaba!", "Seni çok seviyorum!"),
-    FATHER("Babama", "Babacığım, merhaba!", "Seni çok seviyorum!"),
-    LOVED_ONE("Sevdiğime", "Canım, merhaba!", "Seni çok seviyorum!"),
-    FRIEND("Arkadaşıma", "Canım arkadaşım, merhaba!", "Kendine iyi bak!");
+/**
+ * Whom Pofuduk greets in a clip. Fixed choices on purpose: with free text anybody could make him say anything. All that can be typed is
+ * a name ([ClipName]).
+ */
+enum class ClipRecipient(val title: String) {
+    EVERYONE("Herkese"), MOTHER("Anneme"), FATHER("Babama"), LOVED_ONE("Sevdiğime"), FRIEND("Arkadaşıma");
+
+    /** Nobody calls his mother by her name. */
+    val takesName: Boolean get() = this != MOTHER && this != FATHER
+
+    /** The names stand in it without an ending: it would have to follow their vowels. */
+    internal fun greeting(receiver: ClipName?): String {
+        val name = receiver?.let { " ${it.text}" }.orEmpty()
+        return when (this) {
+            EVERYONE -> "Merhaba$name, ben Pofuduk!"
+            MOTHER -> "Anneciğim, merhaba!"
+            FATHER -> "Babacığım, merhaba!"
+            LOVED_ONE -> "Canım$name, merhaba!"
+            FRIEND -> "Canım arkadaşım$name, merhaba!"
+        }
+    }
+
+    internal fun regards(sender: ClipName): String =
+        if (this == EVERYONE) "${sender.text} selam gönderdi!" else "${sender.text} sana selam gönderdi!"
+
+    /** Who sends his regards by name also loves by name: "Seni çok seviyorum!" would be Pofuduk himself then. */
+    internal fun farewell(sender: ClipName?): String? = when (this) {
+        EVERYONE -> null
+        MOTHER, FATHER, LOVED_ONE -> sender?.let { "${it.text} seni çok seviyor!" } ?: "Seni çok seviyorum!"
+        FRIEND -> "Kendine iyi bak!"
+    }
 
     /**
      * The last sentence, for whoever receives the video, on whatever phone. It names no platform (Apple's Guideline 2.3.10 forbids it on
@@ -67,6 +91,10 @@ object WeatherClipTexts {
     const val MESSAGE = "Pofuduk'tan sana hava durumu ☁️ (Hava verisi: https://open-meteo.com)"
 
     const val WHO = "Kime?"
+    /** The two names, and what stands under their fields. */
+    const val RECEIVER_NAME = "Kimin adını söylesin?"
+    const val SENDER_NAME = "Kimden?"
+    const val OPTIONAL = "İsteğe bağlı"
     const val MAKE = "Videoyu hazırla"
     const val SHARE = "Paylaş"
     const val AGAIN = "Yenisini yap"
@@ -75,8 +103,8 @@ object WeatherClipTexts {
     const val NO_FORECAST = "Yarının tahminine şu an ulaşamadım. İnternetini kontrol edip tekrar dener misin?"
     const val FAILED = "Videoyu bu sefer hazırlayamadım. Tekrar dener misin?"
     const val INTERRUPTED = "Video hazırlanırken uygulamadan çıkıldı. Tekrar dener misin?"
-    const val NOTE = "Video telefonunda hazırlanır ve sen paylaşmadan hiçbir yere gitmez. İçinde yalnızca şehrin adı geçer. " +
-        "Tahmini Open-Meteo.com verir; ana ekrandakinden biraz farklı olabilir."
+    const val NOTE = "Video telefonunda hazırlanır ve sen paylaşmadan hiçbir yere gitmez. İçinde yalnızca şehrin adı ve " +
+        "yazdığın isimler geçer; isimler kaydedilmez. Tahmini Open-Meteo.com verir; ana ekrandakinden biraz farklı olabilir."
 
     /** [done]: 0...1 */
     fun progress(done: Double): String = "Pofuduk videonu hazırlıyor… %${(done * 100).toInt().coerceIn(0, 99)}"
@@ -98,8 +126,13 @@ class WeatherClipEngine(private val outlook: DayOutlookEngine = DayOutlookEngine
         val said: String get() = listOfNotNull(time, noun, if (isLikely) null else "ihtimali").joinToString(" ")
     }
 
-    /** null when the forecast does not reach tomorrow. */
-    fun clip(snapshot: WeatherSnapshot, recipient: ClipRecipient, now: Instant): WeatherClip? {
+    /**
+     * null when the forecast does not reach tomorrow.
+     *
+     * @param receiver whom he greets by name, where the recipient [ClipRecipient.takesName].
+     * @param sender who sends his regards.
+     */
+    fun clip(snapshot: WeatherSnapshot, recipient: ClipRecipient, now: Instant, receiver: ClipName? = null, sender: ClipName? = null): WeatherClip? {
         val day = outlook.tomorrow(snapshot, now) ?: return null
         // The card's night begins at the midnight that ends the day, so it has another date than the clip.
         val parts = day.parts.filter { it.slot != DayQuarter.Slot.NIGHT }
@@ -125,8 +158,8 @@ class WeatherClipEngine(private val outlook: DayOutlookEngine = DayOutlookEngine
             condition = if (time == null) word else "$time ${word.lowercase(TurkishLocale)}".capitalizedFirstTurkish(),
             temperatures = "${minus(day.low)} / ${minus(day.high)}",
             sentences = listOfNotNull(
-                recipient.greeting, weather(snapshot.place.name, day, falling, sky), advice(theme, condition, day.high),
-                recipient.farewell, recipient.invitation,
+                recipient.greeting(receiver), sender?.let(recipient::regards), weather(snapshot.place.name, day, falling, sky),
+                advice(theme, condition, day.high), recipient.farewell(sender), recipient.invitation,
             ),
         )
     }

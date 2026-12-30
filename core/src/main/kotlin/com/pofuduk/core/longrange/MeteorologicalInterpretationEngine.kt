@@ -98,7 +98,10 @@ data class DayInterpretation(
     /** Median of the members' daily mean relative humidity (%) and sea level pressure (hPa). */
     val humidity: Double? = null,
     val pressure: Double? = null,
-)
+) {
+    /** So cold that precipitation may well be snow; asked when the model gave no snow for the day. */
+    internal val isFreezing: Boolean get() = (low ?: Double.POSITIVE_INFINITY) <= 2
+}
 
 data class PeriodInterpretation(
     val period: ForecastPeriod,
@@ -212,7 +215,7 @@ class MeteorologicalInterpretationEngine(val settings: InterpretationSettings = 
         else -> WindStrength.LIGHT
     }
 
-    private fun day(day: EnsembleDay, zone: ZoneId): DayInterpretation {
+    internal fun day(day: EnsembleDay, zone: ZoneId): DayInterpretation {
         val rain = day.precipitation
         val p = rain?.significantProbability
         val signal = when {

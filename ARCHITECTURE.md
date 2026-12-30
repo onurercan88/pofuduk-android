@@ -16,7 +16,7 @@ core/      Pure Kotlin/JVM library (no Android imports). Port of iOS PofudukCore
   datetime/       TurkishFormatting/Grammar, LocalTimeParser, ForecastDateResolver
   store/          KeyValueStore (Android: SharedPreferences adapter, tests: in memory)
   mock/           MockWeatherData — previews, tests, labelled demo mode only
-  clip/           Videos to share: what he says (WeatherClipEngine) and when (ClipTimeline); always Open-Meteo's forecast
+  clip/           Videos to share: what he says (WeatherClipEngine), the typed names (ClipName: letters only, no swear words, never saved) and when (ClipTimeline); always Open-Meteo's forecast
   minigame/       "Pofuduk'un Hava Macerası": rules, engine, spawner, score, controller, synthesized sounds
 app/       Android app (Jetpack Compose, single activity, MVVM)
   speech/         SpeechService — TextToSpeech tr-TR adapter; SpokenSound — audio focus and headphones; RealisticVoice — the optional model voice (LiteRT, module voice-runtime)

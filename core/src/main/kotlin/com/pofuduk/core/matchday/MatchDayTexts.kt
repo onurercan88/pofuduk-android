@@ -32,6 +32,9 @@ object MatchDayTexts {
     const val COMING_NOTE = "İleriki günlerin tahmini değişebilir."
     const val DISCLAIMER = "Maçların günü ve saati değişebilir, bazı lig ve kupa maçları listede olmayabilir. Pofuduk'un kulüplerle bir bağlantısı yoktur."
 
+    /** What a screen reader says for Pofuduk at the top of the screen. */
+    fun scarfLabel(club: String): String = "Pofuduk, $club renklerinde bir atkı takmış"
+
     /** "Maç bilgisi güncellemesi: 22 Aralık 09.00" */
     fun fixturesUpdated(at: Instant, zone: ZoneId): String =
         "Maç bilgisi güncellemesi: ${TurkishFormatting.dayMonth(at, zone)} ${TurkishFormatting.clockTime(at, zone)}"

@@ -49,6 +49,8 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("demo")?.let { name ->
             runCatching { com.pofuduk.core.mock.MockWeatherData.Scenario.valueOf(name) }.getOrNull()?.let(viewModel::setDemo)
         }
+        //   --ez updateCard true   the card "Pofuduk'un yeni sürümü var."
+        if (intent.getBooleanExtra("updateCard", false)) viewModel.update.showSample()
         //   --ez skyWorld true   opens the Sky World at once
         if (intent.getBooleanExtra("skyWorld", false)) viewModel.openSkyWorld()
         //   --ez stormShowcase true   the storm valley with one of everything, standing still

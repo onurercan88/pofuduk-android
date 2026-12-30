@@ -86,6 +86,8 @@ import com.pofuduk.core.speech.SpeechPace
 import com.pofuduk.core.speech.SpokenWordCue
 import com.pofuduk.core.speech.SubtitleTrack
 import com.pofuduk.core.speech.TextRange
+import com.pofuduk.core.update.AppVersion
+import com.pofuduk.core.update.UpdateNotice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -223,6 +225,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     val notifications = graph.notifications
     private val introduction = IntroductionStore(
         graph.keyValue, knowsUser = location.preference.let { it.lastPlace != null || it.manualPlace != null },
+    )
+
+    /** "Pofuduk'un yeni sürümü var." */
+    val update = UpdateCardState(
+        UpdateNotice(AppVersion.ofCode(BuildConfig.VERSION_CODE), graph.keyValue), graph.storeVersions, now = { AppClock.now() },
     )
 
     private var tapCount = 0
@@ -449,6 +456,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                     advice = briefing.advice, isRefreshing = false,
                 ).showing(briefing)
             }
+            lookForUpdate()
             // The 16-day report was opened for the home place, and that is another one now.
             if (before.showLongRange && before.longRangePlace == null && before.snapshot?.place?.displayName != snapshot.place.displayName) {
                 loadLongRange()
@@ -592,6 +600,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun onResume() {
         notifications.refreshPermission()
         matchDay.load() // silent; "Yarın" may have become "Bugün"
+        lookForUpdate()
         speech.reviveIfLost()
         val current = _state.value
         clips?.renewIfOld()
@@ -627,6 +636,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         // Unheard, a failure is still to be told; so is the first one after the location was found.
         if (!recoveryWaits) load(autoSpeak = true, isRetry = true, failsSilently = s is LoadState.Failed && !isUnheard)
     }
+
+    /** Once the forecast is on screen, and quietly: the store is asked at most once a day ([UpdateNotice]), never with sample weather. */
+    private fun lookForUpdate() {
+        val s = _state.value
+        if (s.demoScenario != null || !isOnScreen || s.loadState != LoadState.Loaded) return
+        viewModelScope.launch { update.refresh() }
+    }
+
+    /** The card about a newer version: not over sample weather. */
+    fun showsUpdate(state: HomeUiState): Boolean = update.isSample || update.isDue && state.demoScenario == null
 
     /** What he is about to say about the weather, or why there is none, has not begun: something newer may take its place. */
     private val isWeatherUnheard: Boolean
@@ -1142,6 +1161,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         graph.userPreferences.clear()
         graph.keyValue.remove(SOUND_KEY)
         introduction.reset()
+        update.erase()
         graph.quizHistory.clear()
         closeSkyWorld()
         graph.skyWorldProgress.erase()

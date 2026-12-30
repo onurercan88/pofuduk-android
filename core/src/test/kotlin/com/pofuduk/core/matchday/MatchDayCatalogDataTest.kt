@@ -178,6 +178,18 @@ class MatchDayCatalogDataTest {
         }
     }
 
+    // (xii) Colours for the scarf: nearly every club has them, the big four in the order the club is called by.
+    @Test
+    fun `nearly every club has a scarf`() {
+        assertTrue(catalog.clubs.count { it.scarf != null } >= 600)
+        assertTrue(catalog.clubs.all { it.colors.size <= 3 && it.colors.toSet().size == it.colors.size })
+        val yellowAndNavy = assertNotNull(catalog.club(fenerbahce)?.scarf)
+        assertTrue(yellowAndNavy.body.red > 0.9 && yellowAndNavy.body.blue < 0.2)
+        assertTrue(yellowAndNavy.stripe.blue > yellowAndNavy.stripe.red)
+        assertEquals(listOf(ClubColor(0x000000), ClubColor(0xFFFFFF)), catalog.club(besiktas)?.colors)
+        for (id in listOf(galatasaray, trabzonspor)) assertEquals(2, catalog.club(id)?.colors?.size, id)
+    }
+
     // (xi) Grounds the coordinate check corrected (Wikidata P115 was stale or the point was wrong): within 300 m of the checked point.
     @Test
     fun `grounds corrected by the coordinate check`() {

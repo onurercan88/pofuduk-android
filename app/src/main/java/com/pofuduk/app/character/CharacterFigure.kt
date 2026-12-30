@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import com.pofuduk.app.ui.theme.CharacterColors
+import com.pofuduk.core.matchday.ClubScarf
 import com.pofuduk.core.model.CharacterAppearance
 import com.pofuduk.core.model.CharacterMood
 import com.pofuduk.core.model.TapReaction
@@ -110,6 +111,8 @@ fun DrawScope.drawPofuduk(
     worn: List<SkyAccessory> = emptyList(),
     /** A clip of the Sky World's square: it moves him and makes his face, in place of the mood. */
     pose: PofudukPose? = null,
+    /** "Maç Günü": the scarf of the chosen club, in place of a weather scarf. */
+    clubScarf: ClubScarf? = null,
 ) {
     val mood = appearance.mood
     val theme = appearance.theme
@@ -156,7 +159,11 @@ fun DrawScope.drawPofuduk(
         // Under the scarf, so it does not hide it.
         if (SkyAccessory.RAIN_COAT in worn) drawWornCoat(cloudPath)
 
-        if (theme == WeatherTheme.SNOWY || theme == WeatherTheme.WINDY) drawScarf(time, Offset(100f, 167f), windy = theme == WeatherTheme.WINDY)
+        if (clubScarf != null) {
+            drawClubScarf(clubScarf, time)
+        } else if (theme == WeatherTheme.SNOWY || theme == WeatherTheme.WINDY) {
+            drawScarf(time, Offset(100f, 167f), windy = theme == WeatherTheme.WINDY)
+        }
         if (appearance.wearsSunglasses) drawSunglasses(Offset(100f, 117f), if (tossing) reaction?.progress else null)
         if (theme == WeatherTheme.STORMY) {
             drawUmbrellaHat(time, Offset(106f, 6f), if (reaction?.kind == TapReaction.SPIN_UMBRELLA_HAT) reaction.progress else null)

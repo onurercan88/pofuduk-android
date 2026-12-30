@@ -167,7 +167,10 @@ data class EnsembleDay(
     /** 1 = the day the report was made. */
     val dayNumber: Int,
     val windowCount: Int,
-    /** Fewer than four windows: today's earlier hours or the end of the run are missing. */
+    /**
+     * Some of the windows that start on the day are missing: today's earlier hours or those after the end of the run.
+     * A whole day has four; the days the clocks change have three to five.
+     */
     val isPartial: Boolean,
     /** Daily highest / lowest 2 m temperature per member (°C). */
     val maximumTemperature: EnsembleStatistics?,
@@ -291,6 +294,13 @@ class EnsembleAnalysisEngine(val settings: EnsembleAnalysisSettings = EnsembleAn
         fun steps(variable: ForecastVariable, day: Instant): List<EnsembleStep> =
             (byDay[variable]?.get(day) ?: emptyList()).sortedBy { it.validTime }
 
+        /** How many windows start on a local day: between its midnight and the next one. */
+        fun windowsStarting(day: Instant): Int {
+            val next = day.localDate(timeZone).plusDays(1).atStartOfDay(timeZone).toInstant()
+            fun windowsBefore(time: Instant) = ceil(time.secondsSince(forecast.run.referenceTime) / (GEFS.STEP_HOURS * 3600.0)).toInt()
+            return windowsBefore(next) - windowsBefore(day)
+        }
+
         /** One number per member, only for members that have every step of the day. */
         fun perMember(steps: List<EnsembleStep>, combine: (List<Double>) -> Double): Map<Int, Double> {
             if (steps.isEmpty()) return emptyMap()
@@ -382,7 +392,7 @@ class EnsembleAnalysisEngine(val settings: EnsembleAnalysisSettings = EnsembleAn
                 (precipitation?.let { it.wetProbability in settings.divergentProbability } ?: false)
 
             EnsembleDay(
-                date = date, dayNumber = offset + 1, windowCount = rain.size, isPartial = rain.size < 24 / GEFS.STEP_HOURS,
+                date = date, dayNumber = offset + 1, windowCount = rain.size, isPartial = rain.size < windowsStarting(date),
                 maximumTemperature = maximum,
                 minimumTemperature = EnsembleStatistics.of(lows.values, settings),
                 temperature850 = EnsembleStatistics.of(upper.values, settings),
@@ -404,10 +414,13 @@ class EnsembleAnalysisEngine(val settings: EnsembleAnalysisSettings = EnsembleAn
         }
 
         // Gaps are judged on the variables every report needs. The newer ones may be missing altogether or at some
-        // places only (snow depth over the sea): that is no member's gap.
+        // places only (snow depth over the sea): that is no member's gap. Nor is what was over when the report was made:
+        // an answer fetched the day after its run doesn't go back to its start.
         val allSteps = forecast.series.filterKeys { !it.isOptional }.values.flatten()
         val missing = members.filter { member -> allSteps.none { it.values[member] != null } }
-        val incomplete = members.filter { member -> member !in missing && allSteps.any { it.values[member] == null } }
+        val incomplete = members.filter { member ->
+            member !in missing && allSteps.any { it.validTime.isAfter(now) && it.values[member] == null }
+        }
         return EnsembleReport(
             model = forecast.model, run = forecast.run, newerIncomplete = forecast.selection.newerIncomplete,
             generatedAt = now, timeZoneIdentifier = timeZone.id, requested = forecast.requested,

@@ -67,8 +67,12 @@ internal object OpenMeteoAnswers {
 
     fun ok(text: String) = HttpResponse(text.toByteArray(), 200)
 
-    /** The status file with another run time (the real one says 1796104800 = 2026-12-01 06.00 UTC). */
-    fun metaFile(run: Long): String = OpenMeteoFixtures.meta.replace("1796104800", run.toString())
+    /**
+     * The status file with another run time (the real one says 1796104800 = 2026-12-01 06.00 UTC). [dataEndAfter]: how
+     * many hours the data reach after the run (the end itself excluded), 387 in the real file of a run that ends at 384 h.
+     */
+    fun metaFile(run: Long, dataEndAfter: Int = 387): String = OpenMeteoFixtures.meta
+        .replace("1796104800", run.toString()).replace("1797498000", (run + dataEndAfter * 3600L).toString())
 
     /** Serves the status file and [data]; [statusFile] gets the number of the status request (1, 2, ...). */
     fun server(data: String, statusFile: (Int) -> HttpResponse): RoutedHttpClient {

@@ -599,7 +599,7 @@ class LongRangeWeatherSummaryEngine(
         ForecastPeriod.LONG_RANGE -> "8–16. gün"
     }
 
-    private fun isFreezing(day: DayInterpretation): Boolean = (day.low ?: Double.POSITIVE_INFINITY) <= 2
+    private fun isFreezing(day: DayInterpretation): Boolean = day.isFreezing
 
     /** "kuzeydoğudan": the direction the wind comes from. */
     private fun from(point: CompassPoint): String = when (point) {

@@ -1,6 +1,7 @@
 package com.pofuduk.core.engine
 
 import com.pofuduk.core.datetime.TurkishFormatting
+import com.pofuduk.core.longrange.EnsembleReport
 import com.pofuduk.core.model.DailyForecast
 import com.pofuduk.core.model.HourlyForecast
 import com.pofuduk.core.model.WeatherCondition
@@ -81,22 +82,47 @@ data class DayQuarter(
     }
 }
 
+/**
+ * What every column of "Yarından Sonraki Günler" has, whether the day comes from the regular forecast ([DayOutlook])
+ * or from the scenarios of the long-range report ([DayTendency]).
+ */
+interface DayColumnFacts {
+    val date: Instant
+    val zone: ZoneId
+    val low: Double
+    val high: Double
+    val windKmh: Double?
+    val wind: WindLevel?
+
+    /** "8 Aralık" */
+    val dayMonth: String get() = TurkishFormatting.dayMonth(date, zone)
+
+    /** "Salı" */
+    val weekday: String get() = TurkishFormatting.weekdayName(date, zone)
+
+    /** "28 km/sa", rounded; null without wind data. */
+    val windValueText: String? get() = windKmh?.let { "${it.roundedInt()} km/sa" }
+
+    /** "orta" etc. next to the number, so the strength never depends on the number alone. */
+    val windLevelText: String? get() = wind?.turkishName
+}
+
 /** One day of the regular forecast, ready to draw: tomorrow's card and the "yarından sonraki günler" columns. */
 data class DayOutlook(
-    val date: Instant,
-    val zone: ZoneId,
+    override val date: Instant,
+    override val zone: ZoneId,
     val condition: WeatherCondition,
-    val low: Double,
-    val high: Double,
+    override val low: Double,
+    override val high: Double,
     /** The provider's chance (0...100), shown as is. */
     val rainChance: Int?,
     val rain: RainExpectation,
     /** Strongest sustained wind of the day; null when the source gives none. */
-    val windKmh: Double?,
-    val wind: WindLevel?,
+    override val windKmh: Double?,
+    override val wind: WindLevel?,
     /** Morning, afternoon, evening and the night after; only for tomorrow, and empty unless the hours cover all four. */
     val parts: List<DayQuarter> = emptyList(),
-) {
+) : DayColumnFacts {
     private class Falling(val noun: String, val slots: MutableList<DayQuarter.Slot>, var isLikely: Boolean)
 
     /**
@@ -137,18 +163,6 @@ data class DayOutlook(
             return said.joinToString(", ").capitalizedFirstTurkish()
         }
 
-    /** "8 Aralık" */
-    val dayMonth: String get() = TurkishFormatting.dayMonth(date, zone)
-
-    /** "Salı" */
-    val weekday: String get() = TurkishFormatting.weekdayName(date, zone)
-
-    /** "28 km/sa", rounded; null without wind data. */
-    val windValueText: String? get() = windKmh?.let { "${it.roundedInt()} km/sa" }
-
-    /** "orta" etc. next to the number, so the strength never depends on the number alone. */
-    val windLevelText: String? get() = wind?.turkishName
-
     /** One combined sentence-ish label for the screen reader, e.g. "Yarın, bulutlu, en yüksek 12 derece, …". */
     fun accessibilityLabel(title: String): String {
         val said = mutableListOf(
@@ -171,6 +185,7 @@ data class DayOutlook(
 
 /** Several days drawn together: shared title and one temperature scale, so the bars compare. */
 data class DayOutlookSeries(
+    /** Days of the regular forecast; empty when there is none for the place. */
     val days: List<DayOutlook>,
     /** "8 – 9 – 10 Aralık" */
     val title: String,
@@ -178,9 +193,24 @@ data class DayOutlookSeries(
     val spokenTitle: String,
     /** Whole degrees; at least [DayOutlookEngine.MINIMUM_SCALE_SPAN] wide, so a mild stretch is not drawn as a drama. */
     val scale: ClosedFloatingPointRange<Double>,
+    /** The days right after [days], from the scenarios of the long-range report; empty without a report. */
+    val tendencies: List<DayTendency> = emptyList(),
 ) {
+    /** The line under the row: which kinds of days it holds, and that there is more to the side. */
+    val note: String
+        get() {
+            val kinds = when {
+                tendencies.isEmpty() -> "Günlük tahmin; ilerleyen günlerde değişebilir."
+                days.isEmpty() -> "Bu günler kesin tahmin değil, eğilim: senaryoların orta değeri. Tarih uzaklaştıkça belirsizlik artar."
+                else ->
+                    "İlk günler günlük tahmin; “${DayTendency.WORD}” yazan günler kesin tahmin değil, senaryoların orta değeri. " +
+                        "Tarih uzaklaştıkça belirsizlik artar."
+            }
+            return if (days.size + tendencies.size > 3) "$kinds Diğer günler için yana kaydır." else kinds
+        }
+
     /** The day's low…high as fractions of the scale (0 = scale bottom), never thinner than a visible sliver. */
-    fun bar(day: DayOutlook): ClosedFloatingPointRange<Double> {
+    fun bar(day: DayColumnFacts): ClosedFloatingPointRange<Double> {
         val span = scale.endInclusive - scale.start
         val low = ((day.low - scale.start) / span).coerceIn(0.0, 1.0)
         val high = ((day.high - scale.start) / span).coerceIn(0.0, 1.0)
@@ -191,7 +221,10 @@ data class DayOutlookSeries(
     }
 }
 
-/** Turns the regular daily forecast into [DayOutlook]s. Facts only; the views decide how to draw them. */
+/**
+ * Turns the regular daily forecast into [DayOutlook]s, and the long-range report's days after it into [DayTendency]s.
+ * Facts only; the views decide how to draw them.
+ */
 class DayOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEFAULT) {
 
     fun outlook(day: DailyForecast, zone: ZoneId): DayOutlook {
@@ -262,18 +295,31 @@ class DayOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEF
 
     /**
      * The days after tomorrow (today 6 Aralık: 8, 9, 10 Aralık …), as far as the forecast goes unless [count] says
-     * less. Only days the forecast really has: a source with a shorter forecast gives fewer, none gives null.
+     * less. Only days the forecast really has: a source with a shorter forecast gives fewer.
+     *
+     * With a long-range [report] the row goes on with its days, up to day 16 (the default [count]): from the day after
+     * the last regular one, or from the day after tomorrow when no regular forecast reaches it. They are kept apart
+     * ([DayOutlookSeries.tendencies]), because they are no daily forecast. Neither kind of day: null.
+     *
+     * [snapshot]: null when there is no regular forecast for the place of the report.
      */
-    fun daysAfterTomorrow(snapshot: WeatherSnapshot, now: Instant, count: Int = 14): DayOutlookSeries? {
+    fun daysAfterTomorrow(snapshot: WeatherSnapshot?, now: Instant, count: Int = 14, report: EnsembleReport? = null): DayOutlookSeries? {
         if (count <= 0) return null
-        val zone = snapshot.place.timeZone
+        val zone = snapshot?.place?.timeZone ?: report?.timeZone ?: return null
         val today = now.localDate(zone)
-        val found = (2..(1 + count)).mapNotNull { offset ->
+        val days = mutableListOf<DayOutlook>()
+        var nextOffset = 2
+        for (offset in 2..(1 + count)) {
             val target = today.plusDays(offset.toLong())
-            snapshot.daily.firstOrNull { it.date.localDate(zone) == target }?.let { outlook(it, zone) }
+            val day = snapshot?.daily?.firstOrNull { it.date.localDate(zone) == target } ?: continue
+            days += outlook(day, zone)
+            nextOffset = offset + 1
         }
-        if (found.isEmpty()) return null
-        return DayOutlookSeries(found, title(found), spokenTitle(found), scale(found))
+        val later = (nextOffset..(1 + count)).map { today.plusDays(it.toLong()) }
+        val tendencies = if (report != null && isSamePlace(snapshot, report)) tendencies(report, later, zone) else emptyList()
+        val all: List<DayColumnFacts> = days + tendencies
+        if (all.isEmpty()) return null
+        return DayOutlookSeries(days, title(all), spokenTitle(all), scale(all), tendencies)
     }
 
     companion object {
@@ -284,25 +330,25 @@ class DayOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEF
          * "8 – 9 – 10 Aralık"; across a month change "30 Kasım – 1 – 2 Aralık" (a month name closes each run).
          * More than three days are named by their ends: "8 – 15 Aralık".
          */
-        private fun title(days: List<DayOutlook>): String = dayNames(ends(days)).joinToString(" – ")
+        private fun title(days: List<DayColumnFacts>): String = dayNames(ends(days)).joinToString(" – ")
 
-        private fun ends(days: List<DayOutlook>): List<DayOutlook> =
+        private fun ends(days: List<DayColumnFacts>): List<DayColumnFacts> =
             if (days.size > 3) listOf(days.first(), days.last()) else days
 
         /** "8, 9 ve 10 Aralık"; "30 Kasım, 1 ve 2 Aralık"; "8 ile 15 Aralık arası". */
-        private fun spokenTitle(days: List<DayOutlook>): String {
+        private fun spokenTitle(days: List<DayColumnFacts>): String {
             val names = dayNames(ends(days))
             if (days.size > 3) return names.joinToString(" ile ") + " arası"
             return if (names.size == 1) names[0] else names.dropLast(1).joinToString(", ") + " ve " + names.last()
         }
 
         /** The day number, with the month name only on the last day of each same-month run. */
-        private fun dayNames(days: List<DayOutlook>): List<String> = days.mapIndexed { index, day ->
+        private fun dayNames(days: List<DayColumnFacts>): List<String> = days.mapIndexed { index, day ->
             val month = day.dayMonth.substringAfter(' ')
             if (days.getOrNull(index + 1)?.dayMonth?.substringAfter(' ') == month) day.dayMonth.substringBefore(' ') else day.dayMonth
         }
 
-        private fun scale(days: List<DayOutlook>): ClosedFloatingPointRange<Double> {
+        private fun scale(days: List<DayColumnFacts>): ClosedFloatingPointRange<Double> {
             var low = floor(days.minOf { it.low })
             var high = ceil(days.maxOf { it.high })
             val missing = MINIMUM_SCALE_SPAN - (high - low)

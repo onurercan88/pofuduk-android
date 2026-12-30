@@ -66,6 +66,10 @@ named snow (now if its reading is ≤ 30 min old, the hours and days up to the e
 ## WeatherAPI.com — not shipped
 A key cannot be embedded safely; only via the proxy if ever needed.
 
+## Newer version in Google Play ("Yeni sürüm var", 2026-12-30)
+- Core `UpdateNotice` holds the rules (as on iOS), `AppGraph.storeVersions` the source: `PlayStoreVersionSource` with Google's `com.google.android.play:app-update:2.1.0` (owner's yes 2026-12-30). `--ez updateCard true` shows the card in debug builds.
+- Only `appUpdateInfo` is asked, at most once in 24 hours; no in-app download. It gives a version code, no name, and fails (= silence) without Google Play or for a side-loaded app: to be seen for real only through Play (internal app sharing or a test track). Google's data safety text for it: device metadata, app version, installed modules; encrypted, not shared, deleted after a fixed time.
+
 ## MGM warnings
 No public feed; reuse requires written permission. `ConfiguredMGMWarningProvider` stays unavailable without an authorized
 feed URL and the app links the official page. Never scrape.

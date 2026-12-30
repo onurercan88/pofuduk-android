@@ -362,6 +362,63 @@ class ClubCatalogTest {
         assertTrue(decoded("""{"clubs":[]}""").clubs.isEmpty())
     }
 
+    // ---- colours and scarf -------------------------------------------------------------------------------------
+
+    private fun hex(color: ClubColor) = "#%06X".format(color.rgb)
+
+    @Test
+    fun `decodes the colours of a club`() {
+        fun colors(field: String): List<String> =
+            decoded("""{"clubs":[{"id":"Q1","name":"A",$field"stadium":{"name":"S","lat":1,"lon":1,"timezone":"UTC"}}]}""").clubs.single().colors.map(::hex)
+        assertEquals(listOf("#FFED00", "#00205B"), colors(""""colors":["#FFED00","#00205b"],"""))
+        assertEquals(listOf("#010203", "#FFFFFF", "#000000"), colors(""""colors":["#010203","#FFFFFF","#000000"],"""))
+        // Older tables have none, and colours that cannot be read never cost the club.
+        for (none in listOf(
+            "", """"colors":null,""", """"colors":[],""", """"colors":"#FFED00",""", """"colors":[1],""", """"colors":["FFED00"],""",
+            """"colors":["#FFED0"],""", """"colors":["#FFED0G"],""", """"colors":["#FFED00","sarı"],""",
+            """"colors":["#010101","#020202","#030303","#040404"],""",
+        )) {
+            assertEquals(emptyList<String>(), colors(none), none)
+        }
+    }
+
+    @Test
+    fun `the scarf takes the club's colours in order`() {
+        fun scarf(vararg hexes: String): List<String>? =
+            ClubScarf.of(hexes.mapNotNull(ClubColor::of))?.let { listOf(it.body, it.stripe, it.fringe).map(::hex) }
+        assertNull(scarf())
+        assertNull(club("x", "Renksiz").scarf)
+        assertEquals(listOf("#FFED00", "#00205B", "#00205B"), scarf("#FFED00", "#00205B"))
+        assertEquals(listOf("#E30A17", "#000000", "#FFFFFF"), scarf("#E30A17", "#000000", "#FFFFFF"))
+        // One colour: white or dark stripes, whichever shows better.
+        assertEquals(listOf("#E30613", "#FFFFFF", "#FFFFFF"), scarf("#E30613"))
+        assertEquals(listOf("#0B1560", "#FFFFFF", "#FFFFFF"), scarf("#0B1560"))
+        assertEquals(listOf("#FFFFFF", "#1F2233", "#1F2233"), scarf("#FFFFFF"))
+        assertEquals(listOf("#FFED00", "#1F2233", "#1F2233"), scarf("#FFED00"))
+    }
+
+    @Test
+    fun `colour parts and contrast`() {
+        val color = assertNotNull(ClubColor.of("#FF8000"))
+        assertEquals(1.0, color.red)
+        assertEquals(128.0 / 255, color.green, 1e-9)
+        assertEquals(0.0, color.blue)
+        val black = ClubColor(0x000000)
+        val white = ClubColor(0xFFFFFF)
+        assertEquals(21.0, black.contrast(white), 1e-9)
+        assertEquals(21.0, white.contrast(black), 1e-9)
+        assertEquals(1.0, color.contrast(color))
+        // The line around the scarf shows on the cloud, on the light page and on the dark one.
+        for (page in listOf("#FFFFFF", "#DBE0FF", "#DCE1F4", "#24263D")) {
+            assertTrue(ClubScarf.OUTLINE.contrast(assertNotNull(ClubColor.of(page))) > 2, page)
+        }
+    }
+
+    @Test
+    fun `the scarf is said without a case ending on the club`() {
+        assertEquals("Pofuduk, Fenerbahçe renklerinde bir atkı takmış", MatchDayTexts.scarfLabel("Fenerbahçe"))
+    }
+
     // ---- match -------------------------------------------------------------------------------------------------
 
     @Test

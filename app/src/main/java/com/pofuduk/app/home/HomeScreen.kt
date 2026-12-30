@@ -100,6 +100,7 @@ import com.pofuduk.app.character.CharacterView
 import com.pofuduk.app.settings.SettingsDialog
 import com.pofuduk.app.settings.subtitleFontSize
 import com.pofuduk.app.longrange.LongRangeDialog
+import com.pofuduk.app.longrange.LongRangeUiState
 import com.pofuduk.app.matchday.MatchDayCard
 import com.pofuduk.app.matchday.MatchDayDialog
 import com.pofuduk.app.rainmap.RainMapDialog
@@ -247,12 +248,13 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Header(state, now, onToggleSound = viewModel::toggleSound, onChangePlace = viewModel::openLocationPicker, onSettings = viewModel::openSettings)
+                    if (viewModel.showsUpdate(state)) UpdateCard(onLater = viewModel.update::putOff)
                     // Today's temperature above Pofuduk, in the order of the iOS home screen.
                     TemperatureHero(state)
                     CharacterView(
                         state.appearance,
                         size = characterSize(),
-                        isPaused = viewModel.skyWorld != null || state.showQuiz, // not redrawn behind a full screen
+                        isPaused = viewModel.skyWorld != null || state.showQuiz || state.showMatchDay, // not redrawn behind a full screen
                         // No ripple: it would draw a grey square behind him, and he answers a touch himself.
                         modifier = Modifier
                             .clickable(null, indication = null, onClickLabel = "Pofuduk'a dokun", role = Role.Button) { viewModel.onCharacterTap() }
@@ -368,10 +370,12 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
         if (state.showLongRange) {
             LongRangeDialog(
                 state.longRange,
-                // The days after tomorrow come from the home place's forecast: not shown for another place.
-                nextDays = remember(state.snapshot, state.longRangePlace) {
-                    state.snapshot?.takeIf { state.longRangePlace == null }
-                        ?.let { DayOutlookEngine().daysAfterTomorrow(it, AppClock.now()) }
+                // The first days come from the home place's forecast; another place has only the report's.
+                nextDays = remember(state.snapshot, state.longRangePlace, state.longRange) {
+                    val report = (state.longRange as? LongRangeUiState.Loaded)?.analysis?.report
+                    DayOutlookEngine().daysAfterTomorrow(
+                        state.snapshot?.takeIf { state.longRangePlace == null }, AppClock.now(), report = report,
+                    )
                 },
                 onLoad = viewModel::loadLongRange, onNarrate = viewModel::narrateLongRange,
                 onDismiss = viewModel::closeLongRange,

@@ -66,11 +66,15 @@ class SpeechTextNormalizerTest {
         assertEquals("; kar yağışı ihtimali var ama kesin değil.", said("; kar ihtimali var ama kesin değil."))
         assertEquals("Kar yağışı beklendiği için bot iyi olur.", said("Kar beklendiği için bot iyi olur."))
         assertEquals("Hava kar yağışlı. Kar yağışlı bir gün.", said("Hava karlı. Karlı bir gün."))
+        assertEquals("Kar yağışlı bir gün, dikkat! Ali selam gönderdi!", said("Karlı bir gün, dikkat! Ali selam gönderdi!"))
         assertEquals("Yerde 8 santimetre kar örtüsü gösteriyor.", said("Yerde 8 santimetre kar gösteriyor."))
         // Already clear, or another word.
         for (text in listOf(
             "Kar yağışı bekleniyor.", "Yarın kar yağacak.", "Karla karışık yağmur bekleniyor.",
             "Yağmur mu kar mı olacağı belli değil.", "Karar senin.", "Karışık bir gün var.",
+            // A surname, in a clip to share.
+            "Merhaba Ali Karlı, ben Pofuduk!", "Canım Karlı Ailesi, merhaba!", "Merhaba Karlı ve Ayşe, ben Pofuduk!",
+            "Karlı'nın Annesi selam gönderdi!", "Karlı Hanım sana selam gönderdi!", "Ali Karlı seni çok seviyor!",
         )) {
             assertEquals(text, said(text))
         }

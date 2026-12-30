@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import com.pofuduk.app.background.RefreshWorker
 import com.pofuduk.app.data.SharedPreferencesStore
+import com.pofuduk.app.home.PlayStoreVersionSource
 import com.pofuduk.app.location.DeviceLocationProvider
 import com.pofuduk.app.location.LocationService
 import com.pofuduk.app.notifications.NotificationChannels
@@ -31,6 +32,7 @@ import com.pofuduk.core.repository.CrossCheckedWeatherRepository
 import com.pofuduk.core.repository.FileWeatherCacheStore
 import com.pofuduk.core.repository.PrecipitationSecondOpinionRepository
 import com.pofuduk.core.skyworld.StoredSkyWorldProgressStore
+import com.pofuduk.core.update.StoreVersionSource
 import java.io.File
 
 /** Shared dependencies for the UI and background work (one instance per process). */
@@ -83,6 +85,8 @@ class AppGraph(context: Context) {
             OpenMeteoPastWeather(UrlConnectionHttpClient(5_000, retry = false)),
         )
     }
+    /** Who says that Google Play has a newer version ("Pofuduk'un yeni sürümü var."). */
+    val storeVersions: StoreVersionSource = PlayStoreVersionSource(context)
     val userPreferences = UserPreferencesStore(keyValue)
     val quizHistory = KeyValueQuizHistoryStore(keyValue)
     val adventureScores = KeyValueWeatherAdventureScoreStore(keyValue)

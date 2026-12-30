@@ -101,6 +101,8 @@ dependencies {
     implementation(libs.maplibre.android)
     // "Gerçekçi ses": runs the voice model on the phone.
     implementation(project(":voice-runtime"))
+    // "Pofuduk'un yeni sürümü var.": tells whether Google Play has a newer version for this phone.
+    implementation(libs.play.app.update)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

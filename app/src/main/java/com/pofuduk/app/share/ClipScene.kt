@@ -163,14 +163,16 @@ class ClipScene(context: Context, private val timeline: ClipTimeline) {
         drawRoundRect(Color.White.copy(alpha = alpha), at, size, CornerRadius(radius))
     }
 
-    /** As large as fits: [largest] at most, and no higher than [room]. */
+    /** As large as fits: [largest] at most, no higher than [room], and without breaking a word (a long name). */
     private fun words(sentence: String, largest: Float, room: Int): StaticLayout {
+        val width = (WIDTH - 56 - 28).toInt()
         var size = largest
         while (true) {
-            val layout = StaticLayout.Builder.obtain(sentence, 0, sentence.length, paint(size, 700, palette.ink), (WIDTH - 56 - 28).toInt())
+            val paint = paint(size, 700, palette.ink)
+            val layout = StaticLayout.Builder.obtain(sentence, 0, sentence.length, paint, width)
                 .setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(3f, 1f).setIncludePad(false)
                 .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).build()
-            if (layout.height <= room || size <= 14) return layout
+            if (layout.height <= room && sentence.split(' ').all { paint.measureText(it) <= width } || size <= 14) return layout
             size -= 1
         }
     }

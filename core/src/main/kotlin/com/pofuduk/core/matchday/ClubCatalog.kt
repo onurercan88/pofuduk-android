@@ -17,7 +17,14 @@ data class Stadium(
     val aliases: List<String> = emptyList(),
 )
 
-data class Club(val id: String, val name: String, val aliases: List<String> = emptyList(), val stadium: Stadium)
+data class Club(
+    val id: String,
+    val name: String,
+    val aliases: List<String> = emptyList(),
+    val stadium: Stadium,
+    /** One to three, the main one first; empty when the table has none for it. */
+    val colors: List<ClubColor> = emptyList(),
+)
 
 /** A club found by [ClubCatalog.lookup]; [approximate] is true when only a prefix of its name matched. */
 data class ClubMatch(val club: Club, val approximate: Boolean)
@@ -82,11 +89,12 @@ class ClubCatalog(val clubs: List<Club>) {
         const val MIN_PREFIX = 4
 
         /**
-         * `{"clubs":[{"id","name","aliases","stadium":{"name","aliases"?,"lat","lon","timezone"}}]}`. Text is trimmed. A file that is not
+         * `{"clubs":[{"id","name","aliases","colors"?,"stadium":{"name","aliases"?,"lat","lon","timezone"}}]}`. Text is trimmed. A file that is not
          * JSON of that shape is [MatchDayException.MalformedJson]; one club without an id, name or stadium name, with a
          * latitude outside -90..90, a longitude outside -180..180, no time zone, or `aliases` that is not a list of text
          * refuses the whole file with [MatchDayException.InvalidClub] (its id, or "#" and its position when it has none).
-         * Missing `aliases` mean none; so do stadium `aliases` that are not a list of text (they only help to find it).
+         * Missing `aliases` mean none; so do stadium `aliases` that are not a list of text (they only help to find it) and
+         * `colors` that are not one to three of "#RRGGBB" (they are only a scarf).
          */
         fun decode(json: String): ClubCatalog = MatchDayJson.guarded {
             val root = MatchDayJson.parseObject(json)
@@ -121,7 +129,9 @@ class ClubCatalog(val clubs: List<Club>) {
             }
             val stadiumAliases = (stadium?.get("aliases") as? JsonArray)?.map { it.text() }
                 ?.takeIf { list -> list.all { it != null } }?.filterNotNull().orEmpty()
-            return Club(id, name, aliases, Stadium(stadiumName, lat, lon, zone, stadiumAliases))
+            val colors = (o["colors"] as? JsonArray)?.map { color -> (color as? JsonPrimitive)?.takeIf { it.isString }?.let { ClubColor.of(it.content) } }
+                ?.takeIf { list -> list.size <= 3 && list.all { it != null } }?.filterNotNull().orEmpty()
+            return Club(id, name, aliases, Stadium(stadiumName, lat, lon, zone, stadiumAliases), colors)
         }
     }
 }

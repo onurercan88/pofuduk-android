@@ -8,6 +8,7 @@ import androidx.core.content.FileProvider
 import com.pofuduk.app.AppClock
 import com.pofuduk.app.speech.RealisticVoice
 import com.pofuduk.core.clip.ClipForecast
+import com.pofuduk.core.clip.ClipName
 import com.pofuduk.core.clip.ClipRecipient
 import com.pofuduk.core.clip.WeatherClip
 import com.pofuduk.core.clip.WeatherClipEngine
@@ -28,6 +29,9 @@ import java.io.File
 
 data class ClipUiState(
     val recipient: ClipRecipient = ClipRecipient.EVERYONE,
+    /** Whom he greets by name and who sends his regards, as typed. Gone with the screen, never saved. */
+    val receiver: String = "",
+    val sender: String = "",
     val isFetching: Boolean = false,
     /** What he is going to say; null until the forecast is there. */
     val clip: WeatherClip? = null,
@@ -36,7 +40,10 @@ data class ClipUiState(
     val file: File? = null,
     /** What went wrong, in words for the user. */
     val problem: String? = null,
-)
+) {
+    val receiverCheck: ClipName.Check get() = ClipName.check(if (recipient.takesName) receiver else "")
+    val senderCheck: ClipName.Check get() = ClipName.check(sender)
+}
 
 /**
  * "Pofuduk'tan Video Gönder", from the forecast to the finished file (iOS `ClipStudio.swift`). For the main thread.
@@ -81,7 +88,7 @@ class ClipStudio(
             val snapshot = forecast.snapshot(home, AppClock.now())
             currentCoroutineContext().ensureActive()
             told = snapshot
-            show { copy(isFetching = false, clip = engine.clip(snapshot, recipient, AppClock.now()), problem = null) }
+            show { copy(isFetching = false).written() }
             if (_state.value?.clip == null) show { copy(problem = WeatherClipTexts.NO_FORECAST) }
         }
     }
@@ -100,13 +107,20 @@ class ClipStudio(
         return true
     }
 
-    fun choose(recipient: ClipRecipient) = show {
-        copy(recipient = recipient, clip = told?.let { engine.clip(it, recipient, AppClock.now()) }, problem = null)
-    }
+    fun choose(recipient: ClipRecipient) = show { copy(recipient = recipient).written() }
+    fun nameReceiver(typed: String) = show { copy(receiver = typed).written() }
+    fun nameSender(typed: String) = show { copy(sender = typed).written() }
 
+    /** The words follow the choice and the names; a name that he refuses is not in them. */
+    private fun ClipUiState.written() = copy(
+        clip = told?.let { engine.clip(it, recipient, AppClock.now(), receiverCheck.name, senderCheck.name) }, problem = null,
+    )
+
+    /** Makes nothing while a name is refused. */
     fun make() {
         val state = _state.value ?: return
         val clip = state.clip ?: return
+        if (state.receiverCheck.refusal != null || state.senderCheck.refusal != null) return
         if (state.progress != null || renewIfOld()) return
         show { copy(progress = 0.0, file = null, problem = null) }
         making = start(after = making) {

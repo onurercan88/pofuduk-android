@@ -126,6 +126,26 @@ class EnsembleAnalysisTest {
         assertEquals(31, result.incompleteMembers.size)
     }
 
+    @Test fun testOnlyWhatIsStillToComeCountsAsAGap() {
+        // At 14:00 UTC the windows that ended at 06:00 and 12:00 are over, the one until 18:00 is running.
+        fun result(gap: (Int, Int) -> Boolean): EnsembleReport = report(now = F.utc(2026, 11, 30, 14), value = { variable, index, member ->
+            if (gap(index, member)) null else if (variable == ForecastVariable.PRECIPITATION) 0.0 else 10.0
+        })
+        val over = result { index, _ -> index < 2 }
+        assertEquals(emptyList(), over.incompleteMembers)
+        assertEquals(emptyList(), over.missingMembers)
+        assertEquals(emptyList(), ForecastConfidenceEngine().assess(over).caveats)
+        // A real gap is told next to them: in the running window, at the very end, or in everything still to come.
+        assertEquals(listOf(4), result { index, member -> index < 2 || (index == 2 && member == 4) }.incompleteMembers)
+        assertEquals(listOf(7), result { index, member -> index < 2 || (index == 15 && member == 7) }.incompleteMembers)
+        assertEquals(listOf(9), result { index, member -> index >= 2 && member == 9 }.incompleteMembers)
+        assertEquals(listOf(3), result { index, member -> index < 2 || member == 3 }.missingMembers)
+        assertEquals(
+            listOf<ConfidenceCaveat>(ConfidenceCaveat.IncompleteMembers(2)),
+            ForecastConfidenceEngine().assess(result { index, member -> index < 2 || (index == 5 && member < 2) }).caveats,
+        )
+    }
+
     @Test fun testTooFewMembersGivesNoFigures() {
         val result = report(members = 6, value = mild(rain = { 3.0 }))
         assertNull(result.days[0].precipitation)
@@ -153,6 +173,31 @@ class EnsembleAnalysisTest {
         assertEquals(F.utc(2026, 11, 30, 5), newYork.days[0].date)
         assertEquals(3, newYork.days.last().windowCount)
         assertEquals(true, newYork.days.last().isPartial)
+    }
+
+    /**
+     * Denver's midnight is a window's start in summer and an hour after it in winter, so the day the clocks go forward
+     * there has three windows and the day they go back has five.
+     */
+    @Test fun testADayOfTheClockChangeIsWholeWithTheWindowsItHas() {
+        fun days(run: Instant, now: Instant, days: Int = 16): List<EnsembleDay> = EnsembleAnalysisEngine()
+            .analyze(F.forecast(run = run, days = days, value = mild()), timeZone = ZoneId.of("America/Denver"), now = now).days
+        // 14 March 2027, 07:00 to 06:00 UTC: windows from 12:00, 18:00 and 00:00.
+        val spring = days(run = F.utc(2027, 3, 10), now = F.utc(2027, 3, 10, 8))
+        assertEquals(List(4) { 4 } + 3 + List(10) { 4 } + 3, spring.map { it.windowCount })
+        assertEquals(List(15) { false } + true, spring.map { it.isPartial })
+        assertEquals(F.utc(2027, 3, 14, 7), spring[4].date)
+        // Only what is left of that day is still partial.
+        val thatDay = days(run = F.utc(2027, 3, 14), now = F.utc(2027, 3, 14, 19), days = 3)[0]
+        assertEquals(2, thatDay.windowCount)
+        assertTrue(thatDay.isPartial)
+        // 1 November 2026, 06:00 to 07:00 UTC: windows from 06:00 to 06:00.
+        val autumn = days(run = F.utc(2026, 10, 31), now = F.utc(2026, 10, 31, 7), days = 4)
+        assertEquals(5, autumn[1].windowCount)
+        assertFalse(autumn[1].isPartial)
+        val cut = days(run = F.utc(2026, 10, 31, 6), now = F.utc(2026, 10, 31, 7), days = 2)
+        assertEquals(4, cut[1].windowCount)
+        assertTrue(cut[1].isPartial, "four of its five windows are not the whole day")
     }
 
     @Test fun testOldRunIsMarkedStale() {

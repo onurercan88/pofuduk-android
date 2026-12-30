@@ -111,7 +111,15 @@ data class RunCompleteness(val run: ForecastRun, val availableFiles: Int, val ex
 
 /** The newest complete run, plus the newer ones that were passed over. */
 @Serializable
-data class RunSelection(val run: ForecastRun, val newerIncomplete: List<RunCompleteness> = emptyList())
+data class RunSelection(
+    val run: ForecastRun,
+    val newerIncomplete: List<RunCompleteness> = emptyList(),
+    /**
+     * The last hour after the start of the run that a report can use, when the source has the run beyond the regular
+     * horizon ([OpenMeteoEnsemble.lastHour]); null everywhere else.
+     */
+    val lastHour: Int? = null,
+)
 
 @Serializable
 data class EnsembleStep(

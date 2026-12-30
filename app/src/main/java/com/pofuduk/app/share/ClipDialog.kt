@@ -26,15 +26,20 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,16 +48,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -67,9 +79,11 @@ import com.pofuduk.app.ui.CloseButton
 import com.pofuduk.app.ui.PillButton
 import com.pofuduk.app.ui.PofudukIcons
 import com.pofuduk.app.ui.theme.LocalPalette
+import com.pofuduk.core.clip.ClipName
 import com.pofuduk.core.clip.ClipRecipient
 import com.pofuduk.core.clip.WeatherClip
 import com.pofuduk.core.clip.WeatherClipTexts
+import kotlinx.coroutines.delay
 import java.io.File
 
 /** "Pofuduk'tan Video Gönder": whom he greets, the video, and the way to the app that sends it (iOS `ClipView`). */
@@ -118,8 +132,20 @@ fun ClipDialog(state: ClipUiState, studio: ClipStudio, playsAtOnce: Boolean) {
                         }
                     }
                     state.clip?.let { clip ->
-                        Choice(state.recipient, clip, studio::choose)
-                        PillButton(WeatherClipTexts.MAKE, studio::make, Modifier.fillMaxWidth())
+                        val receiver = remember { FocusRequester() }
+                        val sender = remember { FocusRequester() }
+                        Choice(state, clip, studio, receiver, sender)
+                        PillButton(
+                            WeatherClipTexts.MAKE,
+                            {
+                                when {
+                                    state.receiverCheck.refusal != null -> receiver.requestFocus()
+                                    state.senderCheck.refusal != null -> sender.requestFocus()
+                                    else -> studio.make()
+                                }
+                            },
+                            Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
@@ -130,15 +156,15 @@ fun ClipDialog(state: ClipUiState, studio: ClipStudio, playsAtOnce: Boolean) {
 }
 
 @Composable
-private fun Choice(recipient: ClipRecipient, clip: WeatherClip, onChoose: (ClipRecipient) -> Unit) {
+private fun Choice(state: ClipUiState, clip: WeatherClip, studio: ClipStudio, receiver: FocusRequester, sender: FocusRequester) {
     val palette = LocalPalette.current
     HomeCard {
         Text(WeatherClipTexts.WHO, color = palette.ink, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ClipRecipient.entries.forEach { one ->
                 FilterChip(
-                    selected = one == recipient,
-                    onClick = { onChoose(one) },
+                    selected = one == state.recipient,
+                    onClick = { studio.choose(one) },
                     label = { Text(one.title, fontSize = 15.sp, modifier = Modifier.padding(vertical = 8.dp)) },
                     shape = CircleShape,
                     colors = FilterChipDefaults.filterChipColors(
@@ -152,6 +178,57 @@ private fun Choice(recipient: ClipRecipient, clip: WeatherClip, onChoose: (ClipR
         Text("${clip.place} · ${clip.date}", color = palette.inkSecondary, fontSize = 13.sp)
         Text("“${clip.sentences.joinToString(" ")}”", color = palette.ink, fontSize = 17.sp, lineHeight = 24.sp)
     }
+    // Under his words, so that they stay above the keyboard while a name is typed.
+    HomeCard {
+        if (state.recipient.takesName) {
+            NameField(WeatherClipTexts.RECEIVER_NAME, state.receiver, state.receiverCheck.refusal, receiver, studio::nameReceiver)
+        }
+        NameField(WeatherClipTexts.SENDER_NAME, state.sender, state.senderCheck.refusal, sender, studio::nameSender)
+    }
+}
+
+/** What he has against a name waits for a pause in the typing: "Am" is on the way to "Ammar". */
+@Composable
+private fun NameField(title: String, typed: String, refusal: ClipName.Refusal?, focus: FocusRequester, onType: (String) -> Unit) {
+    val palette = LocalPalette.current
+    val focusManager = LocalFocusManager.current
+    // Its own copy: the state comes back a moment later, too late for the cursor. Not saveable on purpose: names are not kept.
+    var text by remember { mutableStateOf(typed) }
+    var isTyping by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf<ClipName.Refusal?>(null) }
+    LaunchedEffect(text, refusal, isTyping) {
+        if (shown == refusal) return@LaunchedEffect
+        shown = null
+        if (refusal != null && isTyping) delay(1_000)
+        shown = refusal
+    }
+    OutlinedTextField(
+        value = text,
+        onValueChange = {
+            text = it
+            onType(it)
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(focus)
+            .onFocusChanged { isTyping = it.isFocused }
+            .semantics { shown?.let { error(it.message) } },
+        singleLine = true,
+        shape = RoundedCornerShape(18.dp),
+        label = { Text(title) },
+        supportingText = {
+            Text(shown?.message ?: WeatherClipTexts.OPTIONAL, fontSize = 13.sp, modifier = Modifier.semantics { if (shown != null) liveRegion = LiveRegionMode.Polite })
+        },
+        isError = shown != null,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = palette.ink, unfocusedTextColor = palette.ink, errorTextColor = palette.ink,
+            focusedBorderColor = palette.accent, focusedLabelColor = palette.accent, unfocusedLabelColor = palette.inkSecondary,
+            focusedSupportingTextColor = palette.inkSecondary, unfocusedSupportingTextColor = palette.inkSecondary,
+            errorBorderColor = palette.accent, errorLabelColor = palette.accent, errorCursorColor = palette.accent, errorSupportingTextColor = palette.ink,
+        ),
+    )
 }
 
 @Composable
