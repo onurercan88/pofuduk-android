@@ -37,7 +37,7 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap; kabartma: NOAA ETOPO 2022.
 
 ## Release notes (tr-TR, max 500 characters)
-**1.0.31 (36), herkese açık sürüm olarak 2026-12-30'da incelemeye gönderildi (kapalı testte 13.51'den beri; öncekisi 1.0.30)**
+**1.0.31 (36), herkese açık sürüm, 2026-12-30'dan beri yayında (öncekisi 1.0.30; 16.44'te mağaza sayfasında görüldü)**
 Pofuduk'tan Video Gönder artık isme özel: İstersen Pofuduk gönderdiğin kişiye adıyla seslenir ve selamın kimden geldiğini söyler.
 
 Önümüzdeki Günler listesi 16 güne kadar uzuyor. İleri günler kesin tahmin değil, "eğilim" yazısıyla ayrılıyor.
@@ -46,7 +46,7 @@ Maç Günü'nde Pofuduk, seçtiğin takımın renklerinde atkı takıyor.
 
 Bundan sonra yeni bir sürüm çıkınca Pofuduk sana ana ekranda haber verecek.
 
-**1.0.30 (35), herkese açık sürüm, 2026-12-28 22.57'den beri yayında (öncekisi 1.0.29)**
+**1.0.30 (35), herkese açık sürüm, 2026-12-28 22.57 - 2026-12-30 (öncekisi 1.0.29)**
 Hava bilgisi gelmediğinde soru sorarsan Pofuduk artık boşuna konum seçmeni istemiyor. Bulunduğun yerin havasını yeniden deniyor, ulaşamazsa bunu söylüyor.
 
 Uygulama açılırken soru sorarsan yerin bulunmasını bekleyip öyle cevaplıyor; karşılama cümlesi araya girmiyor.

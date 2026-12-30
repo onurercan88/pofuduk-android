@@ -344,7 +344,7 @@ Updated: 2026-11-20
 - [x] Closed test 36 (1.0.31), together with the Data safety form: sent for review by the owner on 2026-12-30.
 - [x] Approved: closed test 36 is out since 2026-12-30 13:51.
 - [x] The owner tried it on a phone ("testler okey") and sent the public release (36, Türkiye, 100%, same note) for review on 2026-12-30 about 15:57.
-- [ ] Google's answer on the public release. A second upload of the same bundle is refused with "Version code … has already been used": take it with "Add from library", no new number needed.
+- [x] 1.0.31 (36) is public: seen on the store page on 2026-12-30 at 16:44. The next version is the first one that people with 1.0.31 are told about in the app. A second upload of the same bundle is refused with "Version code … has already been used": take it with "Add from library", no new number needed.
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
