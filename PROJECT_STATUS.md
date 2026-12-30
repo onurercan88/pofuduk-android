@@ -342,7 +342,8 @@ Updated: 2026-11-20
 - [x] Release build of code 36 tried on the emulator over an older store version (1.0.27, code 32): club, places and saved days stay; no crash.
 - [x] `docs/gizlilik.html` names the names and the question to Google Play (owner's yes, 2026-12-30), and the Data safety form has its new row (`PLAY_STORE.md`), saved in Publishing overview.
 - [x] Closed test 36 (1.0.31), together with the Data safety form: sent for review by the owner on 2026-12-30.
-- [ ] Google's answer; then the owner's trial on a phone and word for the public release. A second upload of the same bundle is refused with "Version code … has already been used": take it with "Add from library", no new number needed.
+- [x] Approved: closed test 36 is out since 2026-12-30 13:51.
+- [ ] The owner's trial on a phone and word for the public release. A second upload of the same bundle is refused with "Version code … has already been used": take it with "Add from library", no new number needed.
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
