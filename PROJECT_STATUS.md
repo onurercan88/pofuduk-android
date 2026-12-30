@@ -340,7 +340,8 @@ Updated: 2026-11-20
 - [x] "Pofuduk'un yeni sürümü var." on the home screen (`UpdateNotice`), asked through Google's in-app update library (`PlayStoreVersionSource`, owner's yes 2026-12-30). Works only for installs from Google Play; seen for real only when a version after the first one with it is there.
 - [x] The home figure stands still behind the match screen (`isPaused`), and the knitted scarf is drawn with few paths.
 - [x] Release build of code 36 tried on the emulator over an older store version (1.0.27, code 32): club, places and saved days stay; no crash.
-- [ ] Before the closed test goes out: rows on `docs/gizlilik.html` (names, question to Google Play; text ready, waits for the owner's yes), then the new row of the Data safety form (`PLAY_STORE.md`), then the release.
+- [x] `docs/gizlilik.html` names the names and the question to Google Play (owner's yes, 2026-12-30), and the Data safety form has its new row (`PLAY_STORE.md`), saved in Publishing overview.
+- [ ] Closed test 36 (1.0.31): draft with name and note is in the Console; the owner uploads the bundle and sends both changes for review.
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
