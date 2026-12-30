@@ -343,7 +343,8 @@ Updated: 2026-11-20
 - [x] `docs/gizlilik.html` names the names and the question to Google Play (owner's yes, 2026-12-30), and the Data safety form has its new row (`PLAY_STORE.md`), saved in Publishing overview.
 - [x] Closed test 36 (1.0.31), together with the Data safety form: sent for review by the owner on 2026-12-30.
 - [x] Approved: closed test 36 is out since 2026-12-30 13:51.
-- [ ] The owner's trial on a phone and word for the public release. A second upload of the same bundle is refused with "Version code … has already been used": take it with "Add from library", no new number needed.
+- [x] The owner tried it on a phone ("testler okey") and sent the public release (36, Türkiye, 100%, same note) for review on 2026-12-30 about 15:57.
+- [ ] Google's answer on the public release. A second upload of the same bundle is refused with "Version code … has already been used": take it with "Add from library", no new number needed.
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
