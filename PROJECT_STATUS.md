@@ -579,7 +579,7 @@ Updated: 2026-11-20
 - [x] After code 32 (2026-12-27): touching Pofuduk showed a grey square behind him (Material ripple), a grey circle in the Sky World
       square. Gone in both; checked on the emulator with a finger held down. For the next version, not in code 32.
 - [x] Alarms are planned again after a restart (`BOOT_COMPLETED`, `NotificationScheduler.restore`)
-- [x] Home screen widget (2027-01-01, also on iOS): 2x2 to 4x2, added from the home screen or Ayarlar; see ARCHITECTURE.md. Tried on the
+- [x] Home screen widget (2027-01-01, also on iOS; 1.0.32, code 37): 2x2 to 4x2, added from the home screen or Ayarlar; see ARCHITECTURE.md. Tried on the
       emulator (Android 35). Open: Android 8–11, a real phone (Samsung), the privacy texts (owner's approval)
 - [ ] Voice recognition itself not verified (emulator has no Turkish language pack / host mic) — check on a real phone
 - [x] Parser (same as iOS, 2026-12-24): "yolculuğa", "yolcuyum" and "yola çıkıyorum" are travel questions too, and never a place

@@ -37,6 +37,15 @@ Pofuduk yalnızca gerçek tahmin verilerine dayanır ve resmi meteorolojik uyar�
 Hava verisi: Apple Weather ve Open-Meteo.com (CC BY 4.0). Yağış haritası: Deutscher Wetterdienst (ICON-EU, CC BY 4.0); harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap; kabartma: NOAA ETOPO 2022.
 
 ## Release notes (tr-TR, max 500 characters)
+**1.0.32 (37), kapalı test (öncekisi 1.0.31)**
+Pofuduk artık ana ekranında! Havaya göre giyinir, dereceyi gösterir ve havayı tek cümleyle söyler. Geniş boyda önümüzdeki saatler de var.
+
+Eklemek için: Ayarlar, Ana ekran widget'ı, Ana ekrana ekle.
+
+Widget kendini arka planda yeniler, konumunu istemez. Bilginin günü ve saati hep yazar. Çok eskiyse Pofuduk uyuyakalır; dokun, baksın.
+
+Uygulamaya uzun aradan sonra döndüğünde hava artık kendiliğinden yenileniyor.
+
 **1.0.31 (36), herkese açık sürüm, 2026-12-30'dan beri yayında (öncekisi 1.0.30; 16.44'te mağaza sayfasında görüldü)**
 Pofuduk'tan Video Gönder artık isme özel: İstersen Pofuduk gönderdiğin kişiye adıyla seslenir ve selamın kimden geldiğini söyler.
 
