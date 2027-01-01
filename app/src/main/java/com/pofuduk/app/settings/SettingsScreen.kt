@@ -10,6 +10,7 @@ import com.pofuduk.app.ui.PillButton
 import com.pofuduk.app.ui.CloseButton
 import android.Manifest
 import android.app.TimePickerDialog
+import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
@@ -82,6 +83,7 @@ import com.pofuduk.core.model.VoiceTone
 import kotlin.math.roundToInt
 import com.pofuduk.app.notifications.NotificationState
 import com.pofuduk.app.ui.theme.LocalPalette
+import com.pofuduk.app.widget.WidgetUpdater
 import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.notification.MorningBriefingSettings
 import com.pofuduk.core.notification.NotificationCategory
@@ -191,6 +193,18 @@ fun SettingsDialog(
                     BriefingLength.entries.forEach { l -> Chip(l.turkishName, user.briefingLength == l) { viewModel.updatePreferences { it.copy(briefingLength = l) } } }
                 }
                 Note("Tarz yalnızca selamlamayı ve kapanışı değiştirir; hava bilgileri her zaman aynıdır. Fırtınada Pofuduk şaka yapmaz.")
+            }
+
+            Section("Ana ekran widget'ı") {
+                val widgets = remember { AppWidgetManager.getInstance(context) }
+                if (widgets?.isRequestPinAppWidgetSupported == true) {
+                    PillButton("Ana ekrana ekle", { widgets.requestPinAppWidget(WidgetUpdater.component(context), null, null) }, primary = false)
+                }
+                Note("Ana ekranda boş bir yere basılı tut, Widget'lar'a dokun ve Pofuduk'u seç. Menü adları telefona göre değişebilir.")
+                Note(
+                    "Widget, son kullandığın yerin havasını gösterir ve arka planda zaman zaman yeniler. Bunun için konumunu istemez; yerin " +
+                        "yaklaşık 1 km'ye yuvarlanmış koordinatını hava durumu servislerine gönderir.",
+                )
             }
 
             Section("Ses") {

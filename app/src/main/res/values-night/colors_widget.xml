@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home screen widget: copied from Theme.kt (dark palette, backgroundGradient). WidgetCheckActivity (debug builds) compares them. -->
+<resources>
+    <color name="widget_ink">#FFF2F2FF</color>
+    <color name="widget_ink_secondary">#FFC7CCE6</color>
+    <color name="widget_bubble">#F521243B</color>
+    <color name="widget_panel">#D1292B45</color>
+    <color name="widget_sunny_top">#FF292E61</color>
+    <color name="widget_sunny_bottom">#FF5C426B</color>
+    <color name="widget_rainy_top">#FF1A2442</color>
+    <color name="widget_rainy_bottom">#FF2E3D61</color>
+    <color name="widget_stormy_top">#FF141429</color>
+    <color name="widget_stormy_bottom">#FF382E52</color>
+    <color name="widget_snowy_top">#FF242E4D</color>
+    <color name="widget_snowy_bottom">#FF424D70</color>
+    <color name="widget_cloudy_top">#FF24263D</color>
+    <color name="widget_cloudy_bottom">#FF3D405C</color>
+    <color name="widget_windy_top">#FF1A2E42</color>
+    <color name="widget_windy_bottom">#FF334D61</color>
+</resources>

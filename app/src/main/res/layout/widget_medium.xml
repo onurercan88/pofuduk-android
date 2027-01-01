@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4x2: Pofuduk with degrees and condition on the left; place, bubble and hours on the right; data time and sources below. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="noHideDescendants"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <!-- The shares of both columns: WidgetPlan.MEDIUM_LEFT. -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="31"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
+                <ImageView
+                    android:id="@+id/widget_pofuduk"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="@null" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/widget_degrees"
+                style="@style/WidgetText.Degrees"
+                android:textSize="30sp" />
+
+            <TextView
+                android:id="@+id/widget_condition"
+                style="@style/WidgetText.Small"
+                android:gravity="center_horizontal"
+                android:maxLines="2" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="4dp"
+            android:layout_weight="69"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/widget_place"
+                    style="@style/WidgetText.Strong"
+                    android:layout_width="0dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/widget_range"
+                    style="@style/WidgetText.Small"
+                    android:layout_marginStart="6dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/widget_tail"
+                    android:layout_width="6dp"
+                    android:layout_height="12dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/widget_tail_left" />
+
+                <TextView
+                    android:id="@+id/widget_sentence"
+                    style="@style/WidgetText.Sentence"
+                    android:layout_width="0dp"
+                    android:layout_weight="1" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/widget_hours"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/widget_panel"
+                android:orientation="horizontal"
+                android:paddingVertical="4dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Its own line when the sources do not fit beside it. -->
+    <TextView
+        android:id="@+id/widget_data_above"
+        style="@style/WidgetText.Small"
+        android:layout_marginTop="4dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_data"
+            style="@style/WidgetText.Small"
+            android:layout_width="0dp"
+            android:layout_marginTop="4dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/widget_sources"
+            style="@style/WidgetText.Small"
+            android:layout_gravity="bottom" />
+    </LinearLayout>
+</LinearLayout>

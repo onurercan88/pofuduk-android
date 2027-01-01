@@ -59,6 +59,13 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- The home screen widget. -->
+        <receiver android:name=".widget.PofudukWidget" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/pofuduk_widget_info" />
+        </receiver>
         <!-- "Pofuduk'tan Video Gönder": lets the app the user picks read the one video they share. -->
         <provider
             android:name="androidx.core.content.FileProvider"

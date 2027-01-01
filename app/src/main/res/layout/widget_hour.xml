@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One of the next hours on the medium widget. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/widget_hour_label"
+        style="@style/WidgetText.Small" />
+
+    <ImageView
+        android:id="@+id/widget_hour_icon"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_marginVertical="1dp"
+        android:contentDescription="@null" />
+
+    <TextView
+        android:id="@+id/widget_hour_degrees"
+        style="@style/WidgetText.Strong"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/widget_hour_chance"
+        style="@style/WidgetText.Small" />
+</LinearLayout>

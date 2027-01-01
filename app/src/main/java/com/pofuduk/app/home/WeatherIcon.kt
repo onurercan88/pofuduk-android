@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import com.pofuduk.app.ui.theme.LocalPalette
+import com.pofuduk.app.ui.theme.PofudukPalette
 import com.pofuduk.core.model.DailyForecast
 import com.pofuduk.core.model.WeatherCondition
 import com.pofuduk.core.util.isSameDay
@@ -33,61 +34,64 @@ import kotlin.math.sin
 @Composable
 fun WeatherIcon(condition: WeatherCondition, night: Boolean, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
+    Canvas(modifier) { drawWeatherIcon(condition, night, palette) }
+}
+
+/** The symbol itself, as wide as the drawing area (the widget draws it into a picture). */
+internal fun DrawScope.drawWeatherIcon(condition: WeatherCondition, night: Boolean, palette: PofudukPalette) {
     val sun = Color(0xFFFFB627)
     val moon = if (palette.isDark) Color(0xFFF3E9B5) else Color(0xFFB9A64A)
     val cloud = if (palette.isDark) Color(0xFFE4E6F5) else Color(0xFF9AA0C3)
     val drop = palette.accent
     val bolt = Color(0xFFFFB627)
-    Canvas(modifier) {
-        val w = size.width
-        when (condition) {
-            WeatherCondition.CLEAR -> if (night) drawMoon(center, w * 0.32f, moon) else drawSun(center, w * 0.22f, sun)
-            WeatherCondition.PARTLY_CLOUDY -> {
-                if (night) drawMoon(Offset(w * 0.64f, w * 0.34f), w * 0.22f, moon) else drawSun(Offset(w * 0.64f, w * 0.34f), w * 0.15f, sun)
-                drawCloud(Offset(w * 0.44f, w * 0.62f), w * 0.78f, cloud)
+    val w = size.width
+    when (condition) {
+        WeatherCondition.CLEAR -> if (night) drawMoon(center, w * 0.32f, moon) else drawSun(center, w * 0.22f, sun)
+        WeatherCondition.PARTLY_CLOUDY -> {
+            if (night) drawMoon(Offset(w * 0.64f, w * 0.34f), w * 0.22f, moon) else drawSun(Offset(w * 0.64f, w * 0.34f), w * 0.15f, sun)
+            drawCloud(Offset(w * 0.44f, w * 0.62f), w * 0.78f, cloud)
+        }
+        WeatherCondition.CLOUDY -> drawCloud(Offset(w * 0.5f, w * 0.52f), w * 0.92f, cloud)
+        WeatherCondition.FOG -> {
+            drawCloud(Offset(w * 0.5f, w * 0.38f), w * 0.8f, cloud)
+            for (i in 0..1) {
+                val y = w * (0.72f + i * 0.16f)
+                drawLine(cloud, Offset(w * 0.12f, y), Offset(w * 0.88f, y), w * 0.07f, StrokeCap.Round)
             }
-            WeatherCondition.CLOUDY -> drawCloud(Offset(w * 0.5f, w * 0.52f), w * 0.92f, cloud)
-            WeatherCondition.FOG -> {
-                drawCloud(Offset(w * 0.5f, w * 0.38f), w * 0.8f, cloud)
-                for (i in 0..1) {
-                    val y = w * (0.72f + i * 0.16f)
-                    drawLine(cloud, Offset(w * 0.12f, y), Offset(w * 0.88f, y), w * 0.07f, StrokeCap.Round)
-                }
+        }
+        WeatherCondition.DRIZZLE -> { drawCloud(Offset(w * 0.5f, w * 0.38f), w * 0.86f, cloud); drawDrops(2, 0.12f, drop) }
+        WeatherCondition.RAIN -> { drawCloud(Offset(w * 0.5f, w * 0.38f), w * 0.86f, cloud); drawDrops(3, 0.18f, drop) }
+        WeatherCondition.HEAVY_RAIN -> { drawCloud(Offset(w * 0.5f, w * 0.36f), w * 0.9f, cloud); drawDrops(4, 0.26f, drop) }
+        WeatherCondition.THUNDERSTORM -> {
+            drawCloud(Offset(w * 0.5f, w * 0.36f), w * 0.9f, cloud)
+            val p = Path().apply {
+                moveTo(w * 0.56f, w * 0.55f); lineTo(w * 0.40f, w * 0.78f); lineTo(w * 0.52f, w * 0.78f)
+                lineTo(w * 0.44f, w * 0.98f); lineTo(w * 0.66f, w * 0.70f); lineTo(w * 0.54f, w * 0.70f); close()
             }
-            WeatherCondition.DRIZZLE -> { drawCloud(Offset(w * 0.5f, w * 0.38f), w * 0.86f, cloud); drawDrops(2, 0.12f, drop) }
-            WeatherCondition.RAIN -> { drawCloud(Offset(w * 0.5f, w * 0.38f), w * 0.86f, cloud); drawDrops(3, 0.18f, drop) }
-            WeatherCondition.HEAVY_RAIN -> { drawCloud(Offset(w * 0.5f, w * 0.36f), w * 0.9f, cloud); drawDrops(4, 0.26f, drop) }
-            WeatherCondition.THUNDERSTORM -> {
-                drawCloud(Offset(w * 0.5f, w * 0.36f), w * 0.9f, cloud)
+            drawPath(p, bolt)
+        }
+        WeatherCondition.SNOW -> { drawCloud(Offset(w * 0.5f, w * 0.38f), w * 0.86f, cloud); drawFlakes(listOf(0.3f, 0.5f, 0.7f), drop) }
+        WeatherCondition.SLEET -> {
+            drawCloud(Offset(w * 0.5f, w * 0.38f), w * 0.86f, cloud)
+            drawLine(drop, Offset(w * 0.36f, w * 0.68f), Offset(w * 0.31f, w * 0.88f), w * 0.07f, StrokeCap.Round)
+            drawFlakes(listOf(0.62f), drop)
+        }
+        WeatherCondition.HAIL -> {
+            // Cloud with a few round stones, the way snow has flakes.
+            drawCloud(Offset(w * 0.5f, w * 0.36f), w * 0.9f, cloud)
+            listOf(0.32f to 0.72f, 0.52f to 0.86f, 0.70f to 0.70f).forEach { (x, y) ->
+                drawCircle(drop, w * 0.065f, Offset(w * x, w * y))
+            }
+        }
+        WeatherCondition.WINDY -> {
+            val stroke = Stroke(w * 0.07f, cap = StrokeCap.Round)
+            listOf(0.3f to 0.7f, 0.5f to 0.9f, 0.7f to 0.6f).forEach { (y, len) ->
                 val p = Path().apply {
-                    moveTo(w * 0.56f, w * 0.55f); lineTo(w * 0.40f, w * 0.78f); lineTo(w * 0.52f, w * 0.78f)
-                    lineTo(w * 0.44f, w * 0.98f); lineTo(w * 0.66f, w * 0.70f); lineTo(w * 0.54f, w * 0.70f); close()
+                    moveTo(w * 0.1f, w * y)
+                    lineTo(w * len, w * y)
+                    quadraticTo(w * (len + 0.12f), w * (y - 0.02f), w * (len + 0.08f), w * (y - 0.12f))
                 }
-                drawPath(p, bolt)
-            }
-            WeatherCondition.SNOW -> { drawCloud(Offset(w * 0.5f, w * 0.38f), w * 0.86f, cloud); drawFlakes(listOf(0.3f, 0.5f, 0.7f), drop) }
-            WeatherCondition.SLEET -> {
-                drawCloud(Offset(w * 0.5f, w * 0.38f), w * 0.86f, cloud)
-                drawLine(drop, Offset(w * 0.36f, w * 0.68f), Offset(w * 0.31f, w * 0.88f), w * 0.07f, StrokeCap.Round)
-                drawFlakes(listOf(0.62f), drop)
-            }
-            WeatherCondition.HAIL -> {
-                // Cloud with a few round stones, the way snow has flakes.
-                drawCloud(Offset(w * 0.5f, w * 0.36f), w * 0.9f, cloud)
-                listOf(0.32f to 0.72f, 0.52f to 0.86f, 0.70f to 0.70f).forEach { (x, y) ->
-                    drawCircle(drop, w * 0.065f, Offset(w * x, w * y))
-                }
-            }
-            WeatherCondition.WINDY -> {
-                val stroke = Stroke(w * 0.07f, cap = StrokeCap.Round)
-                listOf(0.3f to 0.7f, 0.5f to 0.9f, 0.7f to 0.6f).forEach { (y, len) ->
-                    val p = Path().apply {
-                        moveTo(w * 0.1f, w * y)
-                        lineTo(w * len, w * y)
-                        quadraticTo(w * (len + 0.12f), w * (y - 0.02f), w * (len + 0.08f), w * (y - 0.12f))
-                    }
-                    drawPath(p, cloud, style = stroke)
-                }
+                drawPath(p, cloud, style = stroke)
             }
         }
     }

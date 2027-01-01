@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home screen widget: copied from Theme.kt (light palette, backgroundGradient). WidgetCheckActivity (debug builds) compares them. -->
+<resources>
+    <color name="widget_ink">#FF2B3054</color>
+    <!-- Small lines on the sky: by day the ink itself, the app's secondary ink is too pale on most skies. -->
+    <color name="widget_ink_secondary">#FF2B3054</color>
+    <color name="widget_bubble">#F0FFFFFF</color>
+    <color name="widget_panel">#B8FFFFFF</color>
+    <!-- The night sky is dark on a light phone, too. -->
+    <color name="widget_bubble_night">#F521243B</color>
+    <color name="widget_panel_night">#D1292B45</color>
+    <color name="widget_sunny_top">#FFFFE3B3</color>
+    <color name="widget_sunny_bottom">#FFCCE0FF</color>
+    <color name="widget_rainy_top">#FFBDD1F2</color>
+    <color name="widget_rainy_bottom">#FFDBE0F7</color>
+    <color name="widget_stormy_top">#FF949CBF</color>
+    <color name="widget_stormy_bottom">#FFC2BDDB</color>
+    <color name="widget_snowy_top">#FFE0F0FF</color>
+    <color name="widget_snowy_bottom">#FFF7F7FF</color>
+    <color name="widget_cloudy_top">#FFD6DBF0</color>
+    <color name="widget_cloudy_bottom">#FFF0EBF7</color>
+    <color name="widget_windy_top">#FFC2EBF0</color>
+    <color name="widget_windy_bottom">#FFE0E6FF</color>
+    <color name="widget_night_top">#FF0F122E</color>
+    <color name="widget_night_bottom">#FF2E295C</color>
+</resources>

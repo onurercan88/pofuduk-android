@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Points from the bubble at Pofuduk. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="12dp"
+    android:height="6dp"
+    android:viewportWidth="12"
+    android:viewportHeight="6">
+    <path android:fillColor="@color/widget_bubble" android:pathData="M0,6 L5,0.8 Q6,0 7,0.8 L12,6 Z" />
+</vector>

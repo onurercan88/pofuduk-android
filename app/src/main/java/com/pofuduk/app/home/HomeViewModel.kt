@@ -8,6 +8,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pofuduk.app.AppClock
@@ -41,6 +42,7 @@ import com.pofuduk.core.longrange.LongRangeNarration
 import com.pofuduk.core.conversation.TravelWeatherService
 import com.pofuduk.core.conversation.WeatherQueryService
 import com.pofuduk.app.speech.VoiceOption
+import com.pofuduk.app.widget.WidgetUpdater
 import com.pofuduk.core.engine.TravelSummary
 import java.time.LocalDate
 import java.time.ZoneId
@@ -94,11 +96,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -326,8 +330,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         scope = viewModelScope,
         resolve = { location.resolve() },
         shownPlace = { _state.value.takeIf { it.loadState == LoadState.Loaded && it.demoScenario == null }?.snapshot?.place },
-        // Same place: only the badge goes away, a briefing being spoken goes on.
-        onSamePlace = { _ -> _state.update { s -> s.copy(snapshot = s.snapshot?.let { it.copy(place = it.place.copy(source = LocationSource.GPS)) }) } },
+        // Same place: only the badge goes away, here and on the widget; a briefing being spoken goes on.
+        onSamePlace = { _ ->
+            _state.update { s -> s.copy(snapshot = s.snapshot?.let { it.copy(place = it.place.copy(source = LocationSource.GPS)) }) }
+            _state.value.snapshot?.let { shown ->
+                viewModelScope.launch(Dispatchers.Default) {
+                    WidgetUpdater.publish(getApplication(), shown) { _state.value.snapshot?.place == shown.place }
+                }
+            }
+        },
         // The weather he was about to tell has not begun: he tells the one of the right place instead.
         onOtherPlace = { _ -> load(autoSpeak = isWeatherUnheard, isRetry = true) },
     )
@@ -343,12 +354,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     /** The forecast could have been tried again, but he was occupied: Android says only once that the connection is back. */
     private var recoveryWaits = false
 
+    /** The old forecast could have been loaded again, but he was occupied: made up for as soon as he is free. */
+    private var staleReloadWaits = false
+
+    /** It was tried without success: once more when the connection is back. */
+    private var staleReloadFailed = false
+
     /** Quick settings are often closed seconds before the connection is really there. */
     private val connection = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             viewModelScope.launch {
                 // Also said at every start: a load that is under way uses the connection by itself.
-                if (isOnScreen && _state.value.loadState is LoadState.Failed) recover()
+                if (isOnScreen && (_state.value.loadState is LoadState.Failed || staleReloadFailed)) recover()
             }
         }
     }
@@ -359,9 +376,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             .onFailure { Log.w(TAG, "no news about the connection: ${it.javaClass.simpleName}") }
         // Not Main.immediate: between two steps of one tap ("Şimdi değil", then his answer) he only seems to be free.
         viewModelScope.launch(Dispatchers.Main) {
-            combine(_state, adventure.state) { _, _ -> isOccupied() }.distinctUntilChanged().collect { occupied ->
+            combine(
+                _state, adventure.state, snapshotFlow { skyWorld != null || isOpeningSkyWorld }, clips?.state ?: flowOf(null),
+            ) { _, _, _, _ -> isOccupied() }.distinctUntilChanged().collect { occupied ->
                 // Only for what waited, so that a server that is down is not asked forever.
-                if (!occupied && recoveryWaits && isOnScreen) recover()
+                if (!occupied && isOnScreen) if (recoveryWaits) recover() else if (staleReloadWaits) reloadIfStale()
             }
         }
         realisticVoice?.usableListeners?.add(voiceListener)
@@ -376,15 +395,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     /**
      * [isRetry]: nobody asked for it (the location or the forecast was tried again), so it does not cut off a match being told,
      * and a failure is shown without a word ([failsSilently]). [isStart]: the app was just opened, in the morning he is still
-     * asleep then.
+     * asleep then. [keepsForecast]: a failure is not even shown, the old forecast stays ([reloadIfStale]).
      */
     private fun load(
         autoSpeak: Boolean, forceRefresh: Boolean = false, isRetry: Boolean = false, failsSilently: Boolean = isRetry,
-        isStart: Boolean = false,
+        isStart: Boolean = false, keepsForecast: Boolean = false,
     ) {
         loadJob?.cancel()
         locationRetry.cancel()
         recoveryWaits = false
+        staleReloadWaits = false
+        staleReloadFailed = false
         val goesOn = isRetry && holdsNarration && !isAboutHome
         if (!goesOn) {
             cancelNarration()
@@ -408,7 +429,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                 when (val r = location.resolve().also { Log.d(TAG, "location: ${System.currentTimeMillis() - started} ms") }) {
                     is LocationResolution.Resolved -> r.place
                     LocationResolution.NeedsPermissionExplanation -> return@launch enterNeedsLocation(LocationPrompt.Explanation)
-                    is LocationResolution.NeedsUserChoice -> return@launch enterNeedsLocation(LocationPrompt.Issue(r.issue))
+                    is LocationResolution.NeedsUserChoice -> {
+                        // No fix right now. A missing permission is the user's to decide, so that is shown.
+                        val isPassing = r.issue == LocationIssue.GPS_UNAVAILABLE || r.issue == LocationIssue.IP_UNAVAILABLE
+                        if (keepsForecast && isPassing && _state.value.snapshot != null) return@launch keepOldForecast()
+                        return@launch enterNeedsLocation(LocationPrompt.Issue(r.issue))
+                    }
                 }
             }
             _state.update { it.copy(homePlace = place) }
@@ -418,6 +444,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (keepsForecast && _state.value.snapshot != null) return@launch keepOldForecast()
                 val reason = ((e as? WeatherException)?.error ?: WeatherError.NETWORK).turkishExplanation
                 val briefing = personality.unavailableBriefing(reason)
                 weatherBriefing = briefing
@@ -448,7 +475,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             }
             weatherBriefing = briefing
             greetedAt = now.takeIf { morning }
-            if (demo == null) notifications.refresh(snapshot) // notifications are planned only from real forecasts
+            if (demo == null) {
+                notifications.refresh(snapshot) // notifications are planned only from real forecasts
+                launch(Dispatchers.Default) { WidgetUpdater.publish(getApplication(), snapshot) { isActive } } // the widget shows only those, too
+            }
             val before = _state.value
             _state.update {
                 it.copy(
@@ -468,6 +498,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                     aloud = !morning || notifications.state.value.morning.speaksAutomatically,
                 )
             }
+        }
+    }
+
+    /** The quiet reload brought nothing: the forecast of before stays, marked as old, and he says nothing. */
+    private fun keepOldForecast() {
+        staleReloadFailed = true
+        val told = weatherBriefing
+        _state.update {
+            val kept = it.copy(homePlace = it.snapshot?.place, loadState = LoadState.Loaded, isRefreshing = false)
+            // "Tekrar dinle" during the load goes on: its words are still right.
+            if (told == null || it.track.isActive || it.isPreparingSpeech) kept else kept.showing(told.withoutRepeatedIntroduction())
         }
     }
 
@@ -594,8 +635,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     }
 
     /**
-     * Back from system settings (permissions may have changed), reopened in the morning (daily greeting) or with the
-     * last known place on screen (the device fix is tried again).
+     * Back from system settings (permissions may have changed), reopened in the morning (daily greeting), with an old
+     * forecast (quietly loaded again) or with the last known place on screen (the device fix is tried again).
      */
     fun onResume() {
         notifications.refreshPermission()
@@ -606,13 +647,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         clips?.renewIfOld()
         if (!isClipScreenOpen) prepareVoice() // a quiz or a game goes on with it, too
         // Nothing starts talking over a quiz, the game, a video or the rain map.
-        if (current.showQuiz || current.showRainMap || skyWorld != null || adventure.stage.isPanelOpen || isClipScreenOpen) return
+        if (current.showQuiz || current.showRainMap || skyWorld != null || adventure.stage.isPanelOpen || isClipScreenOpen) {
+            reloadIfStale() // he is occupied: only remembered
+            return
+        }
         // A better voice may have been downloaded in the TTS engine meanwhile: re-pick (cheap, no speech).
         if (current.preferences.voiceName == null && !current.isSpeaking) speech.setVoice(null)
         val zone = current.snapshot?.place?.timeZone
         if (current.loadState == LoadState.Loaded && current.demoScenario == null && zone != null && notifications.shouldGreet(zone)) {
             load(autoSpeak = true)
             return
+        }
+        // Looks for the place again too, so it comes before the last known one.
+        if (current.loadState == LoadState.Loaded && current.demoScenario == null && current.isStale) {
+            reloadIfStale()
+            if (!staleReloadWaits) return
         }
         if (current.loadState == LoadState.Loaded && current.demoScenario == null && current.isLastKnownLocation) {
             locationRetry.retryNow() // the badge says the last fix failed: coming back is a good moment to try again
@@ -622,11 +671,25 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     }
 
     /**
-     * Without a forecast on screen: loads again when what was missing may be back, the connection or the location. Called
+     * Kept in memory for hours: quietly a new forecast, as the widget's "Dokun, bakayım." promises. Only the greeting of the
+     * morning is spoken, when it is still due (the app was opened behind the rain map, for example).
+     */
+    private fun reloadIfStale() {
+        val s = _state.value
+        val zone = s.snapshot?.place?.timeZone ?: return
+        if (!isOnScreen || s.demoScenario != null || s.loadState != LoadState.Loaded || !s.isStale) return
+        staleReloadWaits = isOccupied()
+        if (!staleReloadWaits) load(autoSpeak = notifications.shouldGreet(zone), isRetry = true, keepsForecast = true)
+    }
+
+    /**
+     * Without a forecast on screen, or with an old one that could not be replaced ([staleReloadFailed]): loads again when
+     * what was missing may be back, the connection or the location. Called
      * when the user returns to the app, when the [connection] is back, and when only the window was covered: quick settings do
      * not pause the app. Closing a dialog comes here too, so nothing happens in any other state.
      */
     fun recover() {
+        if (staleReloadFailed) return reloadIfStale()
         val s = _state.value.loadState
         val canLocate = s is LoadState.NeedsLocation && s.prompt is LocationPrompt.Issue &&
             location.permission == LocationPermission.AUTHORIZED
@@ -1185,6 +1248,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             )
         }
         viewModelScope.launch {
+            withContext(Dispatchers.Default) { WidgetUpdater.clear(getApplication()) }
             graph.cache.removeAll()
             graph.longRange.removeAll()
             load(autoSpeak = false, forceRefresh = true)

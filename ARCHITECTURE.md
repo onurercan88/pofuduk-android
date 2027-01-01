@@ -17,6 +17,7 @@ core/      Pure Kotlin/JVM library (no Android imports). Port of iOS PofudukCore
   store/          KeyValueStore (Android: SharedPreferences adapter, tests: in memory)
   mock/           MockWeatherData — previews, tests, labelled demo mode only
   clip/           Videos to share: what he says (WeatherClipEngine), the typed names (ClipName: letters only, no swear words, never saved) and when (ClipTimeline); always Open-Meteo's forecast
+  widget/         The home screen widget: stored forecast, content per moment, sentences, timeline
   minigame/       "Pofuduk'un Hava Macerası": rules, engine, spawner, score, controller, synthesized sounds
 app/       Android app (Jetpack Compose, single activity, MVVM)
   speech/         SpeechService — TextToSpeech tr-TR adapter; SpokenSound — audio focus and headphones; RealisticVoice — the optional model voice (LiteRT, module voice-runtime)
@@ -68,6 +69,21 @@ HomeViewModel ──► (Phase 1: MockWeatherData | Phase A2: CachedWeatherRepos
       ├──► ClothingRecommendationEngine
       └──► SpeechService.speak(sentences) ──callbacks──► SubtitleTrack + SpokenWordCue (lip sync)
 ```
+
+## Home screen widget (port of iOS, 2027-01-01)
+```
+App after a live load, RefreshWorker ─► WidgetForecast (trimmed snapshot, place ~1 km) ─► WidgetForecastStore
+WidgetForecastStore + clock ─► WidgetContent (texts, look, hours) ─► RemoteViews; alarm for the first of WidgetTimeline.changes
+```
+- Everything shown is worked out in `core/widget` (tested, same texts as iOS) from **one stored forecast and the clock**. Until `expiresAt` it is the reading; afterwards each full hour shows that hour of the stored forecast ("16.00 tahmini"). Only a reading may say "var" or "yağıyor". The day and time of the data always stand on the widget, because Android can leave a frozen picture on the screen.
+- **Age limit 12 hours (`WidgetForecast.MAX_AGE_SECONDS`), not the app's 6, on purpose:** the 6 hours of `CachedWeatherRepository` judge an old *reading*; the widget shows the forecast made *for this hour*. With 6 hours a phone left alone at night would show him asleep at 07.00, the most important look of the day. After 12 hours, or when the stored hours end, he sleeps and no weather is shown.
+- Refresh: due after 110 minutes (`WidgetRefresh.INTERVAL_SECONDS`, the lever for the request limits; the worker runs hourly with some drift). The widget never asks for the location.
+- `WidgetForecast.toStore` / `shouldReplace`: another place (~1 km square) always, the same one only with newer data or with a second opinion the stored one lacks (an offline cache copy has none of its rain); otherwise only the place's label is taken over. Demo data is never stored.
+- App side (`app/widget`, RemoteViews, no Glance): `PofudukWidget` (receiver) → `WidgetUpdater` (stores, draws every widget, sets the alarm; one lock, so "Verilerimi sil" cannot be undone by a load under way) → `WidgetRenderer`. The launcher draws the widget in its own process, so `WidgetPlan` measures the texts here first: text sizes in pixels and, without room, a fixed order of what goes (chance of rain, hours, long sentence). Degrees, time of the data and sources always stay.
+- Sizes: Android 12+ gets one picture per size the launcher names plus five standard ones; before that one for upright and one for sideways. Every update puts the content newly into `widget_frame`: launchers reuse the old views otherwise and would keep colours and text sizes of another look.
+- Light and dark come from resources (`values-night`), so the switch needs no update; only the night sky sets its colours itself. A new font size arrives with the next update (at most an hour). The character and the icons are bitmaps from the app's own Canvas code, one for light and one for dark.
+- Hour change: `AlarmManager.setWindow` with `RTC`, no wake-up, no exact alarm. `RefreshWorker` runs for notifications **or** a placed widget. Coming back to the app with an expired forecast reloads quietly (`HomeViewModel.reloadIfStale`; behind an open screen once that is closed; on failure the old forecast stays), because the widget opens an app that is still in memory. Its tap sends exactly the launcher's intent: with a package in it, Android 8–13 would open a second activity.
+- Check after a change: `adb shell am start -n com.pofuduk.app/.widget.WidgetCheckActivity` (debug build) draws all contents in all sizes and font sizes, light and dark, to `Android/data/com.pofuduk.app/files/widget-check` and logs cut texts (tag `WidgetCheck`). Its `preview.webp` is `drawable-nodpi/widget_preview.webp`.
 
 ## Conversation: outlook questions and other places (port of iOS, 2026-12-15)
 - "Kar ne zaman yağacak?", "Ne zaman güneşli günler olacak?" (no day named) are answered by `WeatherOutlookEngine`

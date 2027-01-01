@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only: allow plain HTTP to a local proxy (`wrangler dev` + `adb reverse tcp:8787 tcp:8787`), VoiceCheckActivity and ClipCheckActivity. -->
+<!-- Debug builds only: allow plain HTTP to a local proxy (`wrangler dev` + `adb reverse tcp:8787 tcp:8787`), VoiceCheckActivity, ClipCheckActivity and WidgetCheckActivity. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:networkSecurityConfig="@xml/network_security_config_debug">
         <activity android:name=".speech.VoiceCheckActivity" android:exported="true" />
         <activity android:name=".share.ClipCheckActivity" android:exported="true" />
+        <activity android:name=".widget.WidgetCheckActivity" android:exported="true" />
     </application>
 </manifest>

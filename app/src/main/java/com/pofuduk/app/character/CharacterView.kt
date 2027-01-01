@@ -40,7 +40,7 @@ import com.pofuduk.core.model.CharacterMood
 import kotlin.math.min
 
 /** A frozen moment with open eyes, for "remove animations" (Reduce Motion) and still renders. */
-private const val STILL_TIME = 1.0
+internal const val STILL_TIME = 1.0
 
 /** True when the user turned animations off (Settings › Accessibility › Remove animations). */
 @Composable
