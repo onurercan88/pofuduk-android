@@ -80,6 +80,11 @@ data class WidgetContent internal constructor(
     val hours: List<WidgetHour> = emptyList(),
     /** When the forecast was fetched, always with the day: "Cum 14.30". */
     val dataTime: String? = null,
+    /**
+     * The same in the small widget: "Veri 14.30". Without the first word it was taken for a clock that stands still. The day has
+     * no room, and nothing is drawn for longer than [WidgetForecast.MAX_AGE_SECONDS], so the hour alone is clear.
+     */
+    val smallDataLine: String? = null,
     /** "16.00 tahmini", only in the forecast state. */
     val forecastNote: String? = null,
     val sources: List<WidgetSource> = emptyList(),
@@ -166,6 +171,7 @@ data class WidgetContent internal constructor(
                 longSentence = said.long,
                 hours = hours(snapshot, zone, at),
                 dataTime = "${shortWeekdays[snapshot.retrievedAt.foundationWeekday(zone) - 1]} $clock",
+                smallDataLine = "Veri $clock",
                 forecastNote = hourNote,
                 sources = sources,
                 accessibilityLabel = listOfNotNull("Pofuduk", place.displayName, note).joinToString(". ") + ". " +

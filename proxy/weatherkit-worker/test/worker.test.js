@@ -96,8 +96,8 @@ test("same ~1 km cell is served from memory cache", async () => {
   const second = await handle(get(`/v1/weather?lat=41.012&lon=28.951&tz=Europe/Istanbul&start=${START}`), env(), ctx, () => NOW + 60_000);
   assert.equal(second.headers.get("x-cache"), "memory");
   assert.equal(calls.length, 1);
-  await handle(get(weatherPath), env(), ctx, () => NOW + 31 * 60_000);
-  assert.equal(calls.length, 2, "expires after 30 minutes");
+  await handle(get(weatherPath), env(), ctx, () => NOW + 10 * 60_000);
+  assert.equal(calls.length, 2, "gone when the app asks again after 10 minutes");
 });
 
 test("rejects invalid input before calling Apple", async () => {

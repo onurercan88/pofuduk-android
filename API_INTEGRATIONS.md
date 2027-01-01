@@ -33,7 +33,7 @@ named snow (now if its reading is ≤ 30 min old, the hours and days up to the e
   their stamp; temperature, feels-like, wind speed and the sky/fog codes are the instant of the stamp. The app's hours START at
   their stamp, so the former come from the next stamp; an hour without one is left out. A day whose hours are all there gets its
   sum, chance and code from them (the source's daily values run from 23:00 to 23:00).
-- Cache: 30 min lifetime; offline fallback to a cache younger than 6 h, always labelled stale.
+- Cache: 30 min lifetime, but opening the app asks for a newer one from 10 min on (`renewedSnapshot`); offline fallback to a cache younger than 6 h, always labelled stale.
 
 ## Open-Meteo ensemble API — long range (2026-12-02)
 - `core/longrange/`: `OpenMeteoEnsembleProvider` (`ncep_gefs05`, 31 GEFS members, 16 days) is the main source and

@@ -81,6 +81,7 @@ import com.pofuduk.core.model.WeatherSnapshot
 import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.provider.WeatherError
 import com.pofuduk.core.provider.WeatherException
+import com.pofuduk.core.provider.renewedSnapshot
 import com.pofuduk.core.quiz.QuizController
 import com.pofuduk.core.skyworld.SkyWorldTexts
 import com.pofuduk.core.speech.PlaybackStatus
@@ -205,6 +206,9 @@ data class HomeUiState(
     val currentPlace: Place? get() = snapshot?.place ?: homePlace
 
     val isStale: Boolean get() = snapshot?.isStale(AppClock.now()) == true
+
+    /** Not marked as old yet, but coming back to the app brings a newer one. */
+    val isWorthRenewing: Boolean get() = snapshot?.isWorthRenewing(AppClock.now()) == true
 
     /** The device couldn't get a fix; the last GPS place (≤ 12 h) is shown. Pull to refresh tries again. */
     val isLastKnownLocation: Boolean get() = snapshot?.place?.source == LocationSource.LAST_KNOWN
@@ -395,7 +399,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     /**
      * [isRetry]: nobody asked for it (the location or the forecast was tried again), so it does not cut off a match being told,
      * and a failure is shown without a word ([failsSilently]). [isStart]: the app was just opened, in the morning he is still
-     * asleep then. [keepsForecast]: a failure is not even shown, the old forecast stays ([reloadIfStale]).
+     * asleep then. [keepsForecast]: a failure is not even shown, the old forecast stays, and so does the answer in the bubble
+     * ([reloadIfStale]).
      */
     private fun load(
         autoSpeak: Boolean, forceRefresh: Boolean = false, isRetry: Boolean = false, failsSilently: Boolean = isRetry,
@@ -406,7 +411,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         recoveryWaits = false
         staleReloadWaits = false
         staleReloadFailed = false
-        val goesOn = isRetry && holdsNarration && !isAboutHome
+        val goesOn = isRetry && holdsNarration && (!isAboutHome || keepsForecast && !autoSpeak)
         if (!goesOn) {
             cancelNarration()
             speech.stop()
@@ -426,21 +431,26 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             val place: Place = if (demo != null) {
                 MockWeatherData.istanbul
             } else {
-                when (val r = location.resolve().also { Log.d(TAG, "location: ${System.currentTimeMillis() - started} ms") }) {
+                val r = location.resolve().also { Log.d(TAG, "location: ${System.currentTimeMillis() - started} ms") }
+                val shown = _state.value
+                val keeps = keepsForecast && shown.snapshot != null
+                when (r) {
                     is LocationResolution.Resolved -> r.place
-                    LocationResolution.NeedsPermissionExplanation -> return@launch enterNeedsLocation(LocationPrompt.Explanation)
+                    LocationResolution.NeedsPermissionExplanation ->
+                        return@launch if (keeps && !shown.isStale) keepOldForecast() else enterNeedsLocation(LocationPrompt.Explanation)
                     is LocationResolution.NeedsUserChoice -> {
-                        // No fix right now. A missing permission is the user's to decide, so that is shown.
+                        // No fix right now. A missing permission is the user's to decide, so that is shown once the forecast is old.
                         val isPassing = r.issue == LocationIssue.GPS_UNAVAILABLE || r.issue == LocationIssue.IP_UNAVAILABLE
-                        if (keepsForecast && isPassing && _state.value.snapshot != null) return@launch keepOldForecast()
+                        if (keeps && (isPassing || !shown.isStale)) return@launch keepOldForecast()
                         return@launch enterNeedsLocation(LocationPrompt.Issue(r.issue))
                     }
                 }
             }
             _state.update { it.copy(homePlace = place) }
             val now = AppClock.now()
-            val snapshot = try {
-                if (demo != null) MockWeatherData.snapshot(demo, now, place) else repository.snapshot(place, forceRefresh)
+            val loaded = try {
+                if (demo != null) MockWeatherData.snapshot(demo, now, place)
+                else repository.renewedSnapshot(place, forceRefresh, now, patienceMillis = if (keepsForecast) null else 5_000)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -458,6 +468,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                 }
                 return@launch
             }
+            val kept = if (keepsForecast) _state.value.snapshot?.keptInsteadOf(loaded) else null
+            staleReloadFailed = kept != null
+            val snapshot = kept ?: loaded
             Log.d(TAG, "forecast ready: ${System.currentTimeMillis() - started} ms (${snapshot.source})")
             val analysis = summary.analyze(snapshot, now)
             val clothing = clothingEngine.recommend(snapshot, now = now)
@@ -501,7 +514,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         }
     }
 
-    /** The quiet reload brought nothing: the forecast of before stays, marked as old, and he says nothing. */
+    /** The quiet reload brought nothing: the forecast of before stays, marked as old once it is, and he says nothing. */
     private fun keepOldForecast() {
         staleReloadFailed = true
         val told = weatherBriefing
@@ -659,7 +672,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
             return
         }
         // Looks for the place again too, so it comes before the last known one.
-        if (current.loadState == LoadState.Loaded && current.demoScenario == null && current.isStale) {
+        if (current.loadState == LoadState.Loaded && current.demoScenario == null && current.isWorthRenewing) {
             reloadIfStale()
             if (!staleReloadWaits) return
         }
@@ -671,14 +684,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     }
 
     /**
-     * Kept in memory for hours: quietly a new forecast, as the widget's "Dokun, bakayım." promises. Only the greeting of the
+     * Opened again with the forecast of before: quietly a new one, as the widget's "Dokun, bakayım." promises. Only the greeting of the
      * morning is spoken, when it is still due (the app was opened behind the rain map, for example).
      */
     private fun reloadIfStale() {
         val s = _state.value
         val zone = s.snapshot?.place?.timeZone ?: return
-        if (!isOnScreen || s.demoScenario != null || s.loadState != LoadState.Loaded || !s.isStale) return
-        staleReloadWaits = isOccupied()
+        if (!isOnScreen || s.demoScenario != null || s.loadState != LoadState.Loaded || !s.isWorthRenewing) return
+        staleReloadWaits = isBusy(countsPausedAnswer = false) || s.isPreparingSpeech
         if (!staleReloadWaits) load(autoSpeak = notifications.shouldGreet(zone), isRetry = true, keepsForecast = true)
     }
 
@@ -720,12 +733,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
      */
     private fun isOccupied(): Boolean = isBusy() || _state.value.isPreparingSpeech
 
-    /** The same, apart from words that are about to begin. */
-    private fun isBusy(): Boolean = with(_state.value) {
+    /**
+     * The same, apart from words that are about to begin. An answer that waits for "Devam et" does not hold up the quiet reload
+     * (not [countsPausedAnswer]): it stays in the bubble as it is.
+     */
+    private fun isBusy(countsPausedAnswer: Boolean = true): Boolean = with(_state.value) {
         loadState == LoadState.Loading || showSettings || showLocationPicker || showQuiz || showClothing || showTravel ||
             showRainMap || showMatchDay || showLongRange || isClipScreenOpen || skyWorld != null || isOpeningSkyWorld ||
             adventure.stage != WeatherAdventureStage.NORMAL_HOME || isListening || isThinking ||
-            isSpeaking || holdsNarration && (track.isActive || pendingParts.isNotEmpty())
+            isSpeaking || holdsNarration && (track.isActive || pendingParts.isNotEmpty()) &&
+            (countsPausedAnswer || track.status != PlaybackStatus.PAUSED)
     }
 
     /**

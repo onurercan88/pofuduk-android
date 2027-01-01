@@ -3,6 +3,7 @@
 package com.pofuduk.core.model
 
 import com.pofuduk.core.util.InstantSerializer
+import com.pofuduk.core.util.secondsSince
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import java.time.Instant
@@ -144,9 +145,27 @@ data class WeatherSnapshot(
 ) {
     fun isStale(at: Instant): Boolean = !at.isBefore(expiresAt)
 
+    /** Opening the app looks for a newer forecast, although this one may still be current for a while. */
+    fun isWorthRenewing(at: Instant): Boolean = isStale(at) || at.secondsSince(retrievedAt) >= RENEWAL_AGE_SECONDS
+
+    /**
+     * A renewal that failed brings the saved copy of this forecast, without the rain that a second forecast added to it: then this
+     * one stays, at the place just found (a fix that failed this time does not count). Null if [loaded] is newer or for another place.
+     */
+    fun keptInsteadOf(loaded: WeatherSnapshot): WeatherSnapshot? {
+        val isSamePlace = LocationPreference.coarsened(loaded.place).coordinate == LocationPreference.coarsened(place).coordinate
+        if (loaded.retrievedAt.isAfter(retrievedAt) || !isSamePlace) return null
+        return if (loaded.place.source == LocationSource.LAST_KNOWN) this else copy(place = loaded.place)
+    }
+
     /** The hour that holds [now], then the ones after it (iOS `upcomingHours`). Not every zone starts its hours where the source does. */
     fun upcomingHours(now: Instant, count: Int = 12): List<HourlyForecast> =
         hourly.filter { it.time.isAfter(now.minusSeconds(3600)) }.take(count)
 
     fun sorted(): WeatherSnapshot = copy(hourly = hourly.sortedBy { it.time }, daily = daily.sortedBy { it.date })
+
+    companion object {
+        /** From this age on a forecast [isWorthRenewing]. */
+        const val RENEWAL_AGE_SECONDS = 10 * 60L
+    }
 }

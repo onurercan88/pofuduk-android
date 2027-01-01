@@ -100,7 +100,7 @@ internal class WidgetPlan(
             val beside = width - bold.width(c.temperature.orEmpty(), degrees) - 6 * dp
             val isAbove = !hasWeather || strong.width(c.placeName, place * 0.9f) > beside
             place = strong.fitted(c.placeName, place, least = 10 * dp, width = if (isAbove) width else beside)
-            time = regular.fitted(c.dataTime.orEmpty(), time, least = 9 * dp, width = beside)
+            time = regular.fitted(c.smallDataLine.orEmpty(), time, least = 9 * dp, width = beside)
             val header = when {
                 !hasWeather -> strong.line(place)
                 isAbove -> strong.line(place) + max(regular.line(time), bold.line(degrees))
@@ -123,7 +123,7 @@ internal class WidgetPlan(
                 val small = sourcesSize(s)
                 val room = height - sourcesHeight(small) - 2 * dp
                 val place = strong.fitted(c.placeName, 12 * s * dp, least = 9 * dp, width = width)
-                val left = max(bold.width(c.temperature!!, degrees), regular.width(c.dataTime!!, time))
+                val left = max(bold.width(c.temperature!!, degrees), regular.width(c.smallDataLine!!, time))
                 val block = room - strong.line(place)
                 val fits = bold.line(degrees) + regular.line(time) <= block && min(width - left - 4 * dp, block) >= figure
                 return if (!fits) null else WidgetPlan(

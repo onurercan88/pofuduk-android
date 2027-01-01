@@ -28,6 +28,7 @@ class WidgetContentTest {
         assertNull(c.condition)
         assertNull(c.range)
         assertNull(c.dataTime)
+        assertNull(c.smallDataLine)
         assertNull(c.forecastNote)
         assertEquals("", c.conditionTitle)
         assertEquals(emptyList(), c.hours)
@@ -60,6 +61,7 @@ class WidgetContentTest {
         assertEquals("Cmt 11.00", c.dataTime)
         assertNull(c.forecastNote)
         assertEquals("Veri: Cmt 11.00", c.dataLine)
+        assertEquals("Veri 11.00", c.smallDataLine)
         assertEquals("Kadıköy, İstanbul", c.headerLine)
         assertEquals(listOf("12.00", "13.00", "14.00", "15.00", "16.00"), c.hours.map { it.label })
         assertEquals(listOf(null, null, "%80", "%80", "%80"), c.hours.map { it.chance })
@@ -81,6 +83,7 @@ class WidgetContentTest {
         assertEquals("14.00 tahmini", c.forecastNote)
         assertEquals("Cmt 11.00", c.dataTime)
         assertEquals("14.00 tahmini · Veri: Cmt 11.00", c.dataLine)
+        assertEquals("Veri 11.00", c.smallDataLine)
         assertEquals("15.00", c.hours.first().label)
     }
 

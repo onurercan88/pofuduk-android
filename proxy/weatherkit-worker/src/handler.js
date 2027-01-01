@@ -2,7 +2,9 @@
 // Never logs coordinates, IPs or request URLs. See README.md for setup.
 import { cacheKey, importPrivateKey, parseRequest, safeEqual, signToken, trim, upstreamUrl } from "./lib.js";
 
-const TTL_SECONDS = { weather: 30 * 60, current: 10 * 60 };
+// The forecast: less than the 10 minutes after which the app asks again (WeatherSnapshot.RENEWAL_AGE_SECONDS), which takes the
+// time of the answer for the time of the data.
+const TTL_SECONDS = { weather: 9 * 60, current: 10 * 60 };
 const MEMORY_LIMIT = 500;
 
 // Per-isolate state (best effort; isolates come and go).

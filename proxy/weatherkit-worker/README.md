@@ -7,7 +7,7 @@ inside the APK. This Worker holds the key, signs the requests and returns a trim
 - `GET /v1/current?lat&lon&tz` → current conditions only (cross-check of "now" when the app fell back to Open-Meteo).
 - Optional header `X-Pofuduk-Key` when the `APP_KEY` secret is set. It only deters casual use (an APK can be unpacked);
   the per-IP rate limit and the Apple quota are the real limits.
-- Coordinates are rounded to 2 decimals (~1 km), which is also the cache cell (30 min forecast, 10 min current; in memory
+- Coordinates are rounded to 2 decimals (~1 km), which is also the cache cell (9 min forecast, 10 min current; in memory
   per isolate, plus the Cloudflare edge cache when the Worker runs on a custom domain — it is a no-op on `*.workers.dev`).
 - No storage, no request logs (`observability.enabled = false`), never logs coordinates or IPs. Upstream errors are logged
   as status codes only.

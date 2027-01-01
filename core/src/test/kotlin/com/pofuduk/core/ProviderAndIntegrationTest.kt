@@ -27,16 +27,22 @@ import com.pofuduk.core.provider.UrlConnectionHttpClient
 import com.pofuduk.core.provider.WeatherError
 import com.pofuduk.core.provider.WeatherException
 import com.pofuduk.core.provider.WeatherProvider
+import com.pofuduk.core.provider.WeatherRepository
+import com.pofuduk.core.provider.renewedSnapshot
 import com.pofuduk.core.repository.CachedWeatherRepository
 import com.pofuduk.core.repository.FileWeatherCacheStore
 import com.pofuduk.core.repository.InMemoryWeatherCacheStore
 import com.pofuduk.core.speech.PlaybackStatus
 import com.pofuduk.core.speech.SubtitleTrack
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.nio.file.Files
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.Test
@@ -270,6 +276,62 @@ class FallbackAndCacheTest {
         repo.snapshot(place, false)
         repo.snapshot(place, false)
         assertEquals(1, http.requestedUrls.size)
+    }
+
+    /** The cache answers for half an hour, but opening the app asks for a newer forecast after ten minutes, and only once. */
+    @Test fun openingTheAppRenewsAForecastOfTenMinutes() = runTest {
+        val cache = InMemoryWeatherCacheStore()
+        fun repository(http: StubHttpClient, later: Instant) =
+            CachedWeatherRepository(WeatherProviderFallbackEngine(listOf(openMeteo(http, later))), cache, now = { later })
+        suspend fun opened(http: StubHttpClient, minutes: Long, forceRefresh: Boolean = false): Long {
+            val later = now.plusSeconds(minutes * 60)
+            return Duration.between(now, repository(http, later).renewedSnapshot(place, forceRefresh, later).retrievedAt).toMinutes()
+        }
+        val online = StubHttpClient(Fixtures.OPEN_METEO)
+        val offline = StubHttpClient(error = networkError)
+        assertEquals(0, opened(online, minutes = 0))
+        assertEquals(0, opened(online, minutes = 9))
+        assertEquals(1, online.requestedUrls.size, "nine minutes are new enough")
+
+        assertEquals(0, opened(offline, minutes = 10), "no connection: the old one is still current")
+        assertEquals(now, repository(online, now.plusSeconds(600)).snapshot(place, false).retrievedAt)
+        assertEquals(1, online.requestedUrls.size, "a question is answered from the cache")
+        assertEquals(10, opened(online, minutes = 10))
+        assertEquals(2, online.requestedUrls.size)
+        assertEquals(11, opened(online, minutes = 11, forceRefresh = true))
+        assertEquals(3, online.requestedUrls.size)
+
+        val before = offline.requestedUrls.size
+        assertEquals(11, opened(offline, minutes = 50), "marked as old")
+        assertEquals(before + 1, offline.requestedUrls.size, "not asked twice")
+    }
+
+    /** Connected, but nothing answers: an empty screen shows the forecast of the cache after a moment. */
+    @Test fun aRenewalThatDoesNotAnswerIsNotWaitedFor() = runBlocking {
+        val cached = MockWeatherData.snapshot(MockWeatherData.Scenario.SUNNY, now, place)
+        val silent = object : WeatherRepository {
+            override suspend fun snapshot(place: Place, forceRefresh: Boolean): WeatherSnapshot {
+                if (forceRefresh) withContext(Dispatchers.IO) { Thread.sleep(3_000) } // as a request: it does not react to being cancelled
+                return cached
+            }
+        }
+        val started = System.nanoTime()
+        assertEquals(cached, silent.renewedSnapshot(place, now = now.plusSeconds(720), patienceMillis = 50))
+        assertTrue(System.nanoTime() - started < 2_000_000_000)
+    }
+
+    /** The saved copy has none of the rain that the second forecast added to the one on screen. */
+    @Test fun aForecastIsKeptInsteadOfItsSavedCopy() {
+        val found = place.copy(source = LocationSource.GPS)
+        val lastKnown = place.copy(source = LocationSource.LAST_KNOWN)
+        val saved = MockWeatherData.snapshot(MockWeatherData.Scenario.SUNNY, now, lastKnown)
+        val shown = saved.copy(crossCheckSource = WeatherDataSource.OPEN_METEO)
+        assertEquals(shown, shown.keptInsteadOf(saved))
+        assertEquals(shown.copy(place = found), shown.keptInsteadOf(saved.copy(place = found)), "the place was found this time")
+        assertEquals(shown.copy(place = found), shown.copy(place = found).keptInsteadOf(saved), "a fix that failed does not spoil it")
+
+        assertNull(shown.keptInsteadOf(saved.copy(place = TurkishProvinces.search("Bursa")[0].place)), "another place")
+        assertNull(shown.keptInsteadOf(saved.copy(retrievedAt = now.plusSeconds(1))), "newer")
     }
 
     @Test fun staleCacheIsReturnedMarkedStaleWhenOffline() = runTest {

@@ -71,11 +71,11 @@ internal class WidgetRenderer(private val context: Context, private val content:
             R.layout.widget_small -> {
                 strong(R.id.widget_place_above, content.placeName.takeIf { plan.isPlaceAbove }, plan.place)
                 strong(R.id.widget_place, content.placeName.takeIf { !plan.isPlaceAbove }, plan.place)
-                small(R.id.widget_time, content.dataTime, plan.small)
+                small(R.id.widget_time, content.smallDataLine, plan.small)
             }
             R.layout.widget_small_low -> {
                 strong(R.id.widget_place, content.placeName, plan.place)
-                small(R.id.widget_time, content.dataTime, plan.small)
+                small(R.id.widget_time, content.smallDataLine, plan.small)
             }
             R.layout.widget_medium -> {
                 strong(R.id.widget_place, plan.header, plan.place)
