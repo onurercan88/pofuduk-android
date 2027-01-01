@@ -580,7 +580,10 @@ Updated: 2026-11-20
       square. Gone in both; checked on the emulator with a finger held down. For the next version, not in code 32.
 - [x] Alarms are planned again after a restart (`BOOT_COMPLETED`, `NotificationScheduler.restore`)
 - [x] Home screen widget (2027-01-01, also on iOS; 1.0.32, code 37): 2x2 to 4x2, added from the home screen or Ayarlar; see ARCHITECTURE.md. Tried on the
-      emulator (Android 35). Open: Android 8–11, a real phone (Samsung), the privacy texts (owner's approval)
+      emulator (Android 35), the release build too. Open: Android 8–13, a real phone (Samsung)
+- [x] Privacy page and `PRIVACY.md` tell about the widget's refresh in the background (owner's yes, 2027-01-01; published on push).
+- [x] 1.0.32 (37), bundle 56,164,692 bytes, SHA-256 `bf1ba193…` (`a0b3759`, CI green): uploaded and sent for review
+      to the closed test by the owner on 2027-01-01; release note added afterwards. Public release: only on the owner's word.
 - [ ] Voice recognition itself not verified (emulator has no Turkish language pack / host mic) — check on a real phone
 - [x] Parser (same as iOS, 2026-12-24): "yolculuğa", "yolcuyum" and "yola çıkıyorum" are travel questions too, and never a place
       name. In 1.0.23
