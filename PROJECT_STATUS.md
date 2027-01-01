@@ -585,7 +585,7 @@ Updated: 2026-11-20
 - [x] 1.0.32 (37), bundle 56,164,692 bytes, SHA-256 `bf1ba193…` (`a0b3759`, CI green): with the testers since 2027-01-01.
 - [x] 1.0.33 (38), bundle 56,169,550 bytes, SHA-256 `2a0e3e15…` (`43ae234`, CI green; the release build opened on the emulator):
       "Veri 21.26" in the small widget; opening the app with a forecast of 10 minutes or more renews it and the widget (tried on the
-      emulator: 22.26 → 22.37, the answer stayed). Sent for review to the closed test by the owner on 2027-01-01, release note added
+      emulator: 22.26 → 22.37, the answer stayed). With the testers since 2027-01-01 23:17 (sent by the owner), release note added
       afterwards. Public release: only on the owner's word.
 - [x] Proxy Worker with the 9-minute forecast cache deployed on 2027-01-01 (owner's yes, version `76872d83`).
 - [ ] Voice recognition itself not verified (emulator has no Turkish language pack / host mic) — check on a real phone
