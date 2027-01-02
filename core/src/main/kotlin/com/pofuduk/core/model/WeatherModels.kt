@@ -2,6 +2,7 @@
 
 package com.pofuduk.core.model
 
+import com.pofuduk.core.data.TurkishProvinces
 import com.pofuduk.core.util.InstantSerializer
 import com.pofuduk.core.util.secondsSince
 import kotlinx.serialization.Serializable
@@ -34,6 +35,21 @@ data class Place(
 
     val displayName: String
         get() = if (district != null && district != name) "$district, $name" else name
+
+    /**
+     * No country is stored with a place: in Turkey is what lies in the box around it and has the name of a province or the
+     * Turkish time zone. So Lesbos, Batumi and Aleppo are abroad. The time zone may still be empty.
+     */
+    val isInTurkey: Boolean
+        get() = coordinate.latitude in 35.7..42.3 && coordinate.longitude in 25.5..45.0 &&
+            (listOfNotNull(province, name).any(TurkishProvinces::isProvince) || timeZoneIdentifier == "Europe/Istanbul")
+
+    /**
+     * Abroad the city is the name; the geocoders' district is a county there ("Augsburg, Schwaben"). It stays when no city is
+     * known, or the city is a state of its own ("Berlin"): the name is the province then.
+     */
+    val withoutCountyAbroad: Place
+        get() = if (isInTurkey || name == province) this else copy(district = null)
 }
 
 /** Provider-independent weather condition. */

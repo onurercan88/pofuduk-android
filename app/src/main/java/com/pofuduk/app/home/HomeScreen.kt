@@ -108,8 +108,7 @@ import com.pofuduk.app.quiz.QuizViewModel
 import com.pofuduk.app.travel.TravelDialog
 import com.pofuduk.core.engine.DayOutlookEngine
 import com.pofuduk.core.engine.HourlyCardDetails
-import com.pofuduk.core.alert.ConfiguredMGMWarningProvider
-import com.pofuduk.core.alert.MGMOfficialPage
+import com.pofuduk.core.alert.OfficialWarningSource
 import com.pofuduk.app.ui.theme.LocalPalette
 import com.pofuduk.app.ui.theme.PofudukTheme
 import com.pofuduk.app.ui.theme.backgroundGradient
@@ -302,7 +301,7 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                         EntryCard("🧳", "Seyahat Hava Durumu", "Gideceğin yerin havasını öğren", viewModel::openTravel)
                         quizCard()
                         if (state.advice.isNotEmpty()) AdviceCard(state.advice)
-                        MGMStatusCard()
+                        MGMStatusCard(OfficialWarningSource.of(state.snapshot.place))
                     } else {
                         matchDayCard()
                         quizCard()
@@ -380,10 +379,10 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
         }
         if (state.showLocationPicker) {
             LocationPickerDialog(
-                results = state.searchResults,
+                picker = state.placePicker,
                 onSearch = viewModel::search,
                 onSelect = viewModel::selectPlace,
-                onUseDevice = askLocation,
+                onUseDevice = { viewModel.forgetTappedPlace(); askLocation() },
                 onDismiss = viewModel::closeLocationPicker,
             )
         }
@@ -824,17 +823,17 @@ private fun EntryCard(emoji: String, title: String, subtitle: String, onClick: (
     }
 }
 
-/** Official MGM status. Never shows a warning unless it came from an authorized official source (none yet). */
+/** Where the official warnings are. Never shows a warning unless it came from an authorized official source (none yet). */
 @Composable
-private fun MGMStatusCard() {
+private fun MGMStatusCard(source: OfficialWarningSource) {
     val palette = LocalPalette.current
     val uri = LocalUriHandler.current
     HomeCard {
-        IconLabel(PofudukIcons.ShieldCheck, "Resmi MGM uyarıları", palette.ink, Modifier.semantics { heading() }, iconColor = palette.accent)
-        Text(ConfiguredMGMWarningProvider.UNAVAILABLE_REASON, color = palette.inkSecondary, fontSize = 14.sp)
+        IconLabel(PofudukIcons.ShieldCheck, source.title, palette.ink, Modifier.semantics { heading() }, iconColor = palette.accent)
+        Text(source.reason, color = palette.inkSecondary, fontSize = 14.sp)
         IconLabel(
-            PofudukIcons.External, "Resmi uyarıları mgm.gov.tr'de kontrol et", palette.accent,
-            Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { uri.openUri(MGMOfficialPage.WARNINGS) }.padding(vertical = 14.dp),
+            PofudukIcons.External, source.linkTitle, palette.accent,
+            Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { uri.openUri(source.page) }.padding(vertical = 14.dp),
             fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
         )
     }

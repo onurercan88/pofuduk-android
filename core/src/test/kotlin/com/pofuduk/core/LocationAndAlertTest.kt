@@ -4,6 +4,7 @@ import com.pofuduk.core.alert.CAPWarningParser
 import com.pofuduk.core.alert.ConfiguredMGMWarningProvider
 import com.pofuduk.core.alert.MGMAlertRepository
 import com.pofuduk.core.alert.MGMOfficialPage
+import com.pofuduk.core.alert.OfficialWarningSource
 import com.pofuduk.core.alert.WeatherAlertMatcher
 import com.pofuduk.core.data.TurkishProvinces
 import com.pofuduk.core.engine.CharacterPersonalityEngine
@@ -26,6 +27,7 @@ import com.pofuduk.core.model.Place
 import com.pofuduk.core.model.PersonalityStyle
 import com.pofuduk.core.model.WarningAvailability
 import com.pofuduk.core.model.WarningLevel
+import com.pofuduk.core.provider.MGMWarningProvider
 import com.pofuduk.core.store.InMemoryKeyValueStore
 import kotlinx.coroutines.test.runTest
 import java.time.Instant
@@ -257,6 +259,23 @@ class MGMWarningTest {
         // Must not read like a broken connection, and must point to MGM's page.
         assertFalse(u.reason.contains("bağlantı"), u.reason)
         assertTrue(u.reason.contains("MGM'nin sayfasından"), u.reason)
+    }
+
+    @Test fun abroadMGMIsNotAsked() = runTest {
+        var asked = 0
+        val repository = MGMAlertRepository(object : MGMWarningProvider {
+            override suspend fun warnings(): WarningAvailability {
+                asked += 1
+                return WarningAvailability.Available(listOf(warning(WarningLevel.RED, listOf("Berlin"))))
+            }
+        })
+        val berlin = Place("Berlin", null, "Berlin", Coordinate(52.52, 13.40), "Europe/Berlin", LocationSource.GPS)
+        val u = assertIs<WarningAvailability.Unavailable>(repository.warnings(berlin, now))
+        assertEquals(OfficialWarningSource.ABROAD.reason, u.reason)
+        assertEquals("https://meteoalarm.org/en/live/", u.officialPage)
+        assertEquals(0, asked)
+        assertIs<WarningAvailability.Available>(repository.warnings(istanbul, now))
+        assertEquals(1, asked)
     }
 
     @Test fun feedFailureIsUnavailableNotEmpty() = runTest {

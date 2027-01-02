@@ -22,6 +22,7 @@ import com.pofuduk.core.provider.OpenMeteoProvider
 import com.pofuduk.core.provider.UrlConnectionHttpClient
 import com.pofuduk.core.conversation.DestinationResolver
 import com.pofuduk.core.conversation.PlaceLookup
+import com.pofuduk.core.conversation.PlacePickerSearch
 import com.pofuduk.core.provider.OpenMeteoTimeZone
 import com.pofuduk.core.rainmap.PublishedRainMapProvider
 import com.pofuduk.core.provider.WeatherKitProxyProvider
@@ -47,6 +48,8 @@ class AppGraph(context: Context) {
     )
     /** "Nereye?" in the travel screen: the offline lists and the platform geocoder. */
     val destinations = DestinationResolver(inTurkey = location::search, anywhere = location::findAnywhere)
+    /** "Konum seç": the platform geocoder, first in Turkey. */
+    val placePicker = PlacePickerSearch(inTurkey = location::search, anywhere = location::findAnywhere)
     val cache = FileWeatherCacheStore(File(app.cacheDir, "forecasts"))
 
     /** Apple Weather through Pofuduk's proxy when configured (see app/build.gradle.kts), Open-Meteo as fallback. */

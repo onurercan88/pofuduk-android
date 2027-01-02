@@ -73,7 +73,7 @@ import com.pofuduk.app.graph
 import com.pofuduk.app.home.HomeUiState
 import com.pofuduk.app.home.HomeViewModel
 import com.pofuduk.app.matchday.ClubPickerDialog
-import com.pofuduk.core.alert.MGMOfficialPage
+import com.pofuduk.core.alert.OfficialWarningSource
 import com.pofuduk.core.matchday.MatchDayTexts
 import com.pofuduk.core.model.BriefingLength
 import com.pofuduk.core.model.PersonalityStyle
@@ -403,7 +403,8 @@ fun SettingsDialog(
                 LinkRow("Uzun vadeli karşılaştırma: ECMWF, Kanada GEM, DWD ICON (Open-Meteo.com, CC BY 4.0)") { uri.openUri("https://open-meteo.com/") }
                 LinkRow("Yağış haritası: DWD ICON-EU (CC BY 4.0)") { uri.openUri("https://www.dwd.de/") }
                 LinkRow("Harita: OpenFreeMap © OpenMapTiles, veriler OpenStreetMap") { uri.openUri("https://openfreemap.org/") }
-                LinkRow("Resmi uyarılar: MGM (mgm.gov.tr)") { uri.openUri(MGMOfficialPage.WARNINGS) }
+                LinkRow("Türkiye'nin resmi uyarıları: MGM (mgm.gov.tr)") { uri.openUri(OfficialWarningSource.MGM.page) }
+                LinkRow("Avrupa'nın resmi uyarıları: MeteoAlarm (meteoalarm.org)") { uri.openUri(OfficialWarningSource.ABROAD.page) }
                 Note("Pofuduk'un hava tahminleri resmi uyarı değildir.")
             }
 

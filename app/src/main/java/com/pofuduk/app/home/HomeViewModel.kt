@@ -96,6 +96,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -120,6 +121,17 @@ sealed interface LoadState {
     data class Failed(val reason: String) : LoadState
     data class NeedsLocation(val prompt: LocationPrompt) : LoadState
 }
+
+/** What "Konum seç" found for the typed text, and what becomes of the place that was tapped. */
+data class PlacePickerState(
+    val results: List<Place> = emptyList(),
+    /** More may still be found: nobody is told yet that there is nothing. */
+    val isSearching: Boolean = false,
+    /** The tapped place abroad, until its time zone is known. */
+    val loading: Place? = null,
+    /** The time zone could not be had: the picker stays open and says so. */
+    val loadFailed: Boolean = false,
+)
 
 /** The screens with "Pofuduk anlatsın". */
 enum class TellingScreen { MATCH_DAY, LONG_RANGE, TRAVEL, CLOTHING }
@@ -180,7 +192,7 @@ data class HomeUiState(
     val showSettings: Boolean = false,
     /** The quiz covers the screen; the home voice stays quiet while it does. */
     val showQuiz: Boolean = false,
-    val searchResults: List<Place> = emptyList(),
+    val placePicker: PlacePickerState = PlacePickerState(),
     /** Question being typed or dictated (partial speech results appear here). */
     val inputText: String = "",
     val isListening: Boolean = false,
@@ -293,6 +305,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     var isOnScreen = true
     private var loadJob: Job? = null
     private var searchJob: Job? = null
+    private var placeJob: Job? = null
     private var listenTimeout: Job? = null
     private val recognizer = SpeechRecognitionService(application)
     /** The ask bar already says why nothing was heard. */
@@ -647,16 +660,39 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     /** Called with the result of the system prompt, which is shown only after Pofuduk's explanation. */
     fun onPermissionResult() {
         location.permissionAnswered()
-        _state.update { it.copy(showLocationPicker = false) }
+        closeLocationPicker()
         resetConversation()
         load(autoSpeak = true)
     }
 
+    /**
+     * The geocoder tells no time zone abroad. Without it the days and hours of the forecast would be wrong, so the place is
+     * kept only once it is known; the picker stays open until then.
+     */
     fun selectPlace(place: Place) {
+        forgetTappedPlace()
+        if (place.timeZoneIdentifier.isNotEmpty()) return showWeatherOf(place)
+        _state.update { it.copy(placePicker = it.placePicker.copy(loading = place)) }
+        placeJob = viewModelScope.launch {
+            val complete = graph.placeLookup.withTimeZone(place)
+            ensureActive()
+            if (complete != null) return@launch showWeatherOf(complete)
+            _state.update { it.copy(placePicker = it.placePicker.copy(loading = null, loadFailed = true)) }
+        }
+    }
+
+    private fun showWeatherOf(place: Place) {
         location.selectManual(place)
         resetConversation()
-        _state.update { it.copy(showLocationPicker = false, searchResults = emptyList()) }
+        searchJob?.cancel()
+        _state.update { it.copy(showLocationPicker = false, placePicker = PlacePickerState()) }
         load(autoSpeak = true, forceRefresh = true)
+    }
+
+    /** Something else was typed or chosen in the picker. */
+    fun forgetTappedPlace() {
+        placeJob?.cancel()
+        _state.update { it.copy(placePicker = it.placePicker.copy(loading = null, loadFailed = false)) }
     }
 
     /** Something opens over this screen: the microphone's button is out of sight then, so he listens no more (as on iOS). */
@@ -676,20 +712,30 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
 
     fun closeQuiz() = _state.update { it.copy(showQuiz = false) }
 
-    fun openLocationPicker() = cover { it.copy(showLocationPicker = true, searchResults = emptyList()) }
-    fun closeLocationPicker() = _state.update { it.copy(showLocationPicker = false, searchResults = emptyList()) }
+    fun openLocationPicker() = cover { it.copy(showLocationPicker = true, placePicker = PlacePickerState()) }
 
-    /** District/city search (debounced by the caller's typing; previous search is cancelled). */
+    fun closeLocationPicker() {
+        searchJob?.cancel()
+        placeJob?.cancel()
+        _state.update { it.copy(showLocationPicker = false, placePicker = PlacePickerState()) }
+    }
+
+    /** District/city search (debounced by the caller's typing; previous search is cancelled), then places abroad. */
     fun search(query: String) {
         searchJob?.cancel()
+        forgetTappedPlace()
         if (query.trim().length < 2) {
-            _state.update { it.copy(searchResults = emptyList()) }
+            _state.update { it.copy(placePicker = PlacePickerState()) }
             return
         }
+        _state.update { it.copy(placePicker = it.placePicker.copy(isSearching = true)) }
         searchJob = viewModelScope.launch {
-            kotlinx.coroutines.delay(350)
-            val results = location.search(query)
-            _state.update { it.copy(searchResults = results) }
+            delay(350)
+            graph.placePicker.results(query).collect { found ->
+                _state.update { it.copy(placePicker = it.placePicker.copy(results = found)) }
+            }
+            ensureActive()
+            _state.update { it.copy(placePicker = it.placePicker.copy(isSearching = false)) }
         }
     }
 

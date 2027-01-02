@@ -1,5 +1,6 @@
 package com.pofuduk.core.longrange
 
+import com.pofuduk.core.alert.OfficialWarningSource
 import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.engine.ClothingRecommendationEngine
 import com.pofuduk.core.util.capitalizedFirstTurkish
@@ -33,7 +34,10 @@ class LongRangeWeatherSummaryEngine(
 ) {
     private val clothing = ClothingRecommendationEngine()
 
-    fun summarize(report: EnsembleReport, placeName: String): LongRangeSummary {
+    /** [warningSource]: whose official warnings the sources point to. */
+    fun summarize(
+        report: EnsembleReport, placeName: String, warningSource: OfficialWarningSource = OfficialWarningSource.MGM,
+    ): LongRangeSummary {
         val meaning = interpreter.interpret(report)
         val confidence = confidenceEngine.assess(report)
         val zone = report.timeZone
@@ -54,7 +58,7 @@ class LongRangeWeatherSummaryEngine(
             add(SectionKind.OVERVIEW, "Genel hava görünümü", listOf("$placeName için güvenilir bir değerlendirme yapacak kadar veri yok."))
         }
         add(SectionKind.RELIABILITY, "Tahmin güvenilirliği", reliability(report, meaning, confidence))
-        add(SectionKind.SOURCES, "Veri kaynağı", sources(report))
+        add(SectionKind.SOURCES, "Veri kaynağı", sources(report, warningSource))
         return LongRangeSummary(sections)
     }
 
@@ -548,7 +552,7 @@ class LongRangeWeatherSummaryEngine(
         return lines
     }
 
-    private fun sources(report: EnsembleReport): List<String> {
+    private fun sources(report: EnsembleReport, warningSource: OfficialWarningSource): List<String> {
         val zone = report.timeZone
         val kilometres = (report.gridSpacingDegrees * 111).roundedInt()
         val lines = mutableListOf(report.attribution)
@@ -570,7 +574,11 @@ class LongRangeWeatherSummaryEngine(
         } else {
             lines += height(report.elevationCorrection)
         }
-        lines += "Bu bir model tahminidir, resmî uyarı değildir. Resmî uyarılar için MGM'yi takip et."
+        val office = when (warningSource) {
+            OfficialWarningSource.MGM -> "MGM'yi"
+            OfficialWarningSource.ABROAD -> "bu ülkenin meteoroloji kurumunu"
+        }
+        lines += "Bu bir model tahminidir, resmî uyarı değildir. Resmî uyarılar için $office takip et."
         return lines.filter { it.isNotEmpty() }
     }
 

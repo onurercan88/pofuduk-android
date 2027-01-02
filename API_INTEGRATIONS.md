@@ -72,4 +72,5 @@ A key cannot be embedded safely; only via the proxy if ever needed.
 
 ## MGM warnings
 No public feed; reuse requires written permission. `ConfiguredMGMWarningProvider` stays unavailable without an authorized
-feed URL and the app links the official page. Never scrape.
+feed URL and the app links the official page. Never scrape. For places abroad (`OfficialWarningSource`, `Place.isInTurkey`) MGM is not asked and the
+app links https://meteoalarm.org/en/live/ (a link only, no data; Europe only; its Turkish page shows raw labels).

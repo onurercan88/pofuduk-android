@@ -3,6 +3,8 @@ package com.pofuduk.core.longrange
 import com.pofuduk.core.longrange.LongRangeFixtures as F
 import com.pofuduk.core.mock.MockWeatherData
 import com.pofuduk.core.model.Coordinate
+import com.pofuduk.core.model.LocationSource
+import com.pofuduk.core.model.Place
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
@@ -118,6 +120,25 @@ class LongRangeForecastServiceTest {
             assertNotNull(analysis.summary.section(kind), kind.name)
         }
         assertFalse(analysis.report.isStale)
+    }
+
+    /** MGM warns for Turkey only. */
+    @Test fun testTheSourcesPointToTheOfficialWarningsOfThePlace() = runTest {
+        val service = service(FixtureProvider(), metres = null)
+        suspend fun analysis(place: Place) = service.analysis(place)
+        fun lastSource(analysis: LongRangeAnalysis) = analysis.summary.section(LongRangeSummary.Section.Kind.SOURCES)?.sentences?.last()
+
+        assertEquals(
+            "Bu bir model tahminidir, resmî uyarı değildir. Resmî uyarılar için MGM'yi takip et.",
+            lastSource(analysis(MockWeatherData.istanbul)),
+        )
+        val berlin = analysis(Place("Berlin", null, "Berlin", Coordinate(52.52, 13.40), "Europe/Berlin", LocationSource.MANUAL))
+        assertEquals(
+            "Bu bir model tahminidir, resmî uyarı değildir. Resmî uyarılar için bu ülkenin meteoroloji kurumunu takip et.",
+            lastSource(berlin),
+        )
+        assertFalse(berlin.summary.sections.any { "MGM" in it.text })
+        assertFalse(LongRangeNarration(berlin).parts.flatMap { it.sentences }.any { "MGM" in it })
     }
 
     @Test fun testPartialDaysHaveNoTemperatures() = runTest {

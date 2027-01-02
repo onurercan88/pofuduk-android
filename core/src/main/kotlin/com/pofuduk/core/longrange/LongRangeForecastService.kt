@@ -1,5 +1,6 @@
 package com.pofuduk.core.longrange
 
+import com.pofuduk.core.alert.OfficialWarningSource
 import com.pofuduk.core.model.Coordinate
 import com.pofuduk.core.model.Place
 import com.pofuduk.core.provider.HttpClient
@@ -188,7 +189,7 @@ class LongRangeForecastService(
             addingComparisonModels(others.await(), withSecond, place, date)
         }
         val engine = LongRangeWeatherSummaryEngine()
-        var summary = engine.summarize(report, place.displayName)
+        var summary = engine.summarize(report, place.displayName, OfficialWarningSource.of(place))
         if (isDemo) {
             summary = summary.copy(sections = summary.sections.map { section ->
                 when (section.kind) {

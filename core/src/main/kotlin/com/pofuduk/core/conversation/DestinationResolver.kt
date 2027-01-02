@@ -27,15 +27,11 @@ class DestinationResolver(
             .map { it.place.copy(province = it.country) }
         val found = (provinces + districts + cities).take(MAX_CANDIDATES)
         emit(found)
-        // The typed name itself is there ("Kadıköy", "Berlin"): the geocoder is not asked a second time.
-        if (found.size == MAX_CANDIDATES || PlaceMention.firstMatch(text, found, exactly = true) != null) return@flow
-        val abroad = anywhere(text)
-            // Results in Turkey come with their time zone; they were searched for above.
-            .filter { it.timeZoneIdentifier.isEmpty() && it.name != PlaceMention.UNNAMED_PLACE }
-            .filter { p -> cities.none { TurkishProvinces.distanceKm(it.coordinate, p.coordinate) < SAME_CITY_KM } }
+        if (found.size == MAX_CANDIDATES || PlacesAbroad.isNamed(text, found)) return@flow
+        // Results in Turkey come with their time zone; they were searched for above.
+        val abroad = PlacesAbroad.unlisted(anywhere(text).filter { it.timeZoneIdentifier.isEmpty() }, cities)
             // Abroad the city is the name; the district is a county ("Los Angeles County").
             .map { it.copy(district = null) }
-            .distinctBy { it.name to it.province }
         if (abroad.isNotEmpty()) emit((found + abroad).take(MAX_CANDIDATES))
     }
 
@@ -43,7 +39,5 @@ class DestinationResolver(
         const val MAX_CANDIDATES = 12
         /** The list also matches countries: "Almanya" alone would fill the screen. */
         const val MAX_LISTED_CITIES = 5
-        /** A result this close to a listed city is that city, whatever the geocoder calls it ("London", "Londra"). */
-        const val SAME_CITY_KM = 20.0
     }
 }

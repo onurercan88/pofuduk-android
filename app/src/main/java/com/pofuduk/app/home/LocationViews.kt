@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -30,7 +32,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.pofuduk.app.ui.theme.LocalPalette
+import com.pofuduk.core.conversation.PlacesAbroad
 import com.pofuduk.core.data.TurkishProvinces
 import com.pofuduk.core.data.WorldCities
 import com.pofuduk.core.model.LocationIssue
@@ -84,10 +90,10 @@ fun LocationPromptCard(prompt: LocationPrompt, onAllow: () -> Unit, onOpenSettin
     }
 }
 
-/** Province and world city lists (offline) + district/city search in Turkey (platform geocoder). */
+/** Province and world city lists (offline) + district/city search, first in Turkey, then abroad (platform geocoder). */
 @Composable
 fun LocationPickerDialog(
-    results: List<Place>,
+    picker: PlacePickerState,
     onSearch: (String) -> Unit,
     onSelect: (Place) -> Unit,
     onUseDevice: () -> Unit,
@@ -96,6 +102,7 @@ fun LocationPickerDialog(
     val palette = LocalPalette.current
     var query by rememberSaveable { mutableStateOf("") }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val focus = LocalFocusManager.current // the dialog has its own
         Column(
             Modifier
                 .fillMaxSize()
@@ -119,6 +126,10 @@ fun LocationPickerDialog(
                 onValueChange = { query = it; onSearch(it) },
                 label = { Text("İl, ilçe veya dünya şehri ara") },
                 singleLine = true,
+                // Inside the field, so the list does not jump.
+                trailingIcon = if (!picker.isSearching) null else {
+                    { CircularProgressIndicator(color = palette.accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp)) }
+                },
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -129,10 +140,17 @@ fun LocationPickerDialog(
             val provinces = TurkishProvinces.search(query)
             val regions = WorldCities.Region.entries.map { it to WorldCities.search(query, it) }.filter { it.second.isNotEmpty() }
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-                if (query.trim().length >= 2 && results.isNotEmpty()) {
+                if (query.trim().length >= 2 && picker.results.isNotEmpty()) {
                     item { SectionTitle("İlçe ve şehir sonuçları") }
-                    items(results, key = { "r-" + it.displayName }) { place ->
-                        PickerRow(place.district ?: place.name, place.province?.takeIf { it != place.district }) { onSelect(place) }
+                    items(picker.results, key = ::resultKey) { place ->
+                        if (place.isInTurkey) {
+                            PickerRow(place.district ?: place.name, place.province?.takeIf { it != place.district }) { onSelect(place) }
+                        } else {
+                            PickerRow(place.name, trailing = null, below = PlacesAbroad.detail(place)) {
+                                focus.clearFocus() // the keyboard would cover what TappedPlaceStatus says
+                                onSelect(place)
+                            }
+                        }
                     }
                 }
                 if (provinces.isNotEmpty()) item { SectionTitle("İller") }
@@ -140,16 +158,40 @@ fun LocationPickerDialog(
                     PickerRow(p.name, String.format(Locale.ROOT, "%02d", p.plate)) { onSelect(p.place) }
                 }
                 for ((region, cities) in regions) {
-                    item(key = "s-" + region.name) { SectionTitle(region.title) }
+                    // Without a key: as the first row it would hold the list, and results coming in above it would be out of sight.
+                    item { SectionTitle(region.title) }
                     items(cities, key = { "w-" + it.name }) { city ->
                         PickerRow(city.name, city.country) { onSelect(city.place) }
                     }
                 }
-                if (provinces.isEmpty() && results.isEmpty() && regions.isEmpty()) {
+                if (provinces.isEmpty() && picker.results.isEmpty() && regions.isEmpty() && !picker.isSearching) {
                     item { Text("Sonuç bulunamadı", color = palette.inkSecondary, modifier = Modifier.padding(vertical = 12.dp)) }
                 }
             }
+            TappedPlaceStatus(picker)
         }
+    }
+}
+
+/** Two places abroad may have the same name: in different regions they are two rows. */
+internal fun resultKey(place: Place): String =
+    if (place.isInTurkey) "r-${place.displayName}" else "a-${place.name}|${place.province}"
+
+/** Under the list, so that no row moves: the tapped place is on its way, or could not be loaded. */
+@Composable
+private fun TappedPlaceStatus(picker: PlacePickerState) {
+    val palette = LocalPalette.current
+    val text = when {
+        picker.loading != null -> "${picker.loading.name} yükleniyor…"
+        picker.loadFailed -> "Bu yeri yükleyemedim. İnternet bağlantını kontrol edip tekrar dene."
+        else -> return
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (picker.loading != null) CircularProgressIndicator(color = palette.accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+        Text(text, color = palette.ink, fontSize = 16.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }
 
@@ -163,7 +205,7 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun PickerRow(title: String, trailing: String?, onClick: () -> Unit) {
+private fun PickerRow(title: String, trailing: String?, below: String? = null, onClick: () -> Unit) {
     val palette = LocalPalette.current
     Column {
         Row(
@@ -174,7 +216,11 @@ private fun PickerRow(title: String, trailing: String?, onClick: () -> Unit) {
                 .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, color = palette.ink, fontSize = 17.sp, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = palette.ink, fontSize = 17.sp)
+                // The regions abroad have long names: beside the city there is no room for them in large text.
+                below?.let { Text(it, color = palette.inkSecondary, fontSize = 13.sp) }
+            }
             trailing?.let { Text(it, color = palette.inkSecondary, fontSize = 13.sp, textAlign = TextAlign.End) }
         }
         HorizontalDivider(color = palette.inkSecondary.copy(alpha = 0.15f))

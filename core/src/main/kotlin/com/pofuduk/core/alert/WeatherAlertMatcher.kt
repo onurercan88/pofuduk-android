@@ -63,12 +63,16 @@ class ConfiguredMGMWarningProvider(private val feedUrl: String?, private val htt
     }
 }
 
-/** Spec: IWeatherAlertRepository — provider + matching for a place. */
+/** Spec: IWeatherAlertRepository — provider + matching for a place. MGM warns for Turkey only: abroad it is not asked. */
 class MGMAlertRepository(private val provider: MGMWarningProvider) : WeatherAlertRepository {
     private val matcher = WeatherAlertMatcher()
 
-    override suspend fun warnings(place: Place, at: Instant): WarningAvailability = when (val r = provider.warnings()) {
-        is WarningAvailability.Available -> WarningAvailability.Available(matcher.matching(r.warnings, place, at))
-        is WarningAvailability.Unavailable -> r
+    override suspend fun warnings(place: Place, at: Instant): WarningAvailability {
+        val source = OfficialWarningSource.of(place)
+        if (source != OfficialWarningSource.MGM) return WarningAvailability.Unavailable(source.reason, source.page)
+        return when (val r = provider.warnings()) {
+            is WarningAvailability.Available -> WarningAvailability.Available(matcher.matching(r.warnings, place, at))
+            is WarningAvailability.Unavailable -> r
+        }
     }
 }

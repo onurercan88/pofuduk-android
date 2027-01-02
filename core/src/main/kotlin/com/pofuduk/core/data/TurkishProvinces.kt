@@ -89,4 +89,9 @@ object TurkishProvinces {
     private fun r(plate: Int, name: String, lat: Double, lon: Double) = Triple(plate, name, lat to lon)
 
     val all: List<Province> = raw.map { (plate, name, c) -> Province(plate, name, Coordinate(c.first, c.second)) }
+
+    private val normalizedNames: Set<String> by lazy { all.map { normalize(it.name) }.toSet() }
+
+    /** Whether this is the name of one of the 81 provinces. */
+    fun isProvince(name: String): Boolean = normalize(name) in normalizedNames
 }

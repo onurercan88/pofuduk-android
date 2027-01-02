@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.icu.util.TimeZone
 import android.location.Address
 import android.location.Geocoder
 import android.location.Location
@@ -156,8 +157,14 @@ class DeviceLocationProvider(context: Context) {
         // Abroad the city is the natural name, as in the search; in Turkey the province.
         val isAbroad = address?.countryCode?.let { it != "TR" } ?: false
         val name = address?.locality?.takeIf { isAbroad } ?: province ?: fallback ?: district ?: PlaceMention.UNNAMED_HERE
-        return placeAt(rounded, name, district?.takeIf { it != name }, province ?: fallback)
+        val here = placeAt(rounded, name, district?.takeIf { it != name }, province ?: fallback)
+        val zone = address?.countryCode?.takeIf { isAbroad && here.timeZoneIdentifier == "Europe/Istanbul" }?.let(::onlyZone)
+        return (if (zone == null) here else here.copy(timeZoneIdentifier = zone)).withoutCountyAbroad
     }
+
+    /** The time zone of a country that has only one: near the border, or on an island, the phone may still be on Turkish time. */
+    private fun onlyZone(country: String): String? =
+        TimeZone.getAvailableIDs(TimeZone.SystemTimeZoneType.CANONICAL_LOCATION, country, null).singleOrNull()
 
     private fun placeAt(c: Coordinate, name: String?, district: String?, province: String?) = Place(
         name = name ?: PlaceMention.UNNAMED_HERE, district = district, province = province, coordinate = c,
@@ -198,8 +205,8 @@ class DeviceLocationProvider(context: Context) {
         .distinctBy { it.displayName }
 
     /**
-     * Anywhere in the world: a name in a question that no offline list knows ("Kadıköy'de hava nasıl?"), or a travel
-     * destination. The geocoder tells no time zone, so a result abroad has an empty one
+     * Anywhere in the world: a name in a question that no offline list knows ("Kadıköy'de hava nasıl?"), a travel
+     * destination or a place for "Konum seç". The geocoder tells no time zone, so a result abroad has an empty one
      * ([com.pofuduk.core.conversation.PlaceLookup] asks for it).
      */
     suspend fun findAnywhere(name: String): List<Place> = geocodeName(name, bounds = null).map { place(it, name) }

@@ -356,7 +356,9 @@ Updated: 2026-11-20
 - [x] Google Play: 42 countries added to production on 2027-01-02, sent for review by the owner at 15:08, "Published" when looked at about 16:50 (all 27 of the EU, Iceland, Liechtenstein, Norway, the UK, Switzerland, Ukraine, Moldova, the Balkans, the small states; not Russia or Belarus). It also changes the test tracks that follow production.
 - [x] Trader status was already declared in both consoles: non-trader (DSA).
 - [ ] The privacy pages lack what GDPR Art. 13 asks for: who is responsible, a private contact, legal basis, retention, rights, right to complain. Name and e-mail need the owner's yes. An EU representative (Art. 27) is the owner's decision.
-- [ ] Abroad the app still sends people to MGM for official warnings, "Konum seç" finds only Türkiye and a fixed list of cities, the header can name a county, and the Play text promises the rain map without saying that it covers only Türkiye and its surroundings.
+- [x] Warnings abroad: the card, the settings and the long-range sources no longer send people to MGM for a place outside Türkiye, but to the country's weather service and meteoalarm.org (`OfficialWarningSource`).
+- [x] "Konum seç" finds places all over the world below the results in Türkiye (`PlacesAbroad`), with their own time zone; abroad the city stands without its county (picker and device fix). The geocoder gives no time zone: the picker stays open until Open-Meteo has told it.
+- [ ] Still only for Türkiye: the Play text promises the rain map without saying that it covers only Türkiye and its surroundings, and the storm game's safety card names only the Turkish weather service.
 
 ## Open
 - [x] Privacy policy live: https://onurercan88.github.io/pofuduk-android/gizlilik.html (GitHub Pages, `docs/`)
