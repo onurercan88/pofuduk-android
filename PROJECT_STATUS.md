@@ -586,7 +586,7 @@ Updated: 2026-11-20
 - [x] 1.0.33 (38), bundle 56,169,550 bytes, SHA-256 `2a0e3e15…` (`43ae234`, CI green; the release build opened on the emulator):
       "Veri 21.26" in the small widget; opening the app with a forecast of 10 minutes or more renews it and the widget (tried on the
       emulator: 22.26 → 22.37, the answer stayed). With the testers since 2027-01-01 23:17 (sent by the owner), release note added
-      afterwards. The owner tried it ("İkisi de başarılı yayına alalım"): public release (Türkiye, 100%, same note) sent for review on 2027-01-02 about 00:01.
+      afterwards. The owner tried it ("İkisi de başarılı yayına alalım"): public release (Türkiye, 100%, same note) sent for review on 2027-01-02 about 00:01, seen on the store page at 14:08.
 - [x] Proxy Worker with the 9-minute forecast cache deployed on 2027-01-01 (owner's yes, version `76872d83`).
 - [ ] Voice recognition itself not verified (emulator has no Turkish language pack / host mic) — check on a real phone
 - [x] Parser (same as iOS, 2026-12-24): "yolculuğa", "yolcuyum" and "yola çıkıyorum" are travel questions too, and never a place
