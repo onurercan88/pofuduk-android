@@ -350,7 +350,7 @@ Updated: 2026-11-20
 - [x] "≈" on the far days was taken for fog. Now the sky symbol from the ensemble's cloud cover (LONG_RANGE_FORECAST.md), a thermometer without cloud data, and one word under every symbol. A regular day the source calls foggy keeps the fog only when half of 06–18 is foggy, tomorrow's card included.
 - [x] `SpeechBar` (sentence, "Duraklat", "Durdur") under every screen he speaks about (match day, long range, travel, clothing). "Pofuduk anlatsın" leaves the screen open while he is heard; it closes when he is not (sound off, no voice), because the words are on the home screen.
 - [x] "Widget said rain, after the tap no rain": normally a newer forecast. Flips without a changed forecast closed: a dry reading in an hour named rain below 30 % says "Bu saatte yağmur olabilir." like the forecast does, and before such an hour he does not say "beklemiyorum"; from 13.00 on "Günün kalanında yağış beklemiyorum."; rain only Open-Meteo saw stays for up to 3 h when it does not answer (in memory, until the process ends).
-- [x] CI green on `00d25c4` (run 53295477799). No package yet: next is 1.0.34, code 39, on the owner's word.
+- [x] CI green on `00d25c4` (run 53295477799). In 1.0.34 (39), see "Open in Europe".
 
 ## Open in Europe (owner, 2027-01-02: "ticari değil, bireysel")
 - [x] Google Play: 42 countries added to production on 2027-01-02, sent for review by the owner at 15:08, "Published" when looked at about 16:50 (all 27 of the EU, Iceland, Liechtenstein, Norway, the UK, Switzerland, Ukraine, Moldova, the Balkans, the small states; not Russia or Belarus). It also changes the test tracks that follow production.
@@ -358,7 +358,8 @@ Updated: 2026-11-20
 - [ ] The privacy pages lack what GDPR Art. 13 asks for: who is responsible, a private contact, legal basis, retention, rights, right to complain. Name and e-mail need the owner's yes. An EU representative (Art. 27) is the owner's decision.
 - [x] Warnings abroad: the card, the settings and the long-range sources no longer send people to MGM for a place outside Türkiye, but to the country's weather service and meteoalarm.org (`OfficialWarningSource`).
 - [x] "Konum seç" finds places all over the world below the results in Türkiye (`PlacesAbroad`), with their own time zone; abroad the city stands without its county (picker and device fix). The geocoder gives no time zone: the picker stays open until Open-Meteo has told it.
-- [x] Android CI run 53312325926 green (`4826510`); Augsburg, Kadıköy and a choice without internet tried on the emulator. No package yet (1.0.34, code 39).
+- [x] Android CI run 53312325926 green (`4826510`); Augsburg, Kadıköy and a choice without internet tried on the emulator.
+- [ ] 1.0.34 (39), bundle 56,237,710 bytes, SHA-256 `5f5fb1c3…` (`7e29b2e`; the release build opened on the emulator: new install, Graz): draft with the note stands in the closed test, the owner uploads the bundle. Public after the owner has tried it.
 - [ ] Still only for Türkiye: the Play text promises the rain map without saying that it covers only Türkiye and its surroundings, and the storm game's safety card names only the Turkish weather service.
 
 ## Open
