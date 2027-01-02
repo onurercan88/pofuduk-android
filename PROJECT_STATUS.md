@@ -358,6 +358,7 @@ Updated: 2026-11-20
 - [ ] The privacy pages lack what GDPR Art. 13 asks for: who is responsible, a private contact, legal basis, retention, rights, right to complain. Name and e-mail need the owner's yes. An EU representative (Art. 27) is the owner's decision.
 - [x] Warnings abroad: the card, the settings and the long-range sources no longer send people to MGM for a place outside Türkiye, but to the country's weather service and meteoalarm.org (`OfficialWarningSource`).
 - [x] "Konum seç" finds places all over the world below the results in Türkiye (`PlacesAbroad`), with their own time zone; abroad the city stands without its county (picker and device fix). The geocoder gives no time zone: the picker stays open until Open-Meteo has told it.
+- [x] Android CI run 53312325926 green (`4826510`); Augsburg, Kadıköy and a choice without internet tried on the emulator. No package yet (1.0.34, code 39).
 - [ ] Still only for Türkiye: the Play text promises the rain map without saying that it covers only Türkiye and its surroundings, and the storm game's safety card names only the Turkish weather service.
 
 ## Open
