@@ -409,6 +409,8 @@ class DemoEnsembleProvider(private val snowy: Boolean = false) : EnsembleForecas
                 ForecastVariable.SEA_LEVEL_PRESSURE -> 1015 - 0.4 * day
                 ForecastVariable.SNOW_FRACTION -> if (hasSnow) 1.0 else 0.0
                 ForecastVariable.SNOW_DEPTH -> if (hasSnow) min(0.3, 0.03 * max(0.0, day - 2)) else 0.0
+                // From clear to overcast and back in about five days, so that the far days show every kind of sky.
+                ForecastVariable.CLOUD_COVER -> min(100.0, max(0.0, 50 + 60 * sin(1.2 * day) + 8 * sin(member * 1.1)))
             }
         }
     }

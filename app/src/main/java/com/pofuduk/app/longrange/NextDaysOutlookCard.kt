@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,11 +35,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pofuduk.app.home.HomeCard
 import com.pofuduk.app.home.WeatherIcon
+import com.pofuduk.app.ui.PofudukIcons
 import com.pofuduk.app.ui.theme.LocalPalette
 import com.pofuduk.core.datetime.TurkishFormatting
 import com.pofuduk.core.engine.DayColumnFacts
@@ -50,9 +56,8 @@ import kotlin.math.sin
  * "Yarından Sonraki Günler": every day after tomorrow the regular daily forecast has, then the days the long-range
  * report has after it (up to day 16), one column each, side by side; the row scrolls sideways, so more days never make
  * the screen longer (port of the iOS `NextDaysOutlookCard`).
- * Each column: date, condition icon, a low…high temperature bar on one shared scale, rain chance and wind. A day of the
- * report is only a tendency and looks like one: a pale bar, the word "eğilim", and a symbol only for likely rain or
- * snow, never a sun or a cloud.
+ * Each column: date, condition icon with a word under it, a low…high temperature bar on one shared scale, rain chance
+ * and wind. A day of the report is only a tendency and looks like one: a pale bar and the word "eğilim".
  * The columns widen with the text size. TalkBack reads one sentence per day.
  */
 @Composable
@@ -109,6 +114,7 @@ private fun DayColumn(
             Text(day.dayMonth, color = palette.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
         icon()
+        DayWord(day.shortName)
         Text(TurkishFormatting.shortTemperature(day.high), color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         TemperatureBar(series.bar(day), barHeight, isPale = isTendency)
         Text(TurkishFormatting.shortTemperature(day.low), color = palette.inkSecondary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -124,8 +130,24 @@ private fun DayColumn(
 }
 
 /**
- * What takes the place of the weather icon on a day of the report, in the same space. No cloud data exists for it, so no
- * symbol here has a cloud: a drop, a snowflake, both, or "≈" when nothing is likely to fall.
+ * The word under the icon. Always one line of the same height, a long word shrinks in it: so the bars of all columns
+ * stand side by side.
+ */
+@Composable
+private fun DayWord(word: String) {
+    val style = LocalTextStyle.current.copy(color = LocalPalette.current.ink, fontSize = 13.sp, textAlign = TextAlign.Center)
+    Box(contentAlignment = Alignment.Center) {
+        BasicText(" ", style = style)
+        BasicText(
+            word, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 13.sp, stepSize = 0.5.sp),
+        )
+    }
+}
+
+/**
+ * What takes the place of the weather icon on a day of the report, in the same space: a drop, a snowflake or both when
+ * that is likely, otherwise the sky like everywhere else, or a thermometer when the report has no clouds for the day.
  */
 @Composable
 private fun TendencyIcon(symbol: DayTendency.Symbol) {
@@ -140,11 +162,10 @@ private fun TendencyIcon(symbol: DayTendency.Symbol) {
                 Drop(palette.accent, Modifier.size(width = 12.dp, height = 17.dp))
                 Flake(palette.accent, Modifier.size(18.dp))
             }
-            // As big as the other symbols, which do not grow with the text either.
-            DayTendency.Symbol.NEUTRAL -> Text(
-                "≈", color = palette.inkSecondary, fontSize = with(LocalDensity.current) { 26.dp.toSp() },
-                lineHeight = with(LocalDensity.current) { 30.dp.toSp() },
-            )
+            DayTendency.Symbol.CLEAR -> WeatherIcon(WeatherCondition.CLEAR, night = false, Modifier.size(34.dp))
+            DayTendency.Symbol.PARTLY_CLOUDY -> WeatherIcon(WeatherCondition.PARTLY_CLOUDY, night = false, Modifier.size(34.dp))
+            DayTendency.Symbol.CLOUDY -> WeatherIcon(WeatherCondition.CLOUDY, night = false, Modifier.size(34.dp))
+            DayTendency.Symbol.NEUTRAL -> Icon(PofudukIcons.Thermometer, null, Modifier.size(28.dp), tint = palette.inkSecondary)
         }
     }
 }

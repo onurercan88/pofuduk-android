@@ -121,6 +121,9 @@ sealed interface LoadState {
     data class NeedsLocation(val prompt: LocationPrompt) : LoadState
 }
 
+/** The screens with "Pofuduk anlatsın". */
+enum class TellingScreen { MATCH_DAY, LONG_RANGE, TRAVEL, CLOTHING }
+
 data class HomeUiState(
     val loadState: LoadState = LoadState.Loading,
     /** Non-null = labelled demo mode with built-in sample data. */
@@ -135,6 +138,10 @@ data class HomeUiState(
     /** What is being (or was last) said: the briefing, an answer or a status message. */
     val message: Briefing = Briefing(emptyList(), CharacterMood.THINKING, WeatherTheme.CLOUDY),
     val track: SubtitleTrack = SubtitleTrack(),
+    /** A long answer ("Detaylı hava analizini anlat.") is told in parts: the parts still to come. */
+    val pendingParts: List<Briefing> = emptyList(),
+    /** The screen whose "Pofuduk anlatsın" started what he tells; null when it was started anywhere else. */
+    val toldFrom: TellingScreen? = null,
     val restingMood: CharacterMood = CharacterMood.THINKING,
     val isSpeaking: Boolean = false,
     val speechCue: SpokenWordCue? = null,
@@ -202,6 +209,13 @@ data class HomeUiState(
             return CharacterAppearance(mood, theme, speechCue = speechCue, tapReaction = tapReaction)
         }
 
+    /**
+     * He is about to speak, speaks, is paused, or takes a breath between two parts: the screens over the home screen have the
+     * [SpeechBar] then.
+     */
+    val isTelling: Boolean
+        get() = isPreparingSpeech || track.isActive || track.status == PlaybackStatus.FINISHED && pendingParts.isNotEmpty()
+
     /** What a question that names no place is about. */
     val currentPlace: Place? get() = snapshot?.place ?: homePlace
 
@@ -214,6 +228,39 @@ data class HomeUiState(
     val isLastKnownLocation: Boolean get() = snapshot?.place?.source == LocationSource.LAST_KNOWN
 
     fun withoutForecast(): HomeUiState = copy(snapshot = null, analysis = null, clothing = null, advice = emptyList())
+
+    /** [message] is about to be said. */
+    fun preparing(message: Briefing, question: String?): HomeUiState = copy(
+        message = message, track = SubtitleTrack.load(message.sentences),
+        restingMood = if (loadState == LoadState.Loaded) message.restingMood else restingMood,
+        lastQuestion = question, speechCue = null, isSpeaking = false, isPreparingSpeech = true, isWaking = false,
+    )
+
+    /** Nothing further is told. */
+    fun withoutNarration(): HomeUiState = copy(pendingParts = emptyList(), toldFrom = null)
+
+    /** Silent fallback in the middle of a narration: what was said and what was still to come, all on screen. */
+    fun withoutAudio(): HomeUiState {
+        val rest = pendingParts.flatMap { it.sentences }
+        val sentences = track.sentences + rest
+        val whole = if (rest.isEmpty()) track else SubtitleTrack.load(sentences)
+        return withoutNarration().copy(
+            track = whole.showAllWithoutAudio(), message = message.copy(sentences = sentences),
+            isSpeaking = false, isPreparingSpeech = false, speechCue = null,
+        )
+    }
+
+    /** He cannot be heard, or not any more: the words are on the home screen, so the screen that asked for them closes. */
+    fun withTextAtHome(): HomeUiState {
+        val shown = withoutAudio()
+        return when (toldFrom) {
+            TellingScreen.MATCH_DAY -> shown.copy(showMatchDay = false)
+            TellingScreen.LONG_RANGE -> shown.copy(showLongRange = false, longRangePlace = null)
+            TellingScreen.TRAVEL -> shown.copy(showTravel = false)
+            TellingScreen.CLOTHING -> shown.copy(showClothing = false)
+            null -> shown
+        }
+    }
 }
 
 /**
@@ -323,10 +370,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     val matchDay = MatchDayController(viewModelScope, ::matchDayService)
 
     /**
-     * A long answer ("Detaylı hava analizini anlat.") is told in parts: the parts still to come, and the job that starts
-     * the next one after a short pause (cancelled by stopping, a new answer, reloading or turning the sound off).
+     * Starts the next one of [HomeUiState.pendingParts] after a short pause (cancelled by stopping, a new answer, reloading or
+     * turning the sound off).
      */
-    private var pendingParts: List<Briefing> = emptyList()
     private var nextPartJob: Job? = null
 
     /** With "Son bilinen konum" on screen the device fix is tried once more by itself (iOS 60f615c). */
@@ -798,7 +844,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
                     return
                 }
                 val spoken = s.soundOn && speech.speak(track.sentences, preferences.clampedSpeechRate, track.currentIndex ?: 0)
-                if (!spoken) showEverythingWithoutAudio()
+                if (!spoken) showTextAtHome()
             }
             else -> when {
                 // Between two parts of a long narration the rest still follows, so not say(), which would drop it.
@@ -827,7 +873,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
      */
     fun appDidLeave() {
         nextPartJob?.cancel()
-        fallSilent { it.wasInterrupted(moreToCome = pendingParts.isNotEmpty()) }
+        fallSilent { it.wasInterrupted(moreToCome = _state.value.pendingParts.isNotEmpty()) }
         endListening(sendQuestion = false)
     }
 
@@ -841,10 +887,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     fun selectClothingDay(dayOffset: Int) = _state.update { it.copy(clothingDay = dayOffset) }
     fun closeClothing() = _state.update { it.copy(showClothing = false) }
 
-    fun speakClothing(recommendation: ClothingRecommendation) {
-        closeClothing()
-        say(Briefing(recommendation.sentences, CharacterMood.HAPPY, _state.value.theme), question = null)
-    }
+    fun speakClothing(recommendation: ClothingRecommendation) = say(
+        Briefing(recommendation.sentences, CharacterMood.HAPPY, _state.value.theme), question = null, from = TellingScreen.CLOTHING,
+    )
 
     /** Stops speaking and listening. */
     fun stop() {
@@ -857,7 +902,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         val on = !_state.value.soundOn
         if (!on) {
             speech.stop()
-            if (pendingParts.isNotEmpty()) showEverythingWithoutAudio()
+            if (_state.value.pendingParts.isNotEmpty()) showEverythingWithoutAudio() else cancelNarration()
         }
         _state.update { it.copy(soundOn = on) }
         graph.keyValue.putString(SOUND_KEY, if (on) "1" else "0")
@@ -1094,11 +1139,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
      * Speaks a message through the subtitle/speech pipeline. A message with follow-ups is told part by part; without
      * sound or a voice its whole text is shown at once, like any other answer. [repeats]: see [holdsNarration].
      * [aboutHome]: false when it does not depend on the home place (a match and a named city have a place of their own).
-     * [home]: the home place it was made for.
+     * [home]: the home place it was made for. [from]: the screen that asked for this. It stays open while he is heard, and closes
+     * when he is not ([showTextAtHome]).
      */
     private fun say(
         message: Briefing, question: String?, repeats: Boolean = true, aboutHome: Boolean = true,
-        home: Place? = _state.value.currentPlace,
+        home: Place? = _state.value.currentPlace, from: TellingScreen? = null,
     ) {
         cancelNarration()
         holdsNarration = repeats
@@ -1106,67 +1152,57 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         toldHome = home
         val s = _state.value
         var first = message.copy(followUps = emptyList())
-        if (message.followUps.isNotEmpty()) {
-            if (s.soundOn && s.speechAvailable == true) {
-                pendingParts = message.followUps
-            } else {
-                first = first.copy(sentences = message.sentences + message.followUps.flatMap { it.sentences })
-            }
+        var parts = message.followUps
+        if (parts.isNotEmpty() && !(s.soundOn && s.speechAvailable == true)) {
+            first = first.copy(sentences = message.sentences + parts.flatMap { it.sentences })
+            parts = emptyList()
         }
+        _state.update { it.copy(pendingParts = parts, toldFrom = from) }
         speakNow(first, question)
     }
 
     private fun cancelNarration() {
         nextPartJob?.cancel()
         nextPartJob = null
-        pendingParts = emptyList()
+        _state.update { it.withoutNarration() }
     }
 
     /** The part just finished, so after a short pause the next one is told (unless something else started meanwhile). */
     private fun scheduleNextPart(sentences: List<String>) {
-        if (pendingParts.isEmpty()) return
+        if (_state.value.pendingParts.isEmpty()) return
         nextPartJob?.cancel()
         nextPartJob = viewModelScope.launch {
             delay(PAUSE_BETWEEN_PARTS_MILLIS)
             val s = _state.value
-            if (pendingParts.isEmpty() || s.track.status != PlaybackStatus.FINISHED || s.track.sentences != sentences) return@launch
-            val next = pendingParts.first()
-            pendingParts = pendingParts.drop(1)
-            speakNow(next, s.lastQuestion)
+            if (s.pendingParts.isEmpty() || s.track.status != PlaybackStatus.FINISHED || s.track.sentences != sentences) return@launch
+            _state.update { it.copy(pendingParts = s.pendingParts.drop(1)) }
+            speakNow(s.pendingParts.first(), s.lastQuestion)
         }
     }
 
-    /** Silent fallback in the middle of a narration: what was said and what was still to come, all on screen. */
+    /** [HomeUiState.withoutAudio]: the user turned the sound off. */
     private fun showEverythingWithoutAudio() {
-        val rest = pendingParts.flatMap { it.sentences }
-        cancelNarration()
-        _state.update {
-            val sentences = it.track.sentences + rest
-            val track = if (rest.isEmpty()) it.track else SubtitleTrack.load(sentences)
-            it.copy(
-                track = track.showAllWithoutAudio(), message = it.message.copy(sentences = sentences),
-                isSpeaking = false, isPreparingSpeech = false, speechCue = null,
-            )
-        }
+        nextPartJob?.cancel()
+        _state.update { it.withoutAudio() }
+    }
+
+    /** [HomeUiState.withTextAtHome]: no voice, or it broke off. */
+    private fun showTextAtHome() {
+        nextPartJob?.cancel()
+        _state.update { it.withTextAtHome() }
     }
 
     private fun speakNow(message: Briefing, question: String?) {
         pendingAutoSpeak = false // anything said now replaces a briefing still waiting for TTS
         adventure.decline() // and takes the place of an invitation to play
         val s = _state.value
-        _state.update {
-            it.copy(
-                message = message, track = SubtitleTrack.load(message.sentences),
-                restingMood = if (it.loadState == LoadState.Loaded) message.restingMood else it.restingMood,
-                lastQuestion = question, speechCue = null, isSpeaking = false, isPreparingSpeech = true, isWaking = false,
-            )
-        }
+        _state.update { it.preparing(message, question) }
         // Not behind another screen (the rain map is looked at, not listened to), nor into the open microphone.
         val spoken = s.soundOn && isOnScreen && !s.showQuiz && skyWorld == null && !adventure.stage.isPanelOpen && !isClipScreenOpen &&
             !s.showRainMap && !s.isListening && speech.speak(message.sentences, preferences.clampedSpeechRate)
         if (!spoken) {
             speech.stop() // also what was paused: it is not on the card any more
-            showEverythingWithoutAudio()
+            showTextAtHome()
         }
     }
 
@@ -1349,8 +1385,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
     /** "Pofuduk anlatsın": the travel summary through the same speech/subtitle pipeline. */
     fun speakTravel() {
         val summary = _state.value.travel.summary ?: return
-        _state.update { it.copy(showTravel = false) }
-        say(summary.briefing, question = null)
+        say(summary.briefing, question = null, from = TellingScreen.TRAVEL)
     }
 
     // Long range ("Önümüzdeki Günlerde Hava Nasıl?")
@@ -1419,11 +1454,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         clips?.open(home)
     }
 
-    /** "Pofuduk anlatsın": closes the screen and tells the match (subtitles on the home screen). */
+    /** "Pofuduk anlatsın": tells the match. */
     fun narrateMatchDay() {
         val briefing = matchDay.briefing() ?: return
-        closeMatchDay()
-        say(briefing, question = null, aboutHome = false)
+        say(briefing, question = null, aboutHome = false, from = TellingScreen.MATCH_DAY)
     }
 
     /** "Yağış Haritası": sample showers in demo mode, otherwise the published images. */
@@ -1484,12 +1518,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         return longRangeJob
     }
 
-    /** "Pofuduk anlatsın": closes the screen and tells the report part by part (subtitles on the home screen). */
+    /** "Pofuduk anlatsın": tells the report part by part. */
     fun narrateLongRange() {
         val analysis = (_state.value.longRange as? LongRangeUiState.Loaded)?.analysis ?: return
         val briefing = LongRangeNarration(analysis).briefing(WeatherTheme.CLOUDY) ?: return
-        _state.update { it.copy(showLongRange = false, longRangePlace = null) }
-        say(briefing, question = null)
+        say(briefing, question = null, from = TellingScreen.LONG_RANGE)
     }
 
     /** "Detaylı hava analizini anlat." → the long-range report of the named or current place, told in parts. */
@@ -1550,14 +1583,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), S
         if (track.status == PlaybackStatus.FINISHED) viewModelScope.launch { scheduleNextPart(track.sentences) }
     }
 
-    override fun onVoiceLost() = showEverythingWithoutAudio()
+    override fun onVoiceLost() = showTextAtHome()
 
     /** The parts still to come are kept: they follow once "Devam et" or "Tekrar dinle" was tapped. */
     override fun onInterrupted() {
         nextPartJob?.cancel()
         _state.update {
             it.copy(
-                track = it.track.wasInterrupted(moreToCome = pendingParts.isNotEmpty()),
+                track = it.track.wasInterrupted(moreToCome = it.pendingParts.isNotEmpty()),
                 isSpeaking = false, isPreparingSpeech = false, speechCue = null,
             )
         }

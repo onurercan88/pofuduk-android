@@ -112,6 +112,36 @@ class EnsembleAnalysisTest {
         assertEquals(-5.0, day.temperature850?.median)
     }
 
+    /** In Istanbul the windows of a day are 03–09, 09–15, 15–21 and 21–03: half, all, half and nothing of 06 to 18. */
+    @Test fun testCloudCoverIsTheMeanOfTheDaytime() {
+        fun clouds(zone: ZoneId = F.istanbulZone, now: Instant? = null, value: (Int, Int) -> Double?): List<EnsembleDay> =
+            report(now = now, zone = zone, value = { variable, index, member ->
+                when (variable) {
+                    ForecastVariable.CLOUD_COVER -> value(index, member)
+                    ForecastVariable.PRECIPITATION -> 0.0
+                    else -> 10.0
+                }
+            }).days
+        fun windows(index: Int, member: Int): Double? = listOf(100.0, 40.0, 0.0, 90.0)[index % 4]
+        assertEquals(45.0, assertNotNull(clouds(value = ::windows)[1].cloudCover).median, 1e-9, "(3 x 100 + 6 x 40 + 3 x 0) / 12")
+        // In New York they are 01–07, 07–13, 13–19 and 19–01: one hour, six and five.
+        val newYork = clouds(zone = ZoneId.of("America/New_York"), value = ::windows)
+        assertEquals((40 * 1 + 0 * 6 + 90 * 5) / 12.0, assertNotNull(newYork[2].cloudCover).median, 1e-9)
+
+        // A member without one of these windows is left out; without the night it stays.
+        val gaps = clouds { index, member -> if ((member == 3 && index == 5) || (member == 4 && index == 7)) null else member.toDouble() }
+        assertEquals(30, gaps[1].cloudCover?.count)
+        assertEquals(30.0, gaps[1].cloudCover?.maximum)
+        assertEquals(31, gaps[0].cloudCover?.count)
+        assertEquals(emptyList(), gaps[1].missingMembers, "clouds are no member's gap")
+
+        // The morning is over: what is left is not the sky of the day. The last day ends with the run.
+        val late = clouds(now = F.utc(2026, 11, 30, 7), value = ::windows)
+        assertNull(late[0].cloudCover)
+        assertNotNull(late[1].cloudCover)
+        assertTrue(clouds { _, _ -> null }.all { it.cloudCover == null })
+    }
+
     @Test fun testMissingPrecipitationAndMembersAreStated() {
         val result = report(value = { variable, index, member ->
             if (variable == ForecastVariable.PRECIPITATION && index / 4 == 1) null

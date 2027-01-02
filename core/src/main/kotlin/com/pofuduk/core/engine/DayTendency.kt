@@ -7,6 +7,7 @@ import com.pofuduk.core.longrange.EnsembleDay
 import com.pofuduk.core.longrange.EnsembleReport
 import com.pofuduk.core.longrange.MeteorologicalInterpretationEngine
 import com.pofuduk.core.longrange.RainSignal
+import com.pofuduk.core.longrange.SkySignal
 import com.pofuduk.core.model.WeatherSnapshot
 import com.pofuduk.core.util.localDate
 import com.pofuduk.core.util.roundedHalfAway
@@ -19,8 +20,8 @@ import java.time.ZoneId
 
 /**
  * A day the regular forecast doesn't reach, read from the scenarios of the long-range report: a tendency, never a
- * daily forecast, and always named so. A type of its own, so that it cannot be taken for a [DayOutlook]: the scenarios
- * say nothing about clouds, so there is no condition here and no view can draw a sun for it.
+ * daily forecast, and always named so. A type of its own, so that it cannot be taken for a [DayOutlook]: what most
+ * scenarios have is no condition the day will have.
  */
 data class DayTendency(
     override val date: Instant,
@@ -40,8 +41,9 @@ data class DayTendency(
 ) : DayColumnFacts {
     /**
      * What is likely to fall, by the rule the report's sentences use: at least 60 % of the scenarios have it
-     * (`InterpretationSettings.likelyProbability`; rain from 1 mm, snow from about 2 mm of snow). Below that nothing is
-     * drawn: at this distance most days have some scenario with rain.
+     * (`InterpretationSettings.likelyProbability`; rain from 1 mm, snow from about 2 mm of snow). Below that it is the
+     * sky of the daytime, by the median of the scenarios (`InterpretationSettings.clearCloudCover`): at this distance
+     * most days have some scenario with rain.
      */
     enum class Symbol {
         RAIN, SNOW,
@@ -51,8 +53,22 @@ data class DayTendency(
          * cold enough for it.
          */
         RAIN_OR_SNOW,
+        CLEAR, PARTLY_CLOUDY, CLOUDY,
+
+        /** Nothing is likely to fall and the source gave no cloud cover: only the temperature is known. */
         NEUTRAL,
     }
+
+    override val shortName: String
+        get() = when (symbol) {
+            Symbol.RAIN -> "Yağmurlu"
+            Symbol.SNOW -> "Karlı"
+            Symbol.RAIN_OR_SNOW -> "Yağmur/kar"
+            Symbol.CLEAR -> "Güneşli"
+            Symbol.PARTLY_CLOUDY -> "Parçalı"
+            Symbol.CLOUDY -> "Bulutlu"
+            Symbol.NEUTRAL -> "Sıcaklık"
+        }
 
     /** One combined label for the screen reader, e.g. "16 Aralık Çarşamba, eğilim, en yüksek yaklaşık 9 derece, …". */
     fun accessibilityLabel(title: String): String {
@@ -64,6 +80,9 @@ data class DayTendency(
             Symbol.RAIN -> said += "yağmur ihtimali yüksek"
             Symbol.SNOW -> said += "kar ihtimali yüksek"
             Symbol.RAIN_OR_SNOW -> said += "yağmur ya da kar ihtimali yüksek"
+            Symbol.CLEAR -> said += "çoğunlukla güneşli"
+            Symbol.PARTLY_CLOUDY -> said += "parçalı bulutlu"
+            Symbol.CLOUDY -> said += "çoğunlukla bulutlu"
             Symbol.NEUTRAL -> Unit
         }
         if (chance != null) said += spokenShare(chance, if (symbol == Symbol.SNOW) "karlı" else "yağışlı")
@@ -121,7 +140,12 @@ private fun DayOutlookEngine.tendency(day: EnsembleDay, zone: ZoneId): DayTenden
 private fun symbol(day: DayInterpretation): DayTendency.Symbol = when {
     // Light snow stays below the 1 mm of the rain figure, so snow can be likely on its own.
     day.snow == RainSignal.LIKELY && (day.snowMostly || day.rain != RainSignal.LIKELY) -> DayTendency.Symbol.SNOW
-    day.rain != RainSignal.LIKELY -> DayTendency.Symbol.NEUTRAL
+    day.rain != RainSignal.LIKELY -> when (day.sky) {
+        SkySignal.CLEAR -> DayTendency.Symbol.CLEAR
+        SkySignal.PARTLY_CLOUDY -> DayTendency.Symbol.PARTLY_CLOUDY
+        SkySignal.CLOUDY -> DayTendency.Symbol.CLOUDY
+        SkySignal.UNKNOWN -> DayTendency.Symbol.NEUTRAL
+    }
     day.snow == RainSignal.LIKELY || day.snow == RainSignal.POSSIBLE -> DayTendency.Symbol.RAIN_OR_SNOW
     day.snow == RainSignal.UNKNOWN && day.isFreezing -> DayTendency.Symbol.RAIN_OR_SNOW
     else -> DayTendency.Symbol.RAIN

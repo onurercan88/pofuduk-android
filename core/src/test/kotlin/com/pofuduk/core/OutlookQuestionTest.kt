@@ -249,8 +249,8 @@ class OutlookQuestionTest {
         val answer = briefing("Ne zaman güneşli günler olacak?", snapshot(days = days), longRange)
         val joined = answer.sentences.joinToString(" ")
         assertContains(joined, "Yağış ihtimalinin düşük olduğu ilk gün 25 Kasım Çarşamba civarında.")
-        assertContains(joined, "Güneş mi bulut mu olacağını o kadar uzaktan söyleyemem.")
-        assertFalse(joined.contains("güneşli"), "the long range knows no sky: $joined")
+        assertContains(joined, "Güneş mi bulut mu olacağı o kadar uzak günler için kesin değil.")
+        assertFalse(joined.contains("güneşli"), "a dry day is not called sunny: $joined")
         assertEquals(BriefingAction.OpenLongRange(null), answer.action)
     }
 

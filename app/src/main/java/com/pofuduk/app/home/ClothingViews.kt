@@ -29,14 +29,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.pofuduk.app.character.CharacterView
 import com.pofuduk.app.ui.theme.LocalPalette
 import com.pofuduk.core.engine.ClothingRecommendation
@@ -70,9 +69,10 @@ fun ClothingDialog(
     onSelectDay: (Int) -> Unit,
     onSpeak: (ClothingRecommendation) -> Unit,
     onDismiss: () -> Unit,
+    speechBar: @Composable () -> Unit,
 ) {
     val palette = LocalPalette.current
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    SpeechBarDialog(onDismiss, speechBar) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -124,7 +124,11 @@ fun ClothingDialog(
                     Text("Neden bu öneri?", color = palette.ink, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
                     recommendation.reasons.forEach { Text("• $it", color = palette.ink, fontSize = 15.sp) }
                 }
-                PillButton("Pofuduk anlatsın", { onSpeak(recommendation) }, Modifier.fillMaxWidth(), icon = PofudukIcons.SpeakerOn)
+                PillButton(
+                    "Pofuduk anlatsın", { onSpeak(recommendation) },
+                    Modifier.fillMaxWidth().semantics { contentDescription = "Pofuduk anlatsın. $SPEECH_BAR_HINT" },
+                    icon = PofudukIcons.SpeakerOn,
+                )
             }
             Text(
                 "Öneriler yalnızca hava tahminine dayanır; kendi ihtiyaçlarına ve sağlık durumuna göre karar vermeyi unutma.",

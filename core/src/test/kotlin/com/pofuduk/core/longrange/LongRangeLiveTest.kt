@@ -43,6 +43,9 @@ class OpenMeteoLiveTest {
         for (day in analysis.days) {
             println("LIVE: day ${day.dayNumber} partial=${day.isPartial} high=${one(day.high)} low=${one(day.low)} rain=${day.rainChance ?: "-"}%")
         }
+        for (day in analysis.report.days) {
+            println("LIVE: day ${day.dayNumber} clouds=${one(day.cloudCover?.median, "%.0f")}% of ${day.cloudCover?.count ?: 0} members")
+        }
         println("LIVE: sections ${analysis.summary.sections.map { it.kind }}")
 
         assertEquals(ForecastProvenance.OPEN_METEO, analysis.report.provenance)
@@ -53,6 +56,7 @@ class OpenMeteoLiveTest {
         )
         val full = analysis.days.filter { !it.isPartial }
         assertTrue(full.size >= 14, "the far days must have values too")
+        for (day in analysis.report.days.filter { !it.isPartial }) assertEquals(31, day.cloudCover?.count, "day ${day.dayNumber}")
         for (day in full) {
             assertNotNull(day.high, "day ${day.dayNumber}")
             assertNotNull(day.low, "day ${day.dayNumber}")

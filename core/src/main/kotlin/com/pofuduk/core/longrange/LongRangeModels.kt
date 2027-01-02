@@ -17,7 +17,7 @@ import java.util.Locale
 
 /**
  * Normalised forecast variables. Units are fixed per variable: temperatures in °C, precipitation in mm,
- * wind in m/s, pressure in hPa, humidity in %, snow depth in m.
+ * wind in m/s, pressure in hPa, humidity and cloud cover in %, snow depth in m.
  */
 @Serializable
 enum class ForecastVariable {
@@ -38,11 +38,16 @@ enum class ForecastVariable {
     /** Share of a window in which the model's precipitation type is snow (0...1), the model's window average. */
     SNOW_FRACTION,
     /** Instantaneous snow depth on the ground (m). A value of the model's land surface on a coarse grid. */
-    SNOW_DEPTH;
+    SNOW_DEPTH,
+    /** Mean cloud cover of the whole sky inside a window (%, 0...100). */
+    CLOUD_COVER;
 
     /** Windowed variables cover a period; the others are values at one instant. */
     val isWindowed: Boolean
-        get() = this == TEMPERATURE_2M_MAX || this == TEMPERATURE_2M_MIN || this == PRECIPITATION || this == SNOW_FRACTION
+        get() = when (this) {
+            TEMPERATURE_2M_MAX, TEMPERATURE_2M_MIN, PRECIPITATION, SNOW_FRACTION, CLOUD_COVER -> true
+            else -> false
+        }
 
     /** Added after the first published files: a file without them is still read, they are just missing. */
     val isOptional: Boolean
@@ -56,7 +61,7 @@ enum class ForecastVariable {
         get() = when (this) {
             TEMPERATURE_2M, TEMPERATURE_2M_MAX, TEMPERATURE_2M_MIN, TEMPERATURE_850HPA -> -120.0..80.0
             PRECIPITATION -> 0.0..2000.0
-            RELATIVE_HUMIDITY_2M -> 0.0..100.0
+            RELATIVE_HUMIDITY_2M, CLOUD_COVER -> 0.0..100.0
             WIND_U_10M, WIND_V_10M -> -150.0..150.0
             SEA_LEVEL_PRESSURE -> 850.0..1100.0
             SNOW_FRACTION -> 0.0..1.0

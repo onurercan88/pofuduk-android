@@ -35,15 +35,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.pofuduk.app.AppClock
 import com.pofuduk.app.home.HomeViewModel
+import com.pofuduk.app.home.SPEECH_BAR_HINT
+import com.pofuduk.app.home.SpeechBarDialog
 import com.pofuduk.app.home.TravelUiState
 import com.pofuduk.app.home.WeatherIcon
 import com.pofuduk.app.ui.theme.LocalPalette
@@ -55,7 +56,7 @@ import java.time.ZoneId
 /** "Seyahat Hava Durumu": destination search, dates, comparison with the current place and a packing list. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TravelDialog(t: TravelUiState, viewModel: HomeViewModel, onDismiss: () -> Unit) {
+fun TravelDialog(t: TravelUiState, viewModel: HomeViewModel, onDismiss: () -> Unit, speechBar: @Composable () -> Unit) {
     val palette = LocalPalette.current
     val context = LocalContext.current
     val today = AppClock.now().atZone(ZoneId.systemDefault()).toLocalDate()
@@ -67,7 +68,7 @@ fun TravelDialog(t: TravelUiState, viewModel: HomeViewModel, onDismiss: () -> Un
     val zone = ZoneId.systemDefault()
     fun label(d: LocalDate) = TurkishFormatting.longDate(d.atTime(12, 0).atZone(zone).toInstant(), zone)
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    SpeechBarDialog(onDismiss, speechBar) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -137,7 +138,11 @@ fun TravelDialog(t: TravelUiState, viewModel: HomeViewModel, onDismiss: () -> Un
             t.summary?.let { s ->
                 Card {
                     Text(s.briefing.fullText, color = palette.ink, fontSize = 17.sp, lineHeight = 24.sp)
-                    PillButton("Pofuduk anlatsın", viewModel::speakTravel, icon = PofudukIcons.SpeakerOn, primary = false)
+                    PillButton(
+                        "Pofuduk anlatsın", viewModel::speakTravel,
+                        Modifier.semantics { contentDescription = "Pofuduk anlatsın. $SPEECH_BAR_HINT" },
+                        icon = PofudukIcons.SpeakerOn, primary = false,
+                    )
                 }
                 if (s.days.isNotEmpty()) {
                     Title("Günlük")

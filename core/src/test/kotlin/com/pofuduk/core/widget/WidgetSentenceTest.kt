@@ -182,6 +182,52 @@ class WidgetSentenceTest {
         )
     }
 
+    /**
+     * The same hours told from a fresh reading under a dry sky and, half an hour later, from the forecast: opening the app
+     * must not turn "olabilir" into "beklemiyorum".
+     */
+    @Test fun aReadingAndTheForecastAgreeOnAnHourWithALowProbability() {
+        // [now] null: the running hour is dry, and the named rain is still to come.
+        fun at(minute: Int, later: Int = 0, now: Int? = 20): WidgetContent {
+            val fetched = TestClock.date(14, 2)
+            val hourly = TestClock.hours(48) { i, t ->
+                val rainy = (i == 14 && now != null) || (i == 17 && later > 0)
+                HourlyForecast(
+                    t, 18.0, condition = if (rainy) WeatherCondition.RAIN else WeatherCondition.CLOUDY,
+                    precipitationProbability = if (i == 14) now ?: 0 else if (i == 17) later else 0, windSpeedKmh = 5.0,
+                )
+            }
+            val current = CurrentWeather(fetched, 18.0, 18.0, WeatherCondition.CLOUDY, humidity = 60, windSpeedKmh = 5.0)
+            val s = TestClock.snapshot(hourly, current, fetched, source = WeatherDataSource.APPLE_WEATHER)
+            return WidgetContent(WidgetForecast.of(s), TestClock.date(14, minute))
+        }
+        assertEquals(WidgetContent.State.READING, at(5).state)
+        assertEquals(WidgetContent.State.FORECAST, at(45).state)
+        for (minute in listOf(5, 45)) assertSays(at(minute), "Bu saatte yağmur olabilir.")
+        assertEquals("17.00 gibi yağmur bekliyorum.", at(5, later = 80).sentence, "a likely rain later comes first under a dry sky")
+        assertEquals("Bu saatte yağmur olabilir.", at(5, later = 20).sentence)
+        assertSays(at(5, later = 20, now = null), "Hava bulutlu.")
+    }
+
+    /** After an hour of rain "Bugün yağış beklemiyorum" would deny it. */
+    @Test fun fromOneOClockOnTheDrySentenceIsAboutTheRestOfTheDay() {
+        fun at(hour: Int, minute: Int = 0): WidgetContent {
+            val hourly = TestClock.hours(48) { i, t ->
+                HourlyForecast(
+                    t, 18.0, condition = if (i == 13) WeatherCondition.RAIN else WeatherCondition.CLEAR,
+                    precipitationProbability = if (i == 13) 80 else 0, windSpeedKmh = 5.0,
+                )
+            }
+            val s = TestClock.snapshot(hourly, now = TestClock.date(12), source = WeatherDataSource.APPLE_WEATHER)
+            return WidgetContent(WidgetForecast.of(s), TestClock.date(hour, minute))
+        }
+        assertEquals("Bu saatte yağmur bekliyorum.", at(13, 59).sentence)
+        assertEquals("Günün kalanında yağış beklemiyorum.", at(14).sentence)
+        assertTrue(at(14).longSentence.length <= 60)
+        assertEquals("Bugün yağış beklemiyorum.", content(WeatherCondition.CLOUDY, hour = 12).sentence)
+        assertEquals("Günün kalanında yağış beklemiyorum.", content(WeatherCondition.CLOUDY, hour = 13).sentence)
+    }
+
     /** He holds the umbrella now: a wetter period later does not make the rain something that only comes then. */
     @Test fun rainInThisHourComesBeforeALaterPeriod() {
         val dry = WeatherCondition.CLOUDY to 0
@@ -220,7 +266,7 @@ class WidgetSentenceTest {
         // The day's maximum does not count, and neither does the sun at night.
         assertSays(
             content(clear, uv = 5.9) { it.copy(uvIndex = 9.0) },
-            "Bugün yağış beklemiyorum.", "Bugün yağış beklemiyorum. Hadi biraz dışarı çıkalım!",
+            "Bugün yağış beklemiyorum.", "Bugün yağış beklemiyorum. Hadi dışarı çıkalım!",
         )
         assertSays(content(clear, temperature = 34.0, uv = 9.0, isDay = false), "Bugün yağış beklemiyorum.")
     }
@@ -233,8 +279,8 @@ class WidgetSentenceTest {
         assertSays(evening(cloudy, 30), "Yarın yağış olabilir: -3° / 8°.", "Yarın yağış olabilir. En düşük -3°, en yüksek 8°.")
         assertSays(evening(cloudy, 29, hour = 21), "Yarın yağış beklemiyorum: -3° / 8°.", "Yarın yağış beklemiyorum. En düşük -3°, en yüksek 8°.")
         assertSays(evening(cloudy, null), "Yarın -3° / 8° bekliyorum.", "Yarın en düşük -3°, en yüksek 8° bekliyorum.")
-        assertEquals("Bugün yağış beklemiyorum.", evening(WeatherCondition.RAIN, 60, hour = 16).sentence)
-        assertEquals("Bugün yağış beklemiyorum.", content(cloudy, hour = 18).sentence, "no tomorrow in the data")
+        assertEquals("Günün kalanında yağış beklemiyorum.", evening(WeatherCondition.RAIN, 60, hour = 16).sentence)
+        assertEquals("Günün kalanında yağış beklemiyorum.", content(cloudy, hour = 18).sentence, "no tomorrow in the data")
     }
 
     @Test fun theNightEndsAtSeven() {
@@ -253,7 +299,7 @@ class WidgetSentenceTest {
         assertEquals("Bugün yağış beklemiyorum.", night(6))
         assertEquals("Bu gece en düşük -4°. İyi geceler!", night(22))
         assertEquals("Bu gece en düşük -4°. İyi geceler!", night(22, count = 31))
-        assertEquals("Bugün yağış beklemiyorum.", night(22, count = 30), "the hours end before 07.00")
+        assertEquals("Günün kalanında yağış beklemiyorum.", night(22, count = 30), "the hours end before 07.00")
     }
 
     /** Summer: the sun is up before six, and he smiles. */
@@ -269,7 +315,7 @@ class WidgetSentenceTest {
         fun early(minute: Int) = WidgetContent(WidgetForecast.of(s), TestClock.date(5, minute))
         assertEquals("Bu gece en düşük 15°. İyi geceler!", early(0).sentence)
         assertEquals(WeatherTheme.SUNNY, early(30).theme)
-        assertSays(early(30), "Bugün yağış beklemiyorum.", "Bugün yağış beklemiyorum. Hadi biraz dışarı çıkalım!")
+        assertSays(early(30), "Bugün yağış beklemiyorum.", "Bugün yağış beklemiyorum. Hadi dışarı çıkalım!")
     }
 
     /** The kite is up for the wind of the afternoon; a calm night still gets its good night. */

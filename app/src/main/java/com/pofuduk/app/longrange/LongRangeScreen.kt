@@ -62,11 +62,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.pofuduk.app.character.CharacterView
 import com.pofuduk.app.home.HomeCard
 import com.pofuduk.app.home.SHORTEST_REFRESH_MILLIS
+import com.pofuduk.app.home.SPEECH_BAR_HINT
+import com.pofuduk.app.home.SpeechBarDialog
 import com.pofuduk.app.ui.theme.LocalPalette
 import com.pofuduk.core.engine.DayOutlookSeries
 import com.pofuduk.core.engine.DayTendency
@@ -104,6 +104,7 @@ fun LongRangeDialog(
     onLoad: () -> Job?,
     onNarrate: () -> Unit,
     onDismiss: () -> Unit,
+    speechBar: @Composable () -> Unit,
 ) {
     val palette = LocalPalette.current
     val scope = rememberCoroutineScope()
@@ -118,7 +119,7 @@ fun LongRangeDialog(
         }
         Unit
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    SpeechBarDialog(onDismiss, speechBar) {
         PullToRefreshBox(
             isRefreshing = isRefreshing, onRefresh = refresh,
             modifier = Modifier
@@ -151,11 +152,11 @@ fun LongRangeDialog(
                         PillButton("Tekrar dene", { onLoad() }, primary = false)
                     }
                     is LongRangeUiState.Loaded -> {
-                        // The subtitles are on the home screen, so this closes the screen, like the travel screen does.
+                        // The screen stays while he is heard, with the speech bar under it; otherwise the home screen closes it.
                         PillButton(
                             "Pofuduk anlatsın", onNarrate,
                             Modifier.fillMaxWidth()
-                                .semantics { contentDescription = "Pofuduk anlatsın. Raporu bölüm bölüm anlatır; altyazı ana ekranda görünür." },
+                                .semantics { contentDescription = "Pofuduk anlatsın. Raporu bölüm bölüm anlatır. $SPEECH_BAR_HINT" },
                             icon = PofudukIcons.SpeakerOn,
                         )
                         Report(state.analysis, nextDays)

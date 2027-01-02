@@ -189,7 +189,7 @@ class WidgetContentTest {
         }
         assertEquals(WeatherTheme.SUNNY, c.theme)
         assertEquals("Bugün yağış beklemiyorum.", c.sentence)
-        assertEquals("Bugün yağış beklemiyorum. Hadi biraz dışarı çıkalım!", c.longSentence)
+        assertEquals("Bugün yağış beklemiyorum. Hadi dışarı çıkalım!", c.longSentence)
     }
 
     /** The source gives no day: the stored hours of today have to do. */

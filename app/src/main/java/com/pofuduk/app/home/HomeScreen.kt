@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.CircleShape
 import com.pofuduk.app.share.ClipDialog
 import com.pofuduk.app.ui.ActivityBarIcons
 import com.pofuduk.app.ui.InfoBadge
+import com.pofuduk.app.ui.bottomBar
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -66,8 +67,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -254,7 +253,9 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                     CharacterView(
                         state.appearance,
                         size = characterSize(),
-                        isPaused = viewModel.skyWorld != null || state.showQuiz || state.showMatchDay, // not redrawn behind a full screen
+                        // Not redrawn behind a full screen; where he is told to speak, he talks in the speech bar.
+                        isPaused = viewModel.skyWorld != null || state.showQuiz || state.showMatchDay || state.showLongRange ||
+                            state.showTravel || state.showClothing,
                         // No ripple: it would draw a grey square behind him, and he answers a touch himself.
                         modifier = Modifier
                             .clickable(null, indication = null, onClickLabel = "Pofuduk'a dokun", role = Role.Button) { viewModel.onCharacterTap() }
@@ -315,14 +316,7 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                 // needs no home forecast.
                 AskBar(
                     state, onInput = viewModel::onInputChange, onSend = viewModel::send, onMic = onMic, onSuggestion = viewModel::ask,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(palette.surfaceStrong.copy(alpha = 1f))
-                        .drawBehind {
-                            drawLine(palette.inkSecondary.copy(alpha = 0.25f), Offset.Zero, Offset(size.width, 0f), 1.dp.toPx())
-                        }
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().bottomBar(),
                 )
             }
         }
@@ -337,15 +331,18 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
         quiz.controller?.let { controller ->
             QuizDialog(controller, onClose = { quiz.close(); viewModel.closeQuiz() })
         }
+        // At the bottom of the screens over this one. Not where there is another voice, or none: the quiz, the games, the map, the clip.
+        val speechBar = @Composable { SpeechBar(state, onTogglePause = viewModel::togglePause, onStop = viewModel::stop) }
         if (state.showClothing) {
             ClothingDialog(
                 theme = theme, day = state.clothingDay,
                 recommendation = remember(state.snapshot, state.clothingDay) { viewModel.clothing(state.clothingDay) },
                 onSelectDay = viewModel::selectClothingDay, onSpeak = viewModel::speakClothing, onDismiss = viewModel::closeClothing,
+                speechBar = speechBar,
             )
         }
         if (state.showTravel) {
-            TravelDialog(state.travel, viewModel, onDismiss = viewModel::closeTravel)
+            TravelDialog(state.travel, viewModel, onDismiss = viewModel::closeTravel, speechBar = speechBar)
         }
         if (state.showRainMap) {
             RainMapDialog(
@@ -364,7 +361,7 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
         if (state.showMatchDay) {
             MatchDayDialog(
                 matchDay, onSelect = viewModel::chooseClub, onLoad = viewModel.matchDay::load,
-                onNarrate = viewModel::narrateMatchDay, onDismiss = viewModel::closeMatchDay,
+                onNarrate = viewModel::narrateMatchDay, onDismiss = viewModel::closeMatchDay, speechBar = speechBar,
             )
         }
         if (state.showLongRange) {
@@ -378,7 +375,7 @@ fun HomeScreen(state: HomeUiState, viewModel: HomeViewModel, quiz: QuizViewModel
                     )
                 },
                 onLoad = viewModel::loadLongRange, onNarrate = viewModel::narrateLongRange,
-                onDismiss = viewModel::closeLongRange,
+                onDismiss = viewModel::closeLongRange, speechBar = speechBar,
             )
         }
         if (state.showLocationPicker) {

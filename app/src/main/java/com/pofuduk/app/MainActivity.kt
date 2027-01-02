@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
         //   --es ask "Akşam yağmur var mı?"   --es travel Bursa   --ez settings true   --ez longRange true   --ez rainMap true
         //   --ez clips true
         //   --ez matchDay true   --es matchDayClub fenerbahce (shown, not kept as the favourite)
+        //   --ez tellMatchDay true   with matchDay: presses "Pofuduk anlatsın", too (with the sound on, the speech bar shows)
         intent.getStringExtra("matchDayClub")?.let { viewModel.showClubForScreenshot(it) }
         val ask = intent.getStringExtra("ask")
         val travel = intent.getStringExtra("travel")?.let { com.pofuduk.core.data.TurkishProvinces.search(it).firstOrNull() }
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
         val longRange = intent.getBooleanExtra("longRange", false)
         val rainMap = intent.getBooleanExtra("rainMap", false)
         val matchDay = intent.getBooleanExtra("matchDay", false)
+        val tellMatchDay = intent.getBooleanExtra("tellMatchDay", false)
         val clips = intent.getBooleanExtra("clips", false)
         if (ask != null || travel != null || settings || longRange || rainMap || matchDay || clips) {
             lifecycleScope.launch {
@@ -84,6 +86,10 @@ class MainActivity : ComponentActivity() {
                 if (rainMap) viewModel.openRainMap()
                 if (matchDay) viewModel.openMatchDay()
                 if (clips) viewModel.openClips()
+                if (matchDay && tellMatchDay) {
+                    viewModel.matchDay.state.first { it is com.pofuduk.core.matchday.MatchDayState.Loaded }
+                    viewModel.narrateMatchDay()
+                }
             }
         }
     }

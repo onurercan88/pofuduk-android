@@ -41,7 +41,9 @@ data class ForecastModelDescriptor(
     companion object {
         val GFS_ENSEMBLE = ForecastModelDescriptor(
             ForecastModelID.GFS_ENSEMBLE, "GFS Ensemble (GEFS)", ForecastModelKind.ENSEMBLE, "NOAA/NCEP NOMADS",
-            0.5, ForecastVariable.entries, 31, 384,
+            0.5,
+            // The cloud cover comes from Open-Meteo only ([OpenMeteoEnsemble]): it is not read from NOAA's files.
+            ForecastVariable.entries.filter { it != ForecastVariable.CLOUD_COVER }, 31, 384,
             DataLicense(
                 "NOAA/NWS kamu malı",
                 "Veri: NOAA/NCEP GEFS. NOAA bu uygulamayı onaylamaz; değerler Pofuduk tarafından işlenmiştir.",

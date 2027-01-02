@@ -36,8 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.pofuduk.app.home.SpeechBarDialog
 import com.pofuduk.app.ui.CloseButton
 import com.pofuduk.app.ui.PillButton
 import com.pofuduk.app.ui.PofudukIcons
@@ -51,17 +50,17 @@ import kotlinx.coroutines.withContext
 
 /**
  * The favourite club's list, opened from the "Maç Günü" screen and from the settings (iOS `ClubPickerView`). The stadium
- * tells clubs with similar names apart. [onSelect] with null = "Takımı kaldır".
+ * tells clubs with similar names apart. [onSelect] with null = "Takımı kaldır". [speechBar]: only on "Maç Günü".
  */
 @Composable
-fun ClubPickerDialog(selected: Club?, onSelect: (Club?) -> Unit, onDismiss: () -> Unit) {
+fun ClubPickerDialog(selected: Club?, onSelect: (Club?) -> Unit, onDismiss: () -> Unit, speechBar: @Composable () -> Unit = {}) {
     val palette = LocalPalette.current
     var query by rememberSaveable { mutableStateOf("") }
     // Read away from the main thread: the first search also reads the whole club list. null = not read yet.
     val clubs by produceState<List<Club>?>(null, query) {
         value = withContext(Dispatchers.Default) { ClubCatalog.bundled.search(query) }
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    SpeechBarDialog(onDismiss, speechBar) {
         Column(
             Modifier
                 .fillMaxSize()

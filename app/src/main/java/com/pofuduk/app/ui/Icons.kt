@@ -106,6 +106,13 @@ object PofudukIcons {
             line("M9.500 5L12 7.500L14.500 5M9.500 19L12 16.500L14.500 19", 2f),
         )
     }
+    /** Only the temperature of a far day is known (iOS "thermometer.medium"). */
+    val Thermometer by lazy {
+        icon(
+            "thermometer", line("M9 12.500V5.500A3 3 0 0 1 15 5.500V12.500A5 5 0 1 1 9 12.500Z"), line("M12 8.500V16.500"),
+            solid("M14 16.500A2 2 0 1 1 10 16.500A2 2 0 1 1 14 16.500Z", 0f),
+        )
+    }
     val Umbrella by lazy { icon("umbrella", solid("M3.500 12A8.500 8.500 0 0 1 20.500 12Z"), line("M12 12V18.500A2 2 0 0 1 8 18.500")) }
     val Bulb by lazy { icon("bulb", line("M9.500 16.500C9.500 14 6 13 6 9A6 6 0 0 1 18 9C18 13 14.500 14 14.500 16.500Z"), line("M10 20.500H14")) }
     val Trophy by lazy {

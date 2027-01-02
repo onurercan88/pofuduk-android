@@ -41,6 +41,12 @@ data class InterpretationSettings(
     /** Mean relative humidity (%) from which the air counts as humid, and up to which it counts as dry. */
     val humidHumidity: Double = 85.0,
     val dryHumidity: Double = 40.0,
+    /**
+     * Median cloud cover of the daytime (%) below which a day counts as clear, and above which as cloudy. Observers
+     * count the sky in eighths: up to two of them covered it is mostly clear, from six on mostly cloudy.
+     */
+    val clearCloudCover: Double = 30.0,
+    val cloudyCloudCover: Double = 70.0,
 )
 
 enum class ForecastTrend { RISING, FALLING, STEADY, VARIABLE, UNKNOWN }
@@ -50,6 +56,9 @@ enum class RainSignal { LIKELY, POSSIBLE, UNLIKELY, UNKNOWN }
 
 /** From the median daily total. Not an intensity: 6-hour data cannot tell how hard it rains. */
 enum class RainAmount { NONE, LIGHT, MODERATE, HEAVY }
+
+/** From the median of the members' mean cloud cover of the daytime; UNKNOWN when the source gave none. */
+enum class SkySignal { CLEAR, PARTLY_CLOUDY, CLOUDY, UNKNOWN }
 
 /** From the median of the members' daily highest 10 m wind speed. Six-hourly values: not a gust. */
 enum class WindStrength { LIGHT, MODERATE, STRONG, VERY_STRONG }
@@ -98,6 +107,7 @@ data class DayInterpretation(
     /** Median of the members' daily mean relative humidity (%) and sea level pressure (hPa). */
     val humidity: Double? = null,
     val pressure: Double? = null,
+    val sky: SkySignal = SkySignal.UNKNOWN,
 ) {
     /** So cold that precipitation may well be snow; asked when the model gave no snow for the day. */
     internal val isFreezing: Boolean get() = (low ?: Double.POSITIVE_INFINITY) <= 2
@@ -208,6 +218,15 @@ class MeteorologicalInterpretationEngine(val settings: InterpretationSettings = 
         return fall >= 0.7 * total
     }
 
+    private fun sky(cloudCover: EnsembleStatistics?): SkySignal {
+        val median = cloudCover?.median ?: return SkySignal.UNKNOWN
+        return when {
+            median < settings.clearCloudCover -> SkySignal.CLEAR
+            median > settings.cloudyCloudCover -> SkySignal.CLOUDY
+            else -> SkySignal.PARTLY_CLOUDY
+        }
+    }
+
     private fun windStrength(kmh: Double): WindStrength = when {
         kmh >= settings.veryStrongWindKmh -> WindStrength.VERY_STRONG
         kmh >= settings.strongWindKmh -> WindStrength.STRONG
@@ -253,6 +272,7 @@ class MeteorologicalInterpretationEngine(val settings: InterpretationSettings = 
             windFrom = day.windFromDegrees?.let { CompassPoint.of(it) },
             humidity = day.humidity?.median,
             pressure = day.pressure?.median,
+            sky = sky(day.cloudCover),
         )
     }
 

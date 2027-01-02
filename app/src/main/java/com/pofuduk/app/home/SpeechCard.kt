@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pofuduk.app.settings.subtitleFontSize
 import com.pofuduk.app.ui.theme.LocalPalette
+import com.pofuduk.app.ui.theme.PofudukPalette
 import com.pofuduk.core.model.SubtitleSize
 import com.pofuduk.core.speech.PlaybackStatus
 import com.pofuduk.core.speech.SubtitleTrack
@@ -60,24 +62,11 @@ fun SubtitleCard(state: HomeUiState, onStop: () -> Unit, onTogglePause: () -> Un
     val palette = LocalPalette.current
     val track = state.track
     var showAll by rememberSaveable { mutableStateOf(false) }
-    if (track.sentences.isEmpty()) return
+    val sentence = track.shownSentence ?: return
     SpeechBubble {
         state.lastQuestion?.let { Text("Sen: “$it”", color = palette.inkSecondary, fontSize = 14.sp) }
-        val sentence = track.currentSentence ?: track.sentences.first()
-        val range = track.wordRange
-        val text = buildAnnotatedString {
-            if (range != null && range.location + range.length <= sentence.length) {
-                append(sentence.substring(0, range.location))
-                withStyle(SpanStyle(background = palette.spokenMark, color = palette.ink)) {
-                    append(sentence.substring(range.location, range.location + range.length))
-                }
-                append(sentence.substring(range.location + range.length))
-            } else {
-                append(sentence)
-            }
-        }
         Text(
-            text, color = palette.ink, fontSize = subtitleFontSize(state.preferences.subtitleSize),
+            highlighted(sentence, track, palette), color = palette.ink, fontSize = subtitleFontSize(state.preferences.subtitleSize),
             lineHeight = subtitleFontSize(state.preferences.subtitleSize) * 1.4f, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
@@ -112,6 +101,23 @@ fun SubtitleCard(state: HomeUiState, onStop: () -> Unit, onTogglePause: () -> Un
             }
         }
         if (state.speechAvailable == false) MissingVoice()
+    }
+}
+
+/** The sentence to show: the first one can be read already while the voice is still getting ready. */
+val SubtitleTrack.shownSentence: String? get() = currentSentence ?: sentences.firstOrNull()
+
+/** The sentence with the word being spoken marked; also for the speech bar. */
+fun highlighted(sentence: String, track: SubtitleTrack, palette: PofudukPalette): AnnotatedString = buildAnnotatedString {
+    val range = track.wordRange
+    if (range != null && range.location + range.length <= sentence.length) {
+        append(sentence.substring(0, range.location))
+        withStyle(SpanStyle(background = palette.spokenMark, color = palette.ink)) {
+            append(sentence.substring(range.location, range.location + range.length))
+        }
+        append(sentence.substring(range.location + range.length))
+    } else {
+        append(sentence)
     }
 }
 

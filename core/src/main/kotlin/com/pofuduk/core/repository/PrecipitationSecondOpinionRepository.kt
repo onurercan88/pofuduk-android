@@ -145,14 +145,19 @@ object PrecipitationMerger {
 /**
  * Checks an Apple Weather forecast against a second provider for missed precipitation (port of the iOS repository).
  * Best effort: failures, timeouts, demo, stale and fallback forecasts leave the snapshot unchanged.
- * The second forecast is reused for [ttlSeconds] per ~1 km cell to limit calls. Give [second] an HTTP client whose
- * own timeout is no longer than [timeoutMillis]: blocking I/O is not interrupted by the coroutine timeout.
+ * The second forecast is reused for [ttlSeconds] per ~1 km cell to limit calls. When a new one cannot be had, the last
+ * one counts for up to [maxReuseSeconds]: rain that only it saw is not gone because it did not answer. In memory only, so
+ * not after the process was ended.
+ * Give [second] an HTTP client with a short timeout of its own: that one ends the wait. Blocking I/O is not interrupted by
+ * [timeoutMillis], which would only throw away an answer that was waited for anyway, so it is far above what the client needs
+ * (its 5 s count per address and per read).
  */
 class PrecipitationSecondOpinionRepository(
     private val base: WeatherRepository,
     private val second: WeatherProvider,
-    private val timeoutMillis: Long = 5_000,
+    private val timeoutMillis: Long = 30_000,
     private val ttlSeconds: Double = 15.0 * 60,
+    private val maxReuseSeconds: Double = 3.0 * 3600,
     private val now: () -> Instant = { Instant.now() },
 ) : WeatherRepository {
     private val mutex = Mutex()
@@ -161,14 +166,21 @@ class PrecipitationSecondOpinionRepository(
     override suspend fun snapshot(place: Place, forceRefresh: Boolean): WeatherSnapshot {
         val snapshot = base.snapshot(place, forceRefresh)
         val date = now()
-        if (snapshot.source != WeatherDataSource.APPLE_WEATHER || snapshot.isStale(date)) return snapshot
+        if (snapshot.source != WeatherDataSource.APPLE_WEATHER || snapshot.isStale(date)) {
+            // A newer forecast of the second source came in as the main one: its older answer must not bring rain back.
+            if (snapshot.source == second.source) {
+                val key = CachedWeatherRepository.key(place)
+                mutex.withLock { if (cache[key]?.second?.isBefore(snapshot.retrievedAt) == true) cache.remove(key) }
+            }
+            return snapshot
+        }
         val other = secondForecast(place, date) ?: return snapshot
         return PrecipitationMerger.merge(snapshot, other, date)
     }
 
     private suspend fun secondForecast(place: Place, at: Instant): WeatherSnapshot? {
         val key = CachedWeatherRepository.key(place)
-        mutex.withLock { cache[key] }?.let { (cached, storedAt) -> if (at.secondsSince(storedAt) < ttlSeconds) return cached }
+        cached(key, at, ttlSeconds)?.let { return it }
         // ~1 km is enough for a forecast and shares less location.
         val coarse = LocationPreference.coarsened(place)
         val fetched = try {
@@ -178,7 +190,11 @@ class PrecipitationSecondOpinionRepository(
         } catch (e: Exception) {
             null
         }
-        if (fetched != null) mutex.withLock { cache[key] = fetched to at }
+        if (fetched == null) return cached(key, at, maxReuseSeconds)
+        mutex.withLock { cache[key] = fetched to at }
         return fetched
     }
+
+    private suspend fun cached(key: String, at: Instant, maxAge: Double): WeatherSnapshot? =
+        mutex.withLock { cache[key] }?.takeIf { (_, storedAt) -> at.secondsSince(storedAt) < maxAge }?.first
 }

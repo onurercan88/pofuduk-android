@@ -37,9 +37,11 @@ class OpenMeteoEnsembleTest {
 
     private fun answer(
         members: Int = 31, hours: Int = 24, offset: Int = 0, units: Map<String, String> = emptyMap(), skipHour: Int? = null,
-        start: Instant = F.utc(2026, 12, 1), values: (String, Int, Int) -> Double?,
+        start: Instant = F.utc(2026, 12, 1), clouds: Boolean = false, values: (String, Int, Int) -> Double?,
     ): String = OpenMeteoAnswers.answer(
-        members = members, hours = hours, start = start, offset = offset, units = units, skipHour = skipHour, values = values,
+        members = members, hours = hours, start = start, offset = offset, units = units, skipHour = skipHour,
+        // The cloud cover is only in it when asked for.
+        names = OpenMeteoEnsemble.units + if (clouds) OpenMeteoEnsemble.extraUnits else emptyList(), values = values,
     )
 
     /** Plain weather: 10 degrees, 50 % humidity, 1015 hPa, a light breeze, no rain. */
@@ -68,7 +70,10 @@ class OpenMeteoEnsembleTest {
         assertEquals(24, forecast.horizonHours)
         for (variable in ForecastVariable.entries.filter { it !in OpenMeteoEnsemble.unavailable }) {
             assertEquals(4, forecast.series[variable]?.size, "$variable")
-            assertEquals(4, forecast.series[variable]?.get(0)?.values?.size, "control and three members: $variable")
+            assertEquals(
+                if (variable == ForecastVariable.CLOUD_COVER) 0 else 4, forecast.series[variable]?.get(0)?.values?.size,
+                "control and three members, and an answer from before the clouds: $variable",
+            )
         }
         // The window of the fourth step ends on 2 December 00.00, which the answer doesn't reach.
         assertEquals(0, forecast.series[ForecastVariable.PRECIPITATION]?.get(3)?.values?.size)
@@ -155,6 +160,72 @@ class OpenMeteoEnsembleTest {
         assertEquals(31, forecast.step(ForecastVariable.PRECIPITATION, 1).values.size, "the next window is whole")
     }
 
+    // Cloud cover, an extra
+
+    @Test fun testCloudCoverIsTheMeanOfTheSixHours() {
+        val forecast = read(answer(clouds = true) { name, member, hour ->
+            when {
+                name != "cloud_cover" -> calm(name, member, hour)
+                member == 1 -> 101.0
+                member == 2 -> -0.5
+                member == 3 && hour == 9 -> null
+                else -> hour.toDouble()
+            }
+        })
+        val clouds = forecast.series.getValue(ForecastVariable.CLOUD_COVER)
+        assertEquals(4, clouds.size)
+        assertEquals(F.utc(2026, 12, 1), clouds[0].windowStart)
+        assertEquals(F.utc(2026, 12, 1, 6), clouds[0].validTime)
+        assertEquals(3.5, assertNotNull(clouds[0].values[0]), 1e-9, "the hours 01 to 06")
+        assertEquals(9.5, assertNotNull(clouds[1].values[0]), 1e-9)
+        assertEquals(100.0, clouds[0].values[1])
+        assertEquals(0.0, clouds[0].values[2])
+        assertNotNull(clouds[0].values[3])
+        assertNull(clouds[1].values[3], "an hour is missing")
+        // From Open-Meteo only: it is not read from the model's own files.
+        assertFalse(ForecastVariable.CLOUD_COVER in ForecastModelDescriptor.GFS_ENSEMBLE.variables)
+    }
+
+    /** Without clouds, in another unit or with holes: the same report as ever, whole and of the same length. */
+    @Test fun testAnAnswerWithoutUsableCloudsIsReadAsBefore() {
+        fun cloudy(units: Map<String, String> = emptyMap(), clouds: Boolean = true, cover: (Int, Int) -> Double?): String =
+            answer(hours = 19 * 24, start = F.utc(2026, 12, 30), units = units, clouds = clouds) { name, member, hour ->
+                if (name == "cloud_cover") cover(member, hour) else calm(name, member, hour)
+            }
+        fun report(forecast: EnsembleForecast): EnsembleReport =
+            EnsembleAnalysisEngine().analyze(forecast, timeZone = F.istanbulZone, now = morning)
+        val without = readOn(cloudy(clouds = false) { _, _ -> null })
+        assertEquals(462, without.horizonHours)
+        assertTrue(report(without).days.all { it.cloudCover == null })
+        assertEquals(without, readOn(cloudy(mapOf("cloud_cover" to "okta")) { _, _ -> 4.0 }), "another unit is no reason to refuse the rest")
+        assertEquals(without, readOn(cloudy { _, _ -> null }))
+
+        // Nothing after 400 h, and one member with a hole before it.
+        val end = position(400)
+        val hole = position(100)
+        val holes = readOn(cloudy { member, hour -> if (hour > end || (member == 5 && hour == hole)) null else 80.0 })
+        assertEquals(462, holes.horizonHours)
+        assertEquals(holes.series[ForecastVariable.PRECIPITATION]?.size, holes.series[ForecastVariable.CLOUD_COVER]?.size)
+        assertEquals(without.series - ForecastVariable.CLOUD_COVER, holes.series - ForecastVariable.CLOUD_COVER)
+        val made = report(holes)
+        assertEquals(80.0, made.days.first { it.dayNumber == 2 }.cloudCover?.median)
+        assertTrue(made.days.any { it.cloudCover?.count == 30 })
+        assertNull(made.days.last().cloudCover)
+        assertTrue(made.incompleteMembers.isEmpty() && made.missingMembers.isEmpty())
+        assertEquals(report(without), made.copy(days = made.days.map { it.copy(cloudCover = null) }))
+    }
+
+    /** At the join the cloud cover of another run stays at the same hours as its temperature. */
+    @Test fun testTheCloudCoverOfTheJoinIsThatOfTheDeliveredHours() {
+        val foreign = ((385..389) + (391..395)).map(::position).toSet()
+        val forecast = readOn(answer(hours = 19 * 24, start = F.utc(2026, 12, 30), clouds = true) { name, member, hour ->
+            if (name == "cloud_cover") (if (hour in foreign) 100.0 else 10.0) else calm(name, member, hour)
+        })
+        val day = EnsembleAnalysisEngine().analyze(forecast, timeZone = F.istanbulZone, now = morning).days.last()
+        assertEquals(16, day.dayNumber)
+        assertEquals(10.0, assertNotNull(day.cloudCover).maximum, 1e-9)
+    }
+
     // Refusals
 
     @Test fun testAnAnswerInOtherUnitsOrTimesIsRefused() {
@@ -203,7 +274,9 @@ class OpenMeteoEnsembleTest {
         assertTrue(url.contains("latitude=41.01&longitude=28.98"), "two decimals of a degree: about a kilometre")
         assertTrue(url.contains("models=ncep_gefs05"))
         assertTrue(url.contains("forecast_days=17"))
-        for (name in listOf("temperature_2m", "precipitation", "wind_speed_10m", "wind_direction_10m", "relative_humidity_2m", "pressure_msl")) {
+        for (name in listOf(
+            "temperature_2m", "precipitation", "wind_speed_10m", "wind_direction_10m", "relative_humidity_2m", "pressure_msl", "cloud_cover",
+        )) {
             assertTrue(url.contains(name), name)
         }
         assertFalse(url.contains("snow"))

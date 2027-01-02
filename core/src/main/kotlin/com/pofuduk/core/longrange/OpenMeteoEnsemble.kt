@@ -36,6 +36,7 @@ import kotlin.math.sin
  * - no snow worth using (its snowfall is 8–10 % of the precipitation at +4 to +8 °C): the series stay empty and the
  *   snow comes from another model ([OpenMeteoECMWF]);
  * - wind as speed in km/h and direction instead of components;
+ * - cloud cover in %: the mean of each window, and only an extra ([extras]);
  * - temperatures already moved to the height of a 90 m terrain model, so no second height correction is made;
  * - no 850 hPa temperature in this request: the series is left empty, never made up;
  * - no run time in the answer: the caller supplies it;
@@ -59,6 +60,13 @@ object OpenMeteoEnsemble {
     )
 
     /**
+     * Asked for as well, but no report depends on it: the cloud cover only gives the far days their sky
+     * (`DayTendency`). Missing, in another unit or with holes, it is left out and the report is the same as without it.
+     */
+    internal val extraUnits = listOf("cloud_cover" to "%")
+    internal val extras = setOf(ForecastVariable.CLOUD_COVER)
+
+    /**
      * The API interpolates the model's steps to hours, and next to a peak the hours can dip a little below zero
      * (-0.03 mm for GEFS, -0.6 mm over six hours for ECMWF). A sum this close to zero counts as dry; anything
      * further below is still refused.
@@ -69,7 +77,7 @@ object OpenMeteoEnsemble {
 
     /** Two decimals of a degree are about a kilometre: the model cell is 50 km wide. */
     internal fun url(coordinate: Coordinate, forecastDays: Int, base: String = "$API_BASE/v1/ensemble"): String =
-        query(base, coordinate, units.joinToString(",") { it.first }, MODEL_NAME, min(35, max(1, forecastDays)))
+        query(base, coordinate, (units + extraUnits).joinToString(",") { it.first }, MODEL_NAME, min(35, max(1, forecastDays)))
 
     internal fun query(base: String, coordinate: Coordinate, hourly: String, model: String, days: Int): String =
         base + "?latitude=" + String.format(Locale.ROOT, "%.2f", coordinate.latitude) +
@@ -123,7 +131,8 @@ object OpenMeteoEnsemble {
      * the three-hourly steps between them, but not the first ones: at 387 and 393 h the temperature of another run
      * stays, with other members (real answer of 2026-12-30: single members jump by 7 °C and back). With those hours
      * the highs of the day were 1.4 °C too high and the lows 1.5 °C too low (Istanbul), so these two windows take their
-     * temperatures from the delivered hours only. Rain needs nothing: both halves of a window are replaced.
+     * temperatures from the delivered hours only, and their cloud cover, so that no member mixes two runs. Rain needs
+     * nothing: both halves of a window are replaced.
      */
     internal val joinHours = (GEFS.MAX_HORIZON_HOURS + 1)..(GEFS.MAX_HORIZON_HOURS + 2 * GEFS.STEP_HOURS)
 
@@ -143,7 +152,7 @@ object OpenMeteoEnsemble {
     ): EnsembleForecast {
         val answer = Answer.read(data, units)
         val members = GEFS.members
-        val table = answer.table(units.map { it.first }, members)
+        val table = answer.table((units + extraUnits.filter { (name, unit) -> answer.unit(name) == unit }).map { it.first }, members)
         if (table["temperature_2m"].isNullOrEmpty()) throw LongRangeError.InvalidData("no temperature in the answer")
 
         var hours = GEFS.forecastHours(horizonHours)
@@ -151,12 +160,12 @@ object OpenMeteoEnsemble {
             hours = hours + (GEFS.MAX_HORIZON_HOURS + GEFS.STEP_HOURS..lastHour step GEFS.STEP_HOURS)
         }
 
-        /** The temperatures a window's extremes are taken from: seven hours, to include the start. */
-        fun temperatures(member: Int, hour: Int, end: Instant): List<Double>? {
-            if (hour !in joinHours) return answer.window(table, "temperature_2m", member, end, 7)
-            val last = answer.at(table, "temperature_2m", member, end) ?: return null
+        /** The values of a window that ends at [hour] of the run: its last [count] hours, at the join only the delivered ones. */
+        fun windowValues(name: String, member: Int, hour: Int, end: Instant, count: Int): List<Double>? {
+            if (hour !in joinHours) return answer.window(table, name, member, end, count)
+            val last = answer.at(table, name, member, end) ?: return null
             if (hour - GEFS.STEP_HOURS !in joinHours) return listOf(last)
-            return answer.at(table, "temperature_2m", member, end.plusSeconds(-GEFS.STEP_HOURS * 3600.0))?.let { listOf(it, last) }
+            return answer.at(table, name, member, end.plusSeconds(-GEFS.STEP_HOURS * 3600.0))?.let { listOf(it, last) }
         }
 
         var lastRead = hours.lastOrNull() ?: horizonHours
@@ -171,9 +180,13 @@ object OpenMeteoEnsemble {
                 answer.window(table, "precipitation", member, end, 6)?.let {
                     windowed.getOrPut(ForecastVariable.PRECIPITATION) { mutableMapOf() }[member] = amount(it.sum())
                 }
-                temperatures(member, hour, end)?.let {
+                // The extremes: seven hours, to include the start.
+                windowValues("temperature_2m", member, hour, end, 7)?.let {
                     windowed.getOrPut(ForecastVariable.TEMPERATURE_2M_MAX) { mutableMapOf() }[member] = it.max()
                     windowed.getOrPut(ForecastVariable.TEMPERATURE_2M_MIN) { mutableMapOf() }[member] = it.min()
+                }
+                windowValues("cloud_cover", member, hour, end, 6)?.let {
+                    windowed.getOrPut(ForecastVariable.CLOUD_COVER) { mutableMapOf() }[member] = min(100.0, max(0.0, it.average()))
                 }
                 answer.at(table, "temperature_2m", member, end)?.let {
                     instant.getOrPut(ForecastVariable.TEMPERATURE_2M) { mutableMapOf() }[member] = it
@@ -194,10 +207,11 @@ object OpenMeteoEnsemble {
                     instant.getOrPut(ForecastVariable.WIND_V_10M) { mutableMapOf() }[member] = -ms * cos(radians)
                 }
             }
-            // Beyond the regular horizon nothing is listed as missing: the first window that isn't whole ends the series.
+            // Beyond the regular horizon nothing is listed as missing: the first window that isn't whole ends the series
+            // (an extra may be missing there too).
             val hasGap = hour > GEFS.MAX_HORIZON_HOURS && ForecastVariable.entries.any { variable ->
                 val count = (if (variable.isWindowed) windowed[variable] else instant[variable])?.size ?: 0
-                variable !in unavailable && (count == 0 || count < (result.getValue(variable).lastOrNull()?.values?.size ?: 0))
+                variable !in unavailable && variable !in extras && (count == 0 || count < (result.getValue(variable).lastOrNull()?.values?.size ?: 0))
             }
             if (hasGap) {
                 lastRead = hour - GEFS.STEP_HOURS
@@ -268,7 +282,11 @@ object OpenMeteoEnsemble {
         val longitude: Double,
         val elevation: Double?,
         val index: Map<Instant, Int>,
+        private val declared: JsonObject?,
     ) {
+        /** The unit the answer declares for a variable; null without one. */
+        fun unit(name: String): String? = unit(declared, name)
+
         /** name → member → one number per hour (null for an hour without a number). */
         fun table(names: List<String>, members: List<Int>): Map<String, Map<Int, List<Double?>>> {
             val table = mutableMapOf<String, MutableMap<Int, List<Double?>>>()
@@ -311,12 +329,15 @@ object OpenMeteoEnsemble {
                 if (number(root["utc_offset_seconds"]) != 0.0) throw LongRangeError.InvalidData("times are not UTC")
                 val declared = root["hourly_units"] as? JsonObject
                 for ((name, unit) in units) {
-                    val value = (declared?.get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
+                    val value = unit(declared, name)
                     if (value != unit) throw LongRangeError.InvalidData("unit of $name: $value")
                 }
                 val hours = times.filterNotNull()
-                return Answer(hourly, hours, latitude, longitude, number(root["elevation"]), hourIndex(hours))
+                return Answer(hourly, hours, latitude, longitude, number(root["elevation"]), hourIndex(hours), declared)
             }
+
+            private fun unit(declared: JsonObject?, name: String): String? =
+                (declared?.get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
         }
     }
 }

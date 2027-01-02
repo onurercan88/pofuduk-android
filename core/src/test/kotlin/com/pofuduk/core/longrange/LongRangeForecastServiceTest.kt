@@ -267,6 +267,35 @@ class LongRangeForecastServiceTest {
         }
     }
 
+    /** Copies made before the cloud cover was asked for: never read again, and gone with the next download. */
+    @Test fun testCopiesWithoutTheCloudCoverAreNotReused() = runTest {
+        val directory = tempDirectory()
+        val now = F.utc(2026, 11, 30, 13)
+        fun files(): List<String> = directory.list().orEmpty().sorted()
+        suspend fun ask(provider: EnsembleForecastProvider, place: Coordinate = F.istanbul): EnsembleForecast =
+            CachedEnsembleForecastRepository(provider, directory).ensembleForecast(place, 24, now)
+        try {
+            ask(DemoEnsembleProvider())
+            val name = files().single()
+            assertTrue(name.startsWith("gfsEnsemble_t2m-tmax-tmin-t850-apcp-rh-wind-msl-snow-cloud_41.00_29.00_24_"), name)
+            // The same copy under the name of before, for this place and for another one.
+            fun old(position: String) = File(directory, name.replace("-cloud_", "_").replace("41.00_29.00", position))
+            assertTrue(File(directory, name).renameTo(old("41.00_29.00")))
+            old("41.00_29.00").copyTo(old("40.00_33.00"))
+            File(directory, "elevations.json").writeText("{}")
+            assertEquals(LongRangeError.Network, assertFailsWith<LongRangeError>("an old copy was read") { ask(OfflineProvider()) })
+
+            ask(DemoEnsembleProvider(), Coordinate(latitude = 36.9, longitude = 30.7))
+            ask(DemoEnsembleProvider())
+            val left = files()
+            assertEquals(3, left.size, "two places and the other file: $left")
+            assertTrue(name in left)
+            assertTrue("elevations.json" in left)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     private fun service(provider: EnsembleForecastProvider, directory: File? = null, hoursAfterRun: Double): LongRangeForecastService {
         val later = F.utc(2026, 11, 30).plusSeconds((hoursAfterRun * 3600).toLong())
         return LongRangeForecastService(repository = CachedEnsembleForecastRepository(provider, directory), elevations = null, now = { later })

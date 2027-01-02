@@ -26,7 +26,7 @@ class CachedEnsembleForecastRepository(
     suspend fun ensembleForecast(coordinate: Coordinate, horizonHours: Int, now: Instant): EnsembleForecast {
         val cell = provider.gridPoint(coordinate)
         val position = String.format(Locale.ROOT, "%.2f_%.2f", cell.latitude, cell.longitude)
-        val prefix = "${prefixOf(provider)}t2m-tmax-tmin-t850-apcp-rh-wind-msl-snow_${position}_${horizonHours}_"
+        val prefix = "${prefixOf(provider)}${CONTENTS}_${position}_${horizonHours}_"
         return try {
             val selection = provider.latestRun(horizonHours, now)
             // A run that has grown since ([RunSelection.lastHour]) is another entry: the first copy ends too early.
@@ -95,7 +95,9 @@ class CachedEnsembleForecastRepository(
         memory[key] = forecast
         val directory = directory ?: return
         directory.mkdirs()
-        files(prefix).forEach { it.delete() }
+        // The older copies of this place, and those of any place from before [CONTENTS] last changed.
+        val model = prefixOf(provider)
+        files(model).filter { it.name.startsWith(prefix) || !it.name.startsWith("$model${CONTENTS}_") }.forEach { it.delete() }
         runCatching {
             val temporary = File(directory, "$key.json.tmp")
             temporary.writeText(json.encodeToString(EnsembleForecast.serializer(), forecast))
@@ -107,6 +109,9 @@ class CachedEnsembleForecastRepository(
         directory?.listFiles()?.filter { it.name.startsWith(prefix) && it.extension == "json" } ?: emptyList()
 
     private companion object {
+        /** What a copy holds, as part of its name: a copy made before this last changed is not read any more. */
+        const val CONTENTS = "t2m-tmax-tmin-t850-apcp-rh-wind-msl-snow-cloud"
+
         val json = Json { ignoreUnknownKeys = true; allowSpecialFloatingPointValues = true }
 
         /** iOS uses the raw value of the model id ("gfsEnsemble_"). */

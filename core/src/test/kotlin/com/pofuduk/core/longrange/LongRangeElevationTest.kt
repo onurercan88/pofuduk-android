@@ -81,6 +81,6 @@ class LongRangeElevationTest {
         for (variable in ForecastVariable.entries) {
             assertTrue(variable.plausibleRange.start < variable.plausibleRange.endInclusive, "$variable")
         }
-        assertEquals(4, ForecastVariable.entries.count { it.isWindowed })
+        assertEquals(5, ForecastVariable.entries.count { it.isWindowed })
     }
 }

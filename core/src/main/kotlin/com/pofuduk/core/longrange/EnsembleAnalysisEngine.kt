@@ -1,5 +1,6 @@
 package com.pofuduk.core.longrange
 
+import com.pofuduk.core.engine.daytime
 import com.pofuduk.core.model.Coordinate
 import com.pofuduk.core.util.isSameDay
 import com.pofuduk.core.util.localDate
@@ -193,6 +194,8 @@ data class EnsembleDay(
     /** Daily mean sea level pressure per member (hPa). */
     val pressure: EnsembleStatistics? = null,
     val snow: EnsembleSnow? = null,
+    /** Mean cloud cover of the daytime (06 to 18 local time) per member (%). null when the source gave none for all of it. */
+    val cloudCover: EnsembleStatistics? = null,
 )
 
 enum class ForecastPeriod(val dayNumbers: IntRange, val title: String) {
@@ -369,6 +372,27 @@ class EnsembleAnalysisEngine(val settings: EnsembleAnalysisSettings = EnsembleAn
             return (degrees + 360) % 360
         }
 
+        /**
+         * Cloud cover of the daytime per member, each window weighted by the time it shares with it: in Istanbul 03 to 09
+         * half, 09 to 15 whole, 15 to 21 half. Only members with every window, and only when these fill the daytime.
+         */
+        fun daytimeClouds(date: Instant): Map<Int, Double> {
+            val (from, to) = date.localDate(timeZone).daytime(timeZone)
+            val shares = (forecast.series[ForecastVariable.CLOUD_COVER] ?: emptyList()).mapNotNull { step ->
+                val start = step.windowStart?.takeIf { step.validTime.isAfter(now) } ?: return@mapNotNull null
+                val seconds = minOf(step.validTime, to).secondsSince(maxOf(start, from))
+                if (seconds > 0) step.values to seconds else null
+            }
+            val length = to.secondsSince(from)
+            if (shares.isEmpty() || shares.sumOf { it.second } < length) return emptyMap()
+            val result = mutableMapOf<Int, Double>()
+            for (member in members) {
+                val parts = shares.mapNotNull { (values, seconds) -> values[member]?.let { it * seconds } }
+                if (parts.size == shares.size) result[member] = parts.sum() / length
+            }
+            return result
+        }
+
         val dayKeys = byDay[ForecastVariable.PRECIPITATION]?.keys?.sorted() ?: emptyList()
         val days = dayKeys.mapNotNull { date ->
             if (date.isBefore(today)) return@mapNotNull null
@@ -410,6 +434,7 @@ class EnsembleAnalysisEngine(val settings: EnsembleAnalysisSettings = EnsembleAn
                 humidity = EnsembleStatistics.of(humidityMeans.values, settings),
                 pressure = EnsembleStatistics.of(pressureMeans.values, settings),
                 snow = EnsembleSnow.of(fall.values, depths, precipitation?.amount?.median, settings),
+                cloudCover = EnsembleStatistics.of(daytimeClouds(date).values, settings),
             )
         }
 

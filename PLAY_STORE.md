@@ -6,7 +6,7 @@
 | Package | `com.pofuduk.app` (cannot change later) |
 | Category | Hava Durumu (Weather) |
 | Price | Ücretsiz — reklam yok, uygulama içi satın alma yok |
-| Countries | Yalnızca Türkiye |
+| Countries | Türkiye ve 42 Avrupa ülkesi (2027-01-02'de incelemeye gönderildi; Rusya ve Belarus yok). Trader status: non-trader |
 | Default language | Türkçe (tr-TR) |
 | Contact e-mail | *(user's support address — entered in Play Console)* |
 | Privacy policy URL | https://onurercan88.github.io/pofuduk-android/gizlilik.html (live since 2026-11-20, GitHub Pages from `docs/`) |

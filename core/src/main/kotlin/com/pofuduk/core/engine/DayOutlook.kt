@@ -13,8 +13,10 @@ import com.pofuduk.core.util.localDate
 import com.pofuduk.core.util.plusSeconds
 import com.pofuduk.core.util.roundedHalfAway
 import com.pofuduk.core.util.roundedInt
+import com.pofuduk.core.util.secondsSince
 import com.pofuduk.core.util.startOfDay
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -94,6 +96,9 @@ interface DayColumnFacts {
     val windKmh: Double?
     val wind: WindLevel?
 
+    /** One or two words under the icon, so that the icon alone never has to be understood. */
+    val shortName: String
+
     /** "8 Aralık" */
     val dayMonth: String get() = TurkishFormatting.dayMonth(date, zone)
 
@@ -123,6 +128,8 @@ data class DayOutlook(
     /** Morning, afternoon, evening and the night after; only for tomorrow, and empty unless the hours cover all four. */
     val parts: List<DayQuarter> = emptyList(),
 ) : DayColumnFacts {
+    override val shortName: String get() = DayQuarter.shortName(condition, isDay = true)
+
     private class Falling(val noun: String, val slots: MutableList<DayQuarter.Slot>, var isLikely: Boolean)
 
     /**
@@ -221,6 +228,10 @@ data class DayOutlookSeries(
     }
 }
 
+/** 06 to 18 of a day: the hours whose sky stands for the day in its column. */
+internal fun LocalDate.daytime(zone: ZoneId): Pair<Instant, Instant> =
+    atTime(6, 0).atZone(zone).toInstant() to atTime(18, 0).atZone(zone).toInstant()
+
 /**
  * Turns the regular daily forecast into [DayOutlook]s, and the long-range report's days after it into [DayTendency]s.
  * Facts only; the views decide how to draw them.
@@ -255,7 +266,7 @@ class DayOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEF
         val target = now.localDate(zone).plusDays(1)
         val forecast = snapshot.daily.firstOrNull { it.date.localDate(zone) == target } ?: return null
         val parts = parts(forecast, snapshot.hourly, zone)
-        var found = outlook(forecast, zone).copy(parts = parts)
+        var found = outlook(forecast, zone).copy(condition = columnCondition(forecast, snapshot.hourly, zone), parts = parts)
         // The hours before tomorrow's morning are tonight and not on the card: when only they are wet, the day's
         // own "rain" must not become the headline.
         val midnight = forecast.date.startOfDay(zone)
@@ -294,6 +305,20 @@ class DayOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEF
     }
 
     /**
+     * The condition a day's column shows. Some sources name a day after its worst hour, so an hour of fog at dawn makes it
+     * a foggy day: when less than half of the daytime is foggy, the column takes what its other hours have. Without all of
+     * these hours the source's word stays.
+     */
+    private fun columnCondition(day: DailyForecast, hourly: List<HourlyForecast>, zone: ZoneId): WeatherCondition {
+        if (day.condition != WeatherCondition.FOG) return day.condition
+        val (from, to) = day.date.localDate(zone).daytime(zone)
+        val hours = hourly.filter { !it.time.isBefore(from) && it.time.isBefore(to) }.map { it.condition }
+        val foggy = hours.count { it == WeatherCondition.FOG }
+        if (hours.size * 3600 < to.secondsSince(from) || foggy * 2 >= hours.size) return day.condition
+        return condition(hours.filter { it != WeatherCondition.FOG })
+    }
+
+    /**
      * The days after tomorrow (today 6 Aralık: 8, 9, 10 Aralık …), as far as the forecast goes unless [count] says
      * less. Only days the forecast really has: a source with a shorter forecast gives fewer.
      *
@@ -312,7 +337,7 @@ class DayOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds.DEF
         for (offset in 2..(1 + count)) {
             val target = today.plusDays(offset.toLong())
             val day = snapshot?.daily?.firstOrNull { it.date.localDate(zone) == target } ?: continue
-            days += outlook(day, zone)
+            days += outlook(day, zone).copy(condition = columnCondition(day, snapshot.hourly, zone))
             nextOffset = offset + 1
         }
         val later = (nextOffset..(1 + count)).map { today.plusDays(it.toLong()) }

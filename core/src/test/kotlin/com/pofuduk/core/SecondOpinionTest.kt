@@ -20,6 +20,7 @@ import com.pofuduk.core.provider.WeatherProvider
 import com.pofuduk.core.provider.WeatherRepository
 import com.pofuduk.core.repository.PrecipitationMerger
 import com.pofuduk.core.repository.PrecipitationSecondOpinionRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import java.time.Instant
 import kotlin.test.Test
@@ -35,6 +36,17 @@ private class StubProvider(val result: Result<WeatherSnapshot>) : WeatherProvide
     override val source = WeatherDataSource.OPEN_METEO
     override val maxForecastDays = 5
     override suspend fun fetchSnapshot(place: Place): WeatherSnapshot = result.getOrThrow()
+}
+
+/** Gives its answers one after the other; null = no answer. */
+private class ScriptedProvider(answers: List<WeatherSnapshot?>, private val delayMillis: Long = 0) : WeatherProvider {
+    override val source = WeatherDataSource.OPEN_METEO
+    override val maxForecastDays = 5
+    private val answers = answers.toMutableList()
+    override suspend fun fetchSnapshot(place: Place): WeatherSnapshot {
+        delay(delayMillis)
+        return answers.removeAt(0) ?: throw networkError
+    }
 }
 
 /** Port of the iOS `SecondOpinionTests`. */
@@ -250,6 +262,59 @@ class SecondOpinionTest {
         val fallback = forecast(WeatherDataSource.WEATHER_API)
         val untouched = result(fallback, Result.success(wet))
         assertEquals(fallback, untouched)
+    }
+
+    /** Rain only the second source saw does not vanish because it did not answer this time, but it does when it takes it back. */
+    @Test fun rainStaysWhenTheSecondSourceDoesNotAnswer() = runTest {
+        val apple = forecast(WeatherDataSource.APPLE_WEATHER)
+        val wet = forecast(WeatherDataSource.OPEN_METEO, wet = mapOf(15 to 2.0))
+        val dry = forecast(WeatherDataSource.OPEN_METEO)
+        var time = now
+        val base = object : WeatherRepository {
+            override suspend fun snapshot(place: Place, forceRefresh: Boolean) =
+                apple.copy(retrievedAt = time, expiresAt = time.plusSeconds(1800))
+        }
+        suspend fun rain(repository: PrecipitationSecondOpinionRepository, afterMinutes: Long): Boolean {
+            time = now.plusSeconds(afterMinutes * 60)
+            val snapshot = repository.snapshot(apple.place, forceRefresh = true)
+            val isRain = snapshot.hourly[15].condition == WeatherCondition.RAIN
+            assertEquals(isRain, snapshot.crossCheckSource != null)
+            return isRain
+        }
+        val silent = PrecipitationSecondOpinionRepository(base, ScriptedProvider(listOf(wet, null, null)), now = { time })
+        for ((minutes, expected) in listOf(0L to true, 174L to true, 180L to false)) {
+            assertEquals(expected, rain(silent, minutes), "$minutes minutes after its only answer")
+        }
+        val changed = PrecipitationSecondOpinionRepository(base, ScriptedProvider(listOf(wet, dry)), now = { time })
+        assertTrue(rain(changed, 0))
+        assertFalse(rain(changed, 60), "its newest answer counts")
+    }
+
+    /** The second source, once the main one for want of Apple's, took the rain back: its older answer must not return it. */
+    @Test fun aNewerMainForecastOfTheSecondSourceReplacesItsOlderAnswer() = runTest {
+        val apple = forecast(WeatherDataSource.APPLE_WEATHER)
+        val wet = forecast(WeatherDataSource.OPEN_METEO, wet = mapOf(15 to 2.0))
+        var time = now
+        var main = apple
+        val base = object : WeatherRepository {
+            override suspend fun snapshot(place: Place, forceRefresh: Boolean) =
+                main.copy(retrievedAt = time, expiresAt = time.plusSeconds(1800))
+        }
+        val repository = PrecipitationSecondOpinionRepository(base, ScriptedProvider(listOf(wet, null)), now = { time })
+        val seen = listOf(apple, forecast(WeatherDataSource.OPEN_METEO), apple).mapIndexed { hours, forecast ->
+            time = now.plusSeconds(hours * 3600L)
+            main = forecast
+            repository.snapshot(apple.place, forceRefresh = true).hourly[15].condition
+        }
+        assertEquals(listOf(WeatherCondition.RAIN, WeatherCondition.WINDY, WeatherCondition.WINDY), seen)
+    }
+
+    /** As slow as the client's own limits allow for one address: 5 s to connect and 5 s to read. */
+    @Test fun aLateSecondAnswerCounts() = runTest {
+        val apple = forecast(WeatherDataSource.APPLE_WEATHER)
+        val late = ScriptedProvider(listOf(forecast(WeatherDataSource.OPEN_METEO, wet = mapOf(10 to 2.0))), delayMillis = 10_000)
+        val snapshot = PrecipitationSecondOpinionRepository(FixedForecast(apple), late, now = { now }).snapshot(apple.place, forceRefresh = false)
+        assertEquals(WeatherCondition.RAIN, snapshot.hourly[10].condition)
     }
 
     @Test fun windyAppleHourWithRainShowsRain() {

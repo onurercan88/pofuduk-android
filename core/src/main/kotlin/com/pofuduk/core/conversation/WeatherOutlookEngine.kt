@@ -149,7 +149,7 @@ class WeatherOutlookEngine(val thresholds: WeatherThresholds = WeatherThresholds
                         "${TurkishFormatting.conditionName(dry.condition)} görünüyor."
                 } else if (farDry != null) {
                     sentences += "Yağış ihtimalinin düşük olduğu ilk gün ${`when`(farDry.date)} civarında."
-                    sentences += "Güneş mi bulut mu olacağını o kadar uzaktan söyleyemem."
+                    sentences += "Güneş mi bulut mu olacağı o kadar uzak günler için kesin değil."
                 } else if (window > 0) {
                     sentences += "Önümüzdeki $window günde belirgin bir güneşli gün görünmüyor."
                     sentences += if (far.isEmpty()) beyond else uncertain

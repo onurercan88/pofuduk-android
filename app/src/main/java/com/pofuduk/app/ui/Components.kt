@@ -20,9 +20,14 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -38,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -263,6 +269,16 @@ fun IconLabel(
         Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
         Text(text, color = color, fontSize = fontSize, fontWeight = fontWeight)
     }
+}
+
+/** A bar pinned to the bottom of a screen: a line where the page ends, and its own colour down to the edge, also behind the navigation bar. */
+@Composable
+fun Modifier.bottomBar(): Modifier {
+    val palette = LocalPalette.current
+    return background(palette.surfaceStrong.copy(alpha = 1f))
+        .drawBehind { drawLine(palette.inkSecondary.copy(alpha = 0.25f), Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+        .padding(horizontal = 16.dp, vertical = 8.dp)
 }
 
 /** Speech bubble: a rounded card with a small tail pointing up at Pofuduk (iOS BubbleShape). */

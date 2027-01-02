@@ -45,12 +45,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.pofuduk.app.character.CharacterView
 import com.pofuduk.app.home.ForecastSource
 import com.pofuduk.app.home.HomeCard
 import com.pofuduk.app.home.OpenMeteoLink
+import com.pofuduk.app.home.SPEECH_BAR_HINT
+import com.pofuduk.app.home.SpeechBarDialog
 import com.pofuduk.app.home.WeatherIcon
 import com.pofuduk.app.ui.CloseButton
 import com.pofuduk.app.ui.InfoBadge
@@ -127,7 +127,10 @@ private fun Summary(overview: MatchDayOverview, fontSize: TextUnit, color: Color
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MatchDayDialog(state: MatchDayState, onSelect: (Club?) -> Unit, onLoad: (Boolean) -> Job?, onNarrate: () -> Unit, onDismiss: () -> Unit) {
+fun MatchDayDialog(
+    state: MatchDayState, onSelect: (Club?) -> Unit, onLoad: (Boolean) -> Job?, onNarrate: () -> Unit, onDismiss: () -> Unit,
+    speechBar: @Composable () -> Unit,
+) {
     val palette = LocalPalette.current
     var isChoosingClub by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -146,10 +149,11 @@ fun MatchDayDialog(state: MatchDayState, onSelect: (Club?) -> Unit, onLoad: (Boo
             club,
             onSelect = { isChoosingClub = false; onSelect(it) },
             onDismiss = { if (club != null) isChoosingClub = false else onDismiss() },
+            speechBar = speechBar,
         )
         return
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    SpeechBarDialog(onDismiss, speechBar) {
         PullToRefreshBox(
             isRefreshing = isRefreshing, onRefresh = refresh,
             modifier = Modifier
@@ -231,10 +235,10 @@ private fun Report(report: MatchDayReport, onNarrate: () -> Unit) {
         Summary(overview, fontSize = 16.sp, color = palette.ink)
         overview.notices.forEach { InfoBadge(it) }
     }
-    // The subtitles are on the home screen, so this closes the screen, like the long-range screen does.
+    // The screen stays while he is heard, with the speech bar under it; otherwise the home screen closes it.
     PillButton(
         MatchDayTexts.TELL, onNarrate,
-        Modifier.fillMaxWidth().semantics { contentDescription = "${MatchDayTexts.TELL}. Altyazı ana ekranda görünür." },
+        Modifier.fillMaxWidth().semantics { contentDescription = "${MatchDayTexts.TELL}. $SPEECH_BAR_HINT" },
         icon = PofudukIcons.SpeakerOn,
     )
     if (overview.hours.isNotEmpty()) Hours(overview.hours)

@@ -247,6 +247,70 @@ class DayOutlookTest {
         assertEquals("30 Kasım ile 3 Aralık arası", across.spokenTitle)
     }
 
+    // Fog and words
+
+    /** 8 December, called foggy by the source, with fog in the given hours and [sky] in the others. */
+    private fun column(
+        fog: Set<Int>, hours: IntRange = 0..23, day: WeatherCondition = WeatherCondition.FOG,
+        sky: (Int) -> WeatherCondition = { WeatherCondition.CLEAR },
+    ): DayOutlook {
+        val now = local(12, 6, hour = 9)
+        val hourly = hours.map { HourlyForecast(time = local(12, 8, hour = it), temperature = 8.0, condition = if (it in fog) WeatherCondition.FOG else sky(it)) }
+        val s = TestClock.snapshot(hourly, now = now, daily = (6..9).map { daily(12, it, condition = if (it == 8) day else WeatherCondition.CLOUDY) })
+        return engine.daysAfterTomorrow(s, now)!!.days.first()
+    }
+
+    /** The same day keeps its word when it moves from the columns to tomorrow's card. */
+    @Test fun tomorrowIsNotFoggyForItsDawn() {
+        val now = local(12, 7, hour = 9)
+        fun tomorrow(fog: IntRange): DayOutlook {
+            val hourly = (0..23).map { HourlyForecast(time = local(12, 8, hour = it), temperature = 8.0, condition = if (it in fog) WeatherCondition.FOG else WeatherCondition.CLEAR) }
+            val s = TestClock.snapshot(hourly, now = now, daily = (7..9).map { daily(12, it, condition = if (it == 8) WeatherCondition.FOG else WeatherCondition.CLOUDY) })
+            return engine.tomorrow(s, now)!!
+        }
+        val dawn = tomorrow(4..7)
+        assertEquals("Güneşli", dawn.headline)
+        assertTrue(dawn.parts.none { it.condition == WeatherCondition.FOG })
+        assertEquals("Sisli", tomorrow(6..12).headline)
+    }
+
+    @Test fun aFoggyDawnDoesNotMakeAFoggyDay() {
+        val dawn = column(fog = setOf(4, 5, 6, 7, 8))
+        assertEquals(WeatherCondition.CLEAR, dawn.condition)
+        assertEquals("Güneşli", dawn.shortName)
+        assertTrue("güneşli" in dawn.accessibilityLabel(""), dawn.accessibilityLabel(""))
+        val most = column(fog = setOf(6, 7)) { if (it < 12) WeatherCondition.PARTLY_CLOUDY else WeatherCondition.CLOUDY }
+        assertEquals(WeatherCondition.CLOUDY, most.condition, "what most hours have")
+        val mixed = column(fog = (6..10).toSet()) { if (it < 15) WeatherCondition.PARTLY_CLOUDY else WeatherCondition.CLEAR }
+        assertEquals(WeatherCondition.PARTLY_CLOUDY, mixed.condition, "five hours of fog are the most of any sky, but not half of the daytime")
+        val wet = column(fog = setOf(6, 7)) { if (it == 16) WeatherCondition.DRIZZLE else WeatherCondition.CLEAR }
+        assertEquals(WeatherCondition.DRIZZLE, wet.condition, "what falls goes first")
+        assertEquals(WeatherCondition.CLEAR, column(fog = ((0..5) + (18..23)).toSet()).condition, "the night has no part in it")
+    }
+
+    @Test fun aRealFogStays() {
+        assertEquals(WeatherCondition.FOG, column(fog = (6..11).toSet()).condition, "half of the daytime")
+        assertEquals(WeatherCondition.FOG, column(fog = (0..23).toSet()).condition)
+        assertEquals("Sisli", column(fog = (6..11).toSet()).shortName)
+        // No hours, or not all of them: the source's word.
+        assertEquals(WeatherCondition.FOG, column(fog = emptySet(), hours = IntRange.EMPTY).condition)
+        assertEquals(WeatherCondition.FOG, column(fog = setOf(6), hours = 0..9).condition)
+    }
+
+    @Test fun onlyAFoggyDayIsLookedAtByItsHours() {
+        assertEquals(WeatherCondition.RAIN, column(fog = emptySet(), day = WeatherCondition.RAIN).condition)
+        assertEquals(WeatherCondition.CLEAR, column(fog = (0..23).toSet(), day = WeatherCondition.CLEAR).condition)
+    }
+
+    @Test fun everyRegularDayHasItsWord() {
+        val words = mapOf(
+            WeatherCondition.CLEAR to "Güneşli", WeatherCondition.PARTLY_CLOUDY to "Parçalı", WeatherCondition.CLOUDY to "Bulutlu",
+            WeatherCondition.FOG to "Sisli", WeatherCondition.RAIN to "Yağmurlu", WeatherCondition.SNOW to "Karlı",
+            WeatherCondition.THUNDERSTORM to "Gök gürültülü",
+        )
+        for ((condition, word) in words) assertEquals(word, engine.outlook(daily(12, 8, condition = condition), zone).shortName)
+    }
+
     @Test fun shortForecastGivesOnlyTheDaysItHas() {
         val now = local(12, 6, hour = 9)
         val series = engine.daysAfterTomorrow(snapshot((6..8).map { daily(12, it) }, now), now)!!

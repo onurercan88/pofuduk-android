@@ -42,7 +42,7 @@ class DayTendencyTest {
 
     /**
      * 16 days from 6 December, 03:00 in Istanbul: the 21st is the 16th day and the last whole one. By default member `i`
-     * has highs of 10 + i/10 and lows of 2 + i/10, wind of 8 m/s, and it is dry.
+     * has highs of 10 + i/10 and lows of 2 + i/10, wind of 8 m/s, and it is dry; there is no cloud cover.
      */
     private fun report(
         run: Instant = F.utc(2026, 12, 6), zone: ZoneId = this.zone, value: Values = { _, _, _ -> null },
@@ -55,6 +55,7 @@ class DayTendencyTest {
                 ForecastVariable.WIND_U_10M -> 8.0
                 ForecastVariable.RELATIVE_HUMIDITY_2M -> 70.0
                 ForecastVariable.SEA_LEVEL_PRESSURE -> 1015.0
+                ForecastVariable.CLOUD_COVER -> null
                 else -> 5.0
             }
         }
@@ -199,9 +200,12 @@ class DayTendencyTest {
     }
 
     /** The first day of a report in which [wet] of 31 scenarios have [mm] in every window, [snowy] of them as snow. */
-    private fun day(wet: Int, mm: Double = 1.0, snowy: Int? = 0, share: Double = 1.0, low: Double = 4.0): DayTendency {
+    private fun day(
+        wet: Int, mm: Double = 1.0, snowy: Int? = 0, share: Double = 1.0, low: Double = 4.0, clouds: (Int) -> Double? = { null },
+    ): DayTendency {
         val made = report { variable, _, member ->
             when (variable) {
+                ForecastVariable.CLOUD_COVER -> clouds(member)
                 ForecastVariable.PRECIPITATION -> if (member < wet) mm else 0.0
                 ForecastVariable.SNOW_FRACTION -> if (member < (snowy ?: 0)) share else 0.0
                 ForecastVariable.TEMPERATURE_2M_MIN -> low
@@ -241,6 +245,55 @@ class DayTendencyTest {
         assertTrue("yağmur ya da kar ihtimali yüksek" in day(wet = 25, snowy = 12).accessibilityLabel(""))
     }
 
+    // The sky
+
+    @Test fun whenNothingIsLikelyToFallTheMedianScenarioGivesTheSky() {
+        fun symbol(percent: Double) = day(wet = 0, clouds = { percent }).symbol
+        assertEquals(DayTendency.Symbol.CLEAR, symbol(0.0))
+        assertEquals(DayTendency.Symbol.CLEAR, symbol(29.0))
+        assertEquals(DayTendency.Symbol.PARTLY_CLOUDY, symbol(30.0))
+        assertEquals(DayTendency.Symbol.PARTLY_CLOUDY, symbol(70.0))
+        assertEquals(DayTendency.Symbol.CLOUDY, symbol(71.0))
+        assertEquals(DayTendency.Symbol.CLOUDY, symbol(100.0))
+        // The scenario in the middle, not the mean: 16 of 31 have next to no clouds, the others are overcast.
+        assertEquals(DayTendency.Symbol.CLEAR, day(wet = 0, clouds = { if (it < 16) 5.0 else 100.0 }).symbol)
+        assertEquals(DayTendency.Symbol.NEUTRAL, day(wet = 0).symbol, "no cloud cover: no sky is made up")
+        assertEquals(DayTendency.Symbol.NEUTRAL, day(wet = 0, clouds = { if (it < 9) 10.0 else null }).symbol, "nine scenarios are too few")
+    }
+
+    @Test fun whatIsLikelyToFallGoesBeforeTheSky() {
+        assertEquals(DayTendency.Symbol.RAIN, day(wet = 19, clouds = { 10.0 }).symbol)
+        assertEquals(DayTendency.Symbol.SNOW, day(wet = 25, snowy = 22, clouds = { 100.0 }).symbol)
+        assertEquals(DayTendency.Symbol.RAIN_OR_SNOW, day(wet = 25, snowy = 12, clouds = { 100.0 }).symbol)
+        val possible = day(wet = 18, clouds = { 90.0 })
+        assertEquals(DayTendency.Symbol.CLOUDY, possible.symbol, "58 % is not likely")
+        assertEquals(58, possible.chance, "the chance of rain stays under the cloud")
+    }
+
+    @Test fun everySymbolHasItsWordOnTheScreenAndForTalkBack() {
+        val clear = day(wet = 0, clouds = { 10.0 })
+        assertEquals(
+            "8 Aralık Salı, eğilim, en yüksek yaklaşık 12 derece, en düşük yaklaşık 4 derece, çoğunlukla güneşli, " +
+                "senaryoların hiçbiri yağışlı değil, rüzgâr orta, saatte yaklaşık 29 kilometre",
+            clear.accessibilityLabel("8 Aralık Salı"),
+        )
+        val words = mapOf(
+            DayTendency.Symbol.RAIN to ("Yağmurlu" to "yağmur ihtimali yüksek"),
+            DayTendency.Symbol.SNOW to ("Karlı" to "kar ihtimali yüksek"),
+            DayTendency.Symbol.RAIN_OR_SNOW to ("Yağmur/kar" to "yağmur ya da kar ihtimali yüksek"),
+            DayTendency.Symbol.CLEAR to ("Güneşli" to "çoğunlukla güneşli"),
+            DayTendency.Symbol.PARTLY_CLOUDY to ("Parçalı" to ", parçalı bulutlu"),
+            DayTendency.Symbol.CLOUDY to ("Bulutlu" to "çoğunlukla bulutlu"),
+            DayTendency.Symbol.NEUTRAL to ("Sıcaklık" to null),
+        )
+        assertEquals(DayTendency.Symbol.entries.toSet(), words.keys)
+        for ((symbol, said) in words) {
+            val day = clear.copy(symbol = symbol)
+            assertEquals(said.first, day.shortName)
+            said.second?.let { assertTrue(it in day.accessibilityLabel(""), said.first) }
+        }
+    }
+
     // Together
 
     @Test fun oneScaleForAllColumns() {
@@ -277,5 +330,15 @@ class DayTendencyTest {
         assertEquals(8, series.days.size)
         assertTrue(series.tendencies.size >= 5)
         assertTrue(series.days.size + series.tendencies.size <= 14)
+        // The screenshots show every kind of sky, whatever the hour they are made at.
+        for (hour in listOf(0, 5, 9, 15, 21)) {
+            val at = TestClock.date(hour = hour)
+            val report = LongRangeForecastService.demo({ at }).analysis(MockWeatherData.istanbul).report
+            val row = assertNotNull(engine.daysAfterTomorrow(MockWeatherData.snapshot(MockWeatherData.Scenario.SUNNY, at), at, report = report))
+            assertEquals(
+                setOf(DayTendency.Symbol.CLEAR, DayTendency.Symbol.PARTLY_CLOUDY, DayTendency.Symbol.CLOUDY),
+                row.tendencies.map { it.symbol }.toSet(), "$hour:00",
+            )
+        }
     }
 }

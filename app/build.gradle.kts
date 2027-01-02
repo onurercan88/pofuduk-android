@@ -81,6 +81,8 @@ android {
         // The voice needs a 64-bit phone (RealisticVoice.isSupported).
         jniLibs.excludes += setOf("lib/armeabi-v7a/libLiteRt.so", "lib/armeabi-v7a/liblitert_jni.so")
     }
+
+    testOptions.unitTests.all { it.useJUnitPlatform() }
 }
 
 kotlin {
@@ -110,4 +112,10 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     debugImplementation(libs.compose.ui.tooling)
+
+    // The same as :core's: what of the app layer needs no phone.
+    testImplementation(kotlin("test"))
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }

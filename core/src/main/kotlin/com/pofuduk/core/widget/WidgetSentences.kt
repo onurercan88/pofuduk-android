@@ -11,6 +11,7 @@ import com.pofuduk.core.model.HourlyForecast
 import com.pofuduk.core.model.WeatherCondition
 import com.pofuduk.core.model.WeatherTheme
 import com.pofuduk.core.util.hour
+import com.pofuduk.core.util.isSameDay
 import com.pofuduk.core.util.localDate
 import com.pofuduk.core.util.startOfHour
 
@@ -50,8 +51,10 @@ internal object WidgetSentences {
                 (if (isNow) "Bu saatlerde" else "Saat $clock sonrası") + " ${longNoun(kind)} $chance$unsure",
             )
         }
-        // The forecast names rain with a low probability: in step with his umbrella.
-        named?.let { return WidgetSentence("Bu saatte ${shortNoun(it)} olabilir.", "Bu saatte ${longNoun(it)} olabilir.") }
+        // The forecast names rain with a low probability: in step with his umbrella. A dry reading says the same about its
+        // hour, otherwise a tap alone, with nothing new in the forecast, would turn "olabilir" into "beklemiyorum".
+        val runningHour = hourly.lastOrNull { it.time <= a.analyzedAt && it.time.plusSeconds(3600) > a.analyzedAt }
+        (named ?: runningHour?.let { kind(it.condition) })?.let { return WidgetSentence("Bu saatte ${shortNoun(it)} olabilir.", "Bu saatte ${longNoun(it)} olabilir.") }
         // Not by the clock alone: in summer the sun is up before six.
         val isNight = (hour >= 22 || hour <= 5) && !a.current.isDay
         // The theme knows the strongest wind of the day: a calm night before it gets its good night.
@@ -67,14 +70,19 @@ internal object WidgetSentences {
                 return WidgetSentence("Bu gece en düşük ${TurkishFormatting.shortTemperature(it)}. İyi geceler!")
             }
         }
-        val isDry = a.hasHourlyCoverage // `precipitation` is null from here on
+        // `precipitation` is null from here on. An hour to come that is named rain with a low probability is not denied either:
+        // the widget shows it with its symbol, and he says "olabilir" once it runs.
+        val isDry = a.hasHourlyCoverage && hourly.none {
+            it.time > a.analyzedAt && it.time.isSameDay(a.analyzedAt, zone) && kind(it.condition) != null
+        }
         if (a.current.feelsLike < ClothingRules.DEFAULT.cool) {
             val cold = "Hava soğuk, sıkı giyin."
             return WidgetSentence(cold, if (isDry) "Yağış beklemiyorum ama hava soğuk, sıkı giyin." else cold)
         }
         if (isDry) {
-            val dry = WidgetSentence("Bugün yağış beklemiyorum.")
-            return if (a.theme == WeatherTheme.SUNNY) dry.adding(" Hadi biraz dışarı çıkalım!") else dry
+            // Only what is still to come is known to be dry: it may have rained until just now.
+            val dry = WidgetSentence(if (hour < 13) "Bugün yağış beklemiyorum." else "Günün kalanında yağış beklemiyorum.")
+            return if (a.theme == WeatherTheme.SUNNY) dry.adding(" Hadi dışarı çıkalım!") else dry
         }
         return WidgetSentence("Hava ${TurkishFormatting.conditionName(condition, a.current.isDay)}.")
     }
