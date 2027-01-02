@@ -359,7 +359,7 @@ Updated: 2026-11-20
 - [x] Warnings abroad: the card, the settings and the long-range sources no longer send people to MGM for a place outside Türkiye, but to the country's weather service and meteoalarm.org (`OfficialWarningSource`).
 - [x] "Konum seç" finds places all over the world below the results in Türkiye (`PlacesAbroad`), with their own time zone; abroad the city stands without its county (picker and device fix). The geocoder gives no time zone: the picker stays open until Open-Meteo has told it.
 - [x] Android CI run 53312325926 green (`4826510`); Augsburg, Kadıköy and a choice without internet tried on the emulator.
-- [ ] 1.0.34 (39), bundle 56,237,710 bytes, SHA-256 `5f5fb1c3…` (`7e29b2e`; the release build opened on the emulator: new install, Graz): draft with the note stands in the closed test, the owner uploads the bundle. Public after the owner has tried it.
+- [ ] 1.0.34 (39), bundle 56,237,710 bytes, SHA-256 `5f5fb1c3…` (`7e29b2e`, CI run 53321923996 green; the release build opened on the emulator: new install, Graz): uploaded and sent by the owner, with the testers since 2027-01-02 23:11. Public after the owner has tried it.
 - [ ] Still only for Türkiye: the Play text promises the rain map without saying that it covers only Türkiye and its surroundings, and the storm game's safety card names only the Turkish weather service.
 
 ## Open
